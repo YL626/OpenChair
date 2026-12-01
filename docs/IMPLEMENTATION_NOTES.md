@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested) and its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested). Not implemented: the supervisor process itself and the control-channel messages, storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). Not implemented: the supervisor process itself and the control-channel transport and child loops, storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -57,7 +57,7 @@ REJECT reasons: 1 MALFORMED, 2 BAD_SOURCE, 3 BAD_ORIGIN, 4 SESSION_MISMATCH, 5 P
 
 **Source states.** UNAUTHORIZED -> (authorize) -> AWAITING -> (valid HELLO, ACK sent) -> ACTIVE -> (EOF, reset, BYE, abuse, version error) -> DISCONNECTED -> (HELLO, same instance, ACK sent) -> ACTIVE. Authorizing a higher instance moves ACTIVE or DISCONNECTED to AWAITING and closes an active connection (SUPERSEDED). A source is **available** only in ACTIVE; the hub is **degraded** while any authorized source is not ACTIVE (a startup grace period is policy for S4/UI). A source becomes ACTIVE only after its HELLO_ACK was sent successfully; if that nonblocking send fails the connection is closed and the source, tracker and generation stay as they were.
 
-**Authorization.** The supervisor runs in another process, so it will send the hub an authorization *command* over the control channel (not defined yet); the hub process then calls `oc_hub_authorize(source, instance)` locally. A HELLO is accepted only if its instance equals the authorized one (otherwise STALE_INSTANCE, whether lower or higher); an unauthorized source answers NOT_READY. Authorizing the same instance again is a no-op, a lower one than any authorized before is `-ESTALE`, instance 0 is valid. The tracker is reset only when the first HELLO of a new instance is ACKed (`generation` + 1); until then the old history stays readable.
+**Authorization.** The supervisor runs in another process, so it sends the hub an AUTHORIZE command over the control channel (format in section 9f; the hub-side handling is slice 4); the hub process then calls `oc_hub_authorize(source, instance)` locally. A HELLO is accepted only if its instance equals the authorized one (otherwise STALE_INSTANCE, whether lower or higher); an unauthorized source answers NOT_READY. Authorizing the same instance again is a no-op, a lower one than any authorized before is `-ESTALE`, instance 0 is valid. The tracker is reset only when the first HELLO of a new instance is ACKed (`generation` + 1); until then the old history stays readable.
 
 **HELLO check order.** `oc_ipc_hello_check` (peer, session, source, origin), NOT_READY, STALE_INSTANCE, DUPLICATE_SOURCE, then ACK. Duplicate resolution is bounded: the incumbent connection is serviced only within its own remaining per-step budget; if it is then conclusively closed the newcomer is admitted, otherwise it is rejected with DUPLICATE_SOURCE and retries later. REJECT `detail` stays 0.
 
@@ -74,7 +74,7 @@ REJECT reasons: 1 MALFORMED, 2 BAD_SOURCE, 3 BAD_ORIGIN, 4 SESSION_MISMATCH, 5 P
 - The supervisor opens every descriptor with `CLOEXEC`/`O_CLOEXEC`.
 - For each child it creates a control `socketpair(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC)`. After `fork`, the child puts its end on fd 3 without `CLOEXEC` (`dup2`, or an explicit `fcntl` clear when that end already is fd 3; section 9d), closes all other descriptors above 3 (`close_range` where available, otherwise a `/proc/self/fd` sweep), then calls `exec`.
 - A child therefore starts with exactly fds 0, 1, 2 and 3, and opens its own sensor, socket and file descriptors afterwards. The supervisor closes its end of the pair when it reaps the child.
-- The control channel carries the 1 Hz heartbeat (RSS, counters, state) and events from child to supervisor.
+- The control channel carries the 1 Hz heartbeat (RSS, counters, state) and events from child to supervisor, and AUTHORIZE (hub only) and SHUTDOWN from supervisor to child; message formats in section 9f.
 - Test: after `exec`, a child lists `/proc/self/fd` and the set must equal {0,1,2,3}; across 100 restarts the supervisor's own descriptor count must not grow.
 
 ## 5. Storage layout
@@ -252,6 +252,130 @@ Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (p
 - `src/oc_ipc.c` fails `-O2 -Werror` (`-Wformat-truncation`, 4 errors on GCC 15, pre-existing). Track it for optimized-build verification; not fixed here because it is unrelated IPC code.
 - The rotating fallback log keeps about 27 minutes at its worst-case rate and is not a complete 48-hour evidence archive. Integration and soak work must: preserve full evidence through `oc_store`'s evidence stream (DESIGN.md §4) with the fallback log as backup only; keep critical lifecycle events (child death, restart, degraded, recovered, injected fault, shutdown) visible even during suppression, for example through a reserved budget or a separate unsuppressed path, since today they can be suppressed like any other event (counted, never silently lost); and avoid an `fdatasync` per heartbeat (heartbeats belong in the evidence stream's batching, not in per-line synced fallback writes).
 
+## 9f. S4 slice 3: control-message codec `oc_ctl_msg` (host-tested; no transport yet)
+
+**Scope.** The byte format of the supervisor <-> child control channel on fd 3 (`include/oc_ctl_msg.h`, `src/oc_ctl_msg.c`). Pure codec: no socket I/O, no supervisor or child loop, no restart policy (slice 4 and later). The sensor-data plane (`oc_ipc`, `oc_ipc_msg`, `oc_sample`) and the manual `--role` entry points are unchanged; nothing existing calls the new code yet.
+
+**Conventions.** Same as `oc_ipc_msg`: the 4-byte envelope (version u8, type u8, payload length u16 LE), explicit little-endian shifts at fixed offsets (no struct is ever copied to the wire), exactly one legal payload length per type, every reserved byte 0, version checked first for any non-empty datagram, including oversized ones through the receive rule below (`-EPROTONOSUPPORT`, connection-fatal), output untouched on any error, encoders refusing to emit anything the decoder would reject. Differences: the control protocol has its own version constant (`OC_CTL_VERSION` = 1) and its own type range 0x41..0x45, so a data-plane datagram (types 1..5) on a control channel is rejected (`-EBADMSG`) and the two protocols can be versioned separately; channel-policy violations get their own error (`-EPERM`); and an unknown type whose length disagrees with its header is `-EMSGSIZE` here but `-EBADMSG` in `oc_ipc_msg` (the length mismatch is checked before the type; the full precedence is in the header). Both mean "malformed, consumed, counted".
+
+| Type | Code | Direction | Roles | Payload | Datagram |
+|---|---|---|---|---|---|
+| HEARTBEAT | 0x41 | child -> supervisor | hub, light, distance | 80 B | 84 B |
+| EVENT | 0x42 | child -> supervisor | hub, light, distance (code-dependent) | 48 B | 52 B |
+| AUTHORIZE | 0x43 | supervisor -> child | hub only | 24 B | 28 B |
+| AUTHORIZE_ACK | 0x44 | child -> supervisor | hub only | 24 B | 28 B |
+| SHUTDOWN | 0x45 | supervisor -> child | any | 24 B | 28 B |
+
+Field offsets, enum values and argument rules are in the header comment of `include/oc_ctl_msg.h` (the single source of truth); every message carries `session_id` (nonzero) and an `instance`.
+
+**Semantics.** *HEARTBEAT* (1 Hz **[TARGET]**): the child's own state (STARTING, READY, DEGRADED, STOPPING), `hb_seq` per instance (gaps = lost heartbeats), its declared pid (1..INT32_MAX, informational only), its monotonic send time, RSS in KiB and five role-specific counters. Readers: attempted, sent, not sent, non-OK, overruns (`sent + not sent <= attempted` and `non-OK <= attempted` are checked). Hub: samples accepted from LIGHT, accepted from DISTANCE, lost to sequence gaps, datagrams rejected, and status bits (LIGHT ACTIVE, DISTANCE ACTIVE, STORE FAILED). The per-source counts let the supervisor see whether a restarted reader is actually delivering. The status bits repeat level state every second, so a lost event is corrected within one heartbeat. Only READY or DEGRADED is evidence of a working child; a successful spawn is not.
+
+*EVENT*: discrete events for the supervisor to relay to its fallback log: READY, SENSOR_FAIL, SENSOR_OK, SOURCE_UP, SOURCE_DOWN, STORE_FAIL, STORE_RECOVER, FATAL, FIRST_SAMPLE, HELLO_REJECTED.
+- Each code is restricted to the roles that can produce it, has fixed-width arguments, and requires unused arguments and bits to be 0; no free text crosses the channel.
+- A flags byte marks events caused by a fault the child injected itself (`INJECTED`, DESIGN §4).
+- SOURCE_DOWN carries the hub's close reason (`oc_hub_close_reason` 1..8) and the instance that went down, so a SUPERSEDED close of an old instance is distinguishable from the current instance failing.
+- FIRST_SAMPLE (source, that sample's status, reader instance) is the hub's evidence that a (re)started reader delivers data. SOURCE_VALID (source, reader instance) means the hub accepted a sample with status OK from that instance, and it is the first OK sample on the connection or the first after non-OK samples.
+- HELLO_REJECTED (reader; the reject reason, e.g. NOT_READY) is direct evidence of an authorization-ordering fault.
+- STORE_RECOVER carries the records kept, the segments damaged or removed, and the torn bytes truncated (DESIGN §3 "STORE_RECOVER counts").
+
+**Readiness and recovery are three different claims.** A successful spawn (exec succeeded) is none of them.
+
+| Claim | Established by | It does not mean |
+|---|---|---|
+| **Process readiness** of a child instance | A HEARTBEAT passing `oc_ctl_identity_check` (session, instance, spawn pid) with state READY or DEGRADED, or the READY event | That any data flows |
+| **Data-pipeline recovery** of reader instance I, source S | The hub's SOURCE_UP(S, I) followed by FIRST_SAMPLE(S, I), **whatever its status** | A working sensor: a FIRST_SAMPLE with an error status establishes communication only |
+| **Sensor recovery** of source S | The hub's SOURCE_VALID(S, I): a fresh OK sample from that instance, accepted by the hub. A FIRST_SAMPLE with status OK is always accompanied by SOURCE_VALID. | — |
+
+The reader's SENSOR_OK is reader-side corroboration: it is sent when an OK reading follows a run of failures.
+- SENSOR_OK without SOURCE_VALID means the sensor reads again but its data is not reaching the hub.
+- A reader that never failed sends no SENSOR_OK, so SOURCE_VALID is the defining evidence.
+- A later SENSOR_FAIL from that reader, or the hub's DEGRADED state for that source, ends sensor recovery until the next SOURCE_VALID.
+
+*AUTHORIZE*: "accept HELLO from this source only with this session, reader instance and origin".
+- The hub checks the session (SESSION_MISMATCH), then that the origin equals its configured origin for that source (ORIGIN_MISMATCH; AUTHORIZE never changes the configuration), then calls `oc_hub_authorize`.
+- It answers with *AUTHORIZE_ACK* (APPLIED, ALREADY, STALE, SESSION_MISMATCH, ERROR + errno, ORIGIN_MISMATCH), echoing source, instance, session and `auth_seq`.
+- `auth_seq` is supervisor-assigned and strictly increasing within the session, across hub restarts. It is never reused for a different authorization, and an unacknowledged AUTHORIZE is re-sent with the same value.
+- The supervisor must hold an APPLIED/ALREADY ACK before spawning that reader, and must re-send current authorizations (with new `auth_seq`) to a restarted hub (the ordering requirement carried forward in section 9d).
+
+*SHUTDOWN*: stop cleanly within `grace_ms` (1..60000) or be killed; reasons NORMAL, RESTART, HANG, INJECTED. There is no reply: the exit is observed through `waitpid` and control EOF.
+
+**Delivery.** All control sends are nonblocking. A child that gets `-EAGAIN` drops that heartbeat or event but still consumes its sequence number, so the loss shows as a gap (never silent). A version error (`-EPROTONOSUPPORT`) is connection-fatal: the supervisor treats the child as failed (logged, stopped, restarted under the restart policy), and a child sends FATAL best effort and exits. Other decode errors leave the channel usable and are counted; what repeated errors mean is slice 4 policy.
+
+**Structural validation vs stateful authorization.** `oc_ctl_decode` checks only that a datagram is well formed and may appear on this channel: envelope and exact length, reserved bytes, enums and argument rules, `session_id != 0`, then the channel policy (direction, roles allowed for the type, a child's self-declared role equal to the channel's role, which is fixed at spawn). Structural errors are reported before channel errors. Single-message counter invariants (reader `sent + not sent <= attempted`, `non-OK <= attempted`) are structural and checked there. Whether the message belongs to the current session, instance and process is NOT decided there: `oc_ctl_identity_check` compares a decoded message with the receiver's expected session, and checks two more fields. For HEARTBEAT, EVENT and SHUTDOWN it also checks the child's spawn instance; for AUTHORIZE/ACK the instance names the reader, so only the session is compared. For HEARTBEAT it also checks the declared pid against the pid `oc_spawn` returned. The supervisor never signals a pid taken from a message. Everything else stateful (heartbeat timing, `hb_seq`/`ev_seq` continuity, counters never decreasing, matching an ACK to a pending AUTHORIZE, restart policy) belongs to the supervisor and child loops in slice 4.
+
+**Receiving on SOCK_SEQPACKET (integration rule for slice 4).** One `recvmsg` returns one datagram, and a short buffer silently drops the rest unless asked. The receiver must use `recvmsg(fd, &mh, MSG_DONTWAIT | MSG_TRUNC)` with an `OC_CTL_RECV_CAP` (128-byte) buffer and no ancillary buffer, so no descriptor can ever be received. A descriptor sent with `SCM_RIGHTS` is discarded by the kernel; `MSG_CTRUNC` is set and ignored. With `MSG_TRUNC` the return value `n` is the datagram's real length.
+- **`n > 0`:** call `oc_ctl_decode_received(buf, sizeof buf, n, mh.msg_flags, ch, &m)`, which implements the rule.
+  - **Truncated datagram** (`n` larger than the buffer, or `MSG_TRUNC` set): it is **never decoded**, not even the prefix the buffer holds, which can look like a complete valid message. It returns `-EPROTONOSUPPORT` if its first byte is not `OC_CTL_VERSION` (connection-fatal at any size) and `-EMSGSIZE` otherwise. The datagram was consumed whole, so the channel stays aligned.
+  - **Untruncated datagram:** passed to `oc_ctl_decode` with its real length, which is then within the buffer. No length beyond the allocated buffer ever reaches the decoder.
+- **`n == 0`:** EOF only if `poll` reports `POLLHUP`/`POLLERR` **and** `ioctl(SIOCINQ)` reports 0 bytes queued. The kernel raises `POLLHUP` while datagrams sent before the close are still queued, and those must be read (e.g. a final FATAL). Anything else is a zero-length datagram (malformed, counted).
+- **`ECONNRESET`:** the peer is gone, but this is not EOF. A child that exits with supervisor data still unread (an unread SHUTDOWN, SIGKILL after SHUTDOWN(HANG), a crash) makes the next `recvmsg` fail once with `ECONNRESET` while its last datagrams are still queued. The receiver records the reset and keeps reading until the EOF condition above. `EAGAIN`: nothing queued. `EINTR`: retry.
+
+The test checks these kernel behaviours on a real socketpair:
+- `MSG_TRUNC`: the real length and the flag, both classifications, and alignment after an oversized datagram;
+- without `MSG_TRUNC`, the return value is capped at the buffer size, so the length alone cannot reveal truncation;
+- `SCM_RIGHTS` without an ancillary buffer installs nothing;
+- `oc_ctl_decode_received`: a truncated datagram whose buffered prefix is a complete valid SHUTDOWN is still rejected, `MSG_TRUNC` alone is enough, a bad version stays fatal (even with a 1-byte buffer), and exact-size heap buffers show no overread under ASan/Valgrind;
+- the sequence zero-length datagram, heartbeat, close: `POLLHUP` arrives with 84 bytes still queued, and the heartbeat is still delivered;
+- a child that closes with a SHUTDOWN unread after sending an event: `ECONNRESET` first, then the event, then EOF;
+- real EOF.
+
+The data plane's `oc_ipc_recv` decides EOF by `POLLHUP` alone, and `oc_hub` ends a connection on the first `-ECONNRESET` (`src/oc_hub.c`, `OC_HUB_CLOSE_RESET`). Either can drop datagrams queued before a reader's exit. The `ECONNRESET` case contradicts `oc_hub.h`'s statement that every queued datagram is read for EOF or reset. That is pre-existing and not changed in this slice (see the carry-forward list below).
+
+**Tests.** `tests/test_ctl_msg.c`: hand-written golden datagrams for all five types plus a hub event with the INJECTED flag and a packed argument (byte order and offsets) in both directions; decoded messages compared field by field (the structs have padding); round trips including extremes (instance 0 and `UINT32_MAX`, the largest pid, full 64-bit counters at the invariant limits, every hub status bit) and every counter at its own offset; every truncation length, a trailing byte, oversized datagrams with self-consistent headers; a header-consistent but wrong payload length per type; bad versions at any length; unknown types including every data-plane type, and real `HELLO`/`SAMPLE` datagrams from the data-plane encoders; every reserved byte and undefined flag bit; every enum and constrained field (pid range, reader counter invariants including the overflow cases, hub status bits, ORIGIN_MISMATCH); 61 event code/role/argument cases checked against both decoder and encoder; channel policy (direction, hub-only types, self-declared role) and structural-before-channel ordering; encoder refusals leave the buffer and length untouched, capacity one byte short; every single-bit flip of every golden datagram (1433 accepted, all canonical; 743 rejected); 200,000 deterministic fuzz inputs (41,469 accepted, 0 non-canonical, 0 outputs modified on error); identity checks (session, instance, pid, and their order); the `SOCK_SEQPACKET` receive rule on a real socketpair. Targets `test-ctl`, `asan-ctl`, `memcheck-ctl`; part of `make test` and `make asan`.
+
+**Mutation checks (development machine).** 45 mutants, each detected:
+- **Envelope and lengths:** version not checked; oversized not rejected as such; length mismatch not checked.
+- **Reserved bytes and flags:** reserved bytes not checked (heartbeat, event, shutdown); event flag bits unchecked; the encoder dropping the flags; the encoder leaving reserved bytes nonzero.
+- **Heartbeat fields:** zero session; zero pid; pid above INT32_MAX; hub status bits unbounded; the hub held to the reader invariant; each reader invariant removed; the invariant written as an overflowing sum; the encoder omitting c4.
+- **Event rules:**
+  - SENSOR_FAIL allowed for the hub; READY with nonzero arguments; an unbounded FATAL exit code;
+  - SOURCE_UP instance unbounded;
+  - SOURCE_DOWN accepting reason 0 or connection-only close reasons; SOURCE_DOWN instance unbounded;
+  - packed-argument high bits unchecked; FIRST_SAMPLE status 0 accepted;
+  - HELLO_REJECTED allowed for the hub; SOURCE_VALID allowed for readers.
+- **Receive rule:** a truncated prefix decoded; `MSG_TRUNC` ignored; a truncated datagram's version not checked.
+- **AUTHORIZE / ACK:** MIXED origin accepted; ACK `err` consistency; ORIGIN_MISMATCH rejected.
+- **SHUTDOWN:** grace upper bound.
+- **Channel policy and ordering:** direction not checked; self-declared role not compared; AUTHORIZE for any child; channel checked before structure; the encoder skipping the channel policy; output written before the channel check.
+- **Byte order:** big-endian fields.
+- **Identity:** ignoring the heartbeat instance; ignoring the heartbeat pid.
+
+Three mutants first failed to compile and were rewritten (not counted as detected).
+
+**Raspberry Pi.** Not run on the Pi. Fixed-width integers and explicit shifts only; no architecture-dependent layout. **Required:** run `make test-ctl` on the Pi.
+
+**Carried forward (noted, not implemented in slice 3).**
+- The hub process must compute the new heartbeat fields itself (slice 4):
+  - c0/c1: count accepted samples per source in the sample callback, summed over instances.
+  - c2 (lost): also summed over instances, because `oc_seq` resets with each new instance. From the callback, exclude the gap on a `first_of_instance` sample (that is the unobserved prefix, not loss).
+  - c3: `oc_hub_stats` malformed + oversized + violations.
+  - c4: the ACTIVE bits from `oc_hub_source_status.available`, and STORE_FAILED from the store state.
+  - It must also emit FIRST_SAMPLE from `first_on_connection`, and use `oc_hub_source_status` to answer ALREADY vs APPLIED. Comparing the origin needs the hub's configured origin.
+- Data plane: two confirmed loss paths when a reader exits (section 10, items DP-1 and DP-2). They are separate regression work and are not fixed in the codec slice.
+- Policy for repeated non-fatal decode errors on a control channel (slice 4/5).
+
 ## 10. Open low-level review items
+
+**Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
+
+- **DP-1: POLLHUP is taken as EOF while datagrams are still queued.**
+  - *Affected:* `oc_ipc_recv` (`src/oc_ipc.c`, the `n == 0` branch), which returns `-EPIPE` when `poll` shows `POLLHUP`/`POLLERR`. `service_slot` (`src/oc_hub.c`) then calls `end_conn(..., OC_HUB_CLOSE_EOF)`.
+  - *Repro:*
+    1. On an `AF_UNIX SOCK_SEQPACKET` socketpair, wrap `sv[0]` in an `oc_ipc_conn` (`fd = sv[0]`, `open = true`).
+    2. From `sv[1]`, send a zero-length datagram, then a valid 28-byte SAMPLE, then `close(sv[1])`.
+    3. Call `oc_ipc_recv` on `sv[0]`.
+  - *Observed (Linux 6.18, WSL2):* `-EPIPE`, while `ioctl(SIOCINQ)` reports 28 bytes still queued. Only a misbehaving reader sends a zero-length datagram.
+  - *Remedy:* treat 0 as EOF only when `SIOCINQ` is also 0 (the rule `oc_ctl_msg` uses, section 9f).
+- **DP-2: the first `-ECONNRESET` ends the connection while datagrams are still queued.**
+  - *Affected:* `oc_ipc_recv` returns `-ECONNRESET`, and `service_slot` (`src/oc_hub.c`) calls `end_conn(..., OC_HUB_CLOSE_RESET)` without reading further.
+  - *Repro:*
+    1. Same setup as DP-1.
+    2. Send one datagram from `sv[0]` that `sv[1]` never reads.
+    3. Send a SAMPLE from `sv[1]`, then `close(sv[1])`.
+  - *Observed:* the first `oc_ipc_recv` returns `-ECONNRESET` with 28 bytes queued; a second call returns 0 and delivers the SAMPLE.
+  - *When it happens in practice:* whenever a reader dies (crash, `SIGKILL`) with hub data unread, for example a BYE.
+  - *Remedy:* on `-ECONNRESET`, record the reset and keep reading until EOF as defined in DP-1.
+
+The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`.
 
 `oc_sample` byte layout, enum values and envelope; `SOCK_SEQPACKET` and single-executable launch; reconnect backoff values; restart bounds and the supervisor's own restarter; fallback-log rotation; API signatures and `tick` cadence; batching parameters; on-disk layout and segment sizes; evidence and trace caps; build integration (test registration, POSIX feature macros).

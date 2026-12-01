@@ -50,7 +50,8 @@ Mechanisms **E** (multi-process isolation and supervision) and **D** (custom cra
 │   ├── main.c            # CLI entry: --version, --help, --role dispatch
 │   ├── oc_role*.c        # role option parsing and the hub / reader process loops
 │   ├── oc_sample.c       # oc_sample wire codec and message envelope
-│   ├── oc_ipc*.c         # SOCK_SEQPACKET transport, control-message codec, HELLO policy
+│   ├── oc_ipc*.c         # SOCK_SEQPACKET transport, data-plane message codec, HELLO policy
+│   ├── oc_spawn.c, oc_fd_sys.c, oc_fallback_log.c, oc_ctl_msg.c  # S4 supervisor building blocks: spawn, fallback log, control-message codec (no supervisor yet)
 │   ├── oc_hub*.c         # hub receiver, per-source state machine, sequence accounting
 │   ├── oc_capture*.c     # M3 capture mode: hub samples into oc_store, read-back verification
 │   ├── oc_store*.c       # oc_store storage library (Mechanism D)
@@ -101,6 +102,7 @@ The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation
 | `make test-live` / `asan-live` / `memcheck-live` | M3-B input-mode scenarios (real processes; **no hardware is read**): origin enforcement between hub and readers, refusal to run on a missing I2C device, and the reader loop over a *fake* bus (reconnect, non-OK samples, LIVE-labelled capture). Part of `make test` / `make asan`. The backend unit tests (`tests/test_reader_backend.c`) run under `make test-roles`. |
 | `make test-spawn` / `asan-spawn` / `memcheck-spawn` | S4 slice 1: `oc_spawn` (fork/exec with the control channel on fd 3) over real fork/exec of a test helper, plus injected fork/`waitpid`/`close_range` failures. Part of `make test` / `make asan`. No supervisor exists yet. |
 | `make test-flog` / `asan-flog` / `memcheck-flog` | S4 slice 2: `oc_fallback_log` (the supervisor's append-only text log: per-line `fdatasync`, rate limit, rotation, stderr fallback) with injected clocks and syscall fault seams. Part of `make test` / `make asan`. |
+| `make test-ctl` / `asan-ctl` / `memcheck-ctl` | S4 slice 3: the supervisor <-> child control-message codec (`oc_ctl_msg`: HEARTBEAT, EVENT, AUTHORIZE, AUTHORIZE_ACK, SHUTDOWN), golden vectors, exhaustive bit flips and fuzzing, and the `SOCK_SEQPACKET` receive rule (truncation, EOF with data still queued) on a real socketpair. Part of `make test` / `make asan`. |
 | `make clean` | Removes `build/`. |
 | `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
 | `make deploy` | Does not exist. |
