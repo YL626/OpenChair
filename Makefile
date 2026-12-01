@@ -54,7 +54,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
 		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
-		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -77,6 +77,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_fallback_log
 	./$(PLAIN)/test_ctl_msg
 	./$(PLAIN)/test_ctl_chan
+	./$(PLAIN)/test_recovery
 	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_ctl_child
 	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_supervisor
 
@@ -85,7 +86,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -109,6 +110,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 	$(ASAN_ENV) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_fallback_log
 	$(ASAN_ENV) ./$(ASAN)/test_ctl_msg
 	$(ASAN_ENV) ./$(ASAN)/test_ctl_chan
+	$(ASAN_ENV) ./$(ASAN)/test_recovery
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_ctl_child
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_supervisor
 
@@ -393,6 +395,18 @@ memcheck-ctl: $(addprefix $(PLAIN)/,$(CTL_TESTS))
 	@command -v valgrind >/dev/null || { echo "memcheck-ctl: valgrind not installed" >&2; exit 1; }
 	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
 		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
+
+# S4 slice 5A: the recovery policy (pure, deterministic timestamps).
+.PHONY: test-recovery asan-recovery memcheck-recovery
+test-recovery: $(PLAIN)/test_recovery
+	./$<
+
+asan-recovery: $(ASAN)/test_recovery
+	$(ASAN_ENV) ./$<
+
+memcheck-recovery: $(PLAIN)/test_recovery
+	@command -v valgrind >/dev/null || { echo "memcheck-recovery: valgrind not installed" >&2; exit 1; }
+	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
 
 # S4 slice 4B: real supervised hub/reader processes driven over fd 3.
 .PHONY: test-ctl-child asan-ctl-child

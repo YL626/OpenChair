@@ -51,7 +51,7 @@ Mechanisms **E** (multi-process isolation and supervision) and **D** (custom cra
 │   ├── oc_role*.c        # role option parsing and the hub / reader process loops
 │   ├── oc_sample.c       # oc_sample wire codec and message envelope
 │   ├── oc_ipc*.c         # SOCK_SEQPACKET transport, data-plane message codec, HELLO policy
-│   ├── oc_spawn.c, oc_fd_sys.c, oc_fallback_log.c, oc_ctl_msg.c, oc_ctl_chan.c, oc_role_ctl.c, oc_role_supervisor.c  # S4: spawn, fallback log, control codec and transport, child-side control, the supervisor role (no restart policy yet)
+│   ├── oc_spawn.c, oc_fd_sys.c, oc_fallback_log.c, oc_ctl_msg.c, oc_ctl_chan.c, oc_role_ctl.c, oc_role_supervisor.c, oc_recovery.c  # S4: spawn, fallback log, control codec and transport, child-side control, the supervisor role, the recovery policy (not wired in yet)
 │   ├── oc_hub*.c         # hub receiver, per-source state machine, sequence accounting
 │   ├── oc_capture*.c     # M3 capture mode: hub samples into oc_store, read-back verification
 │   ├── oc_store*.c       # oc_store storage library (Mechanism D)
@@ -105,6 +105,7 @@ The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation
 | `make test-ctl` / `asan-ctl` / `memcheck-ctl` | S4 slices 3 and 4A: the control-channel transport (`oc_ctl_chan`) and the supervisor <-> child control-message codec (`oc_ctl_msg`: HEARTBEAT, EVENT, AUTHORIZE, AUTHORIZE_ACK, SHUTDOWN), golden vectors, exhaustive bit flips and fuzzing, and the `SOCK_SEQPACKET` receive rule (truncation, EOF with data still queued) on a real socketpair. Part of `make test` / `make asan`. |
 | `make test-ctl-child` / `asan-ctl-child` | S4 slice 4B: real `--supervised` hub and reader processes driven over fd 3 by a test supervisor (heartbeats, events, AUTHORIZE outcomes, control EOF, SHUTDOWN). SIMULATED. Part of `make test` / `make asan`. |
 | `make test-supervisor` / `asan-supervisor` / `memcheck-supervisor` | S4 slices 4C/4D: `openchair --role supervisor` end to end: authorized startup sequence, both SIMULATED streams into the hub and `oc_store` (capture PASS), startup-failure paths with a fake child, child death without restart, teardown. No hardware. Part of `make test` / `make asan`. |
+| `make test-recovery` / `asan-recovery` / `memcheck-recovery` | S4 slice 5A: the supervisor's per-child recovery policy (pure state machine with deterministic timestamps: startup grace, 3-missed-heartbeat hang, 1-30 s backoff, 5-failures-in-10-minutes budget, KILL_PENDING). Not yet wired into the supervisor. Part of `make test` / `make asan`. |
 | `make clean` | Removes `build/`. |
 | `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
 | `make deploy` | Does not exist. |

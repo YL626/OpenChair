@@ -520,6 +520,115 @@ Three mutants first failed to compile and were rewritten (not counted as detecte
 - A lifecycle-priority path in the fallback log, so a critical event is never suppressed. Today only the burst of 64 protects startup; in the running phase a flapping sensor (SENSOR_FAIL/OK) shares the token bucket with CHILD_EXIT and DEGRADED. Suppressed events are counted, but such a line could be suppressed (review finding, plausible).
 - Policy for repeated non-fatal decode errors and identity mismatches from a child (counted and logged today, never acted on).
 
+## 9h. S4 slice 5A: recovery policy and state machine (pure logic; not yet wired in)
+
+**Scope.** `include/oc_recovery.h`, `src/oc_recovery.c`: the per-child restart policy as a deterministic state machine.
+- It has no system calls and reads no clock: every input carries the caller's `CLOCK_MONOTONIC` time in nanoseconds.
+- It returns actions (SPAWN, or KILL of an owned pid) that the supervisor executes and reports back.
+- The supervisor does not use it yet: readers are 5B, the hub 5C, reconciliation and logging 5D. The slice-4 behaviour (no restart) is unchanged.
+
+**Policy** (DESIGN.md §2 fixes 1 Hz, 3 missed heartbeats, 1-30 s backoff and 5 failures in 10 minutes; the other values (5 s grace, 10 s ready timeout, 60 s STABLE reset, 1 s kill wait) are provisionally approved by the slice owner and stay **[REVIEW]** until partner review and Pi measurements):
+
+| Item | Value |
+|---|---|
+| Heartbeat period P | 1000 ms |
+| Hang | no valid heartbeat for **more than** 3 × P since the last one: still alive at last + 3P, hung at last + 3P + 1 ns. Applies from the first heartbeat on, in every state. |
+| Startup grace | first valid heartbeat within 5000 ms of the spawn (hang detection needs a heartbeat to start from) |
+| Ready timeout | process readiness (heartbeat READY or DEGRADED) within 10000 ms of the spawn |
+| Kill wait | 1000 ms after SIGKILL, then KILL_PENDING |
+| Backoff | before the n-th consecutive restart: min(1 s × 2^(n-1), 30 s) = 1, 2, 4, 8, 16, 30, 30 … s, timed from the moment the old process is **reaped** |
+| Backoff reset | level back to 1 after 60 s of continuous process readiness (STABLE) |
+| Budget | the failure that makes the count reach 5 within the last 600 s ⇒ EXHAUSTED, no restart (at most 4 restarts per window) |
+
+**What counts as a failure** (exactly one count per incident, at detection):
+- CRASH: the owned child exited while expected to run, any status including 0;
+- CONTROL_EOF: its channel closed while it was alive;
+- HANG;
+- NO_HEARTBEAT: startup grace exceeded;
+- NOT_READY: ready timeout exceeded;
+- SPAWN_FAILED;
+- FATAL: a fatal report or protocol error.
+
+**What does not count:**
+- exits while the supervisor is stopping;
+- the later exit of a child already killed for a counted reason;
+- time spent KILL_PENDING;
+- stale reports.
+
+**Budget reset.** A sliding window: each failure stops counting exactly 600 s after detection. Nothing else resets it. EXHAUSTED is terminal for this supervisor run: the child stays down until the supervisor is restarted. Only the backoff level resets on STABLE.
+
+**States.** IDLE, BACKOFF, STARTING, UP, READY, KILLING, KILL_PENDING, EXHAUSTED, STOPPING, STOPPED. The full transition table is in the header comment.
+- Crash → BACKOFF (or EXHAUSTED).
+- Control EOF while alive, hang, startup failure or FATAL → KILLING with KILL(owned pid).
+- KILLING → KILL_PENDING after the kill wait.
+- KILLING or KILL_PENDING → BACKOFF or EXHAUSTED only when the reap is reported.
+- BACKOFF → SPAWN at `restart_at`; a successful spawn → STARTING.
+- A spawn failure → BACKOFF, or KILL_PENDING when `oc_spawn_timed` handed over an unconfirmed pid.
+- Stop → STOPPING / STOPPED, never restarting.
+
+**Safety rules.**
+- **Never replace an unreaped child:** SPAWN comes only from BACKOFF, which is entered only after the reap, or after a spawn that created no process.
+- **Signal only owned pids:** a KILL action carries the pid from the caller's own spawn result. Pids from control messages never enter the module, and an exit report for another pid is ignored.
+- **Stale input:** heartbeats and data claims for another instance are ignored and counted.
+- **Arithmetic:** time is clamped monotonic, deadline arithmetic saturates, counters saturate, and the backoff level and shift cannot overflow.
+
+**Three claims.** `proc_ready`, `pipeline` and `sensor_valid` are separate.
+- `pipeline` can be set only while process-ready.
+- `sensor_valid` can be set only while the pipeline is available.
+- Every failure, kill or restart clears all three, so no stale sensor or positioning validity survives a failure.
+- **Process health is not sensor health.** The restart budget and the STABLE reset follow process readiness only. A reader that keeps heartbeating while reporting a disconnected or failed sensor (DEGRADED, SENSOR_FAIL, SOURCE_DOWN) is process-ready: those reports change only `pipeline` / `sensor_valid`. They never count a failure, never kill and never block STABLE, because restarting a process cannot reconnect a sensor. The reader's own retry loop and the honest degraded report handle it. Test: `t_sensor_failure_not_counted`.
+
+**Tests** (`tests/test_recovery.c`, 18 deterministic scenarios). Red first: 192 failures against a stub.
+- Defaults and the backoff sequence, including levels 0, 64 and `UINT32_MAX`.
+- Startup grace, hang and ready-timeout boundaries at the exact nanosecond.
+- The crash backoff sequence 1/2/4/8 s, timed from the reap.
+- The budget window edge (5th failure 1 ns inside the window exhausts; exactly at 600 s it does not).
+- A restart storm: 5 spawns, then EXHAUSTED after 16 s of backoff.
+- STABLE reset at 60 s versus 60 s − 1 ns.
+- Control EOF and FATAL counted once.
+- Delayed termination: KILL_PENDING for 25 h with no replacement and no repeated signal, then a restart timed from the reap.
+- Spawn failure with and without an unconfirmed pid.
+- Stale pids and instances.
+- The three claims and their invalidation.
+- A failed or flapping sensor on a healthy reader: no failure counted, STABLE still applies.
+- Stop in every state.
+- EXHAUSTED decided after the reap of a killed child.
+- Clock regression and saturation at the end of `uint64` time.
+- Targets: `test-recovery`, `asan-recovery`, `memcheck-recovery`; part of `make test` / `make asan`.
+
+**Targeted mutation checks** (comprehensive integration mutation is reserved for 5D): 14 policy mutants, all detected:
+- the hang deadline off by one;
+- the window inclusive at 600 s;
+- exhausting at 4;
+- a reaped kill counted twice;
+- KILL_PENDING restarting;
+- a foreign pid accepted;
+- a stale heartbeat instance accepted;
+- no backoff doubling;
+- backoff timed from detection rather than the reap;
+- claims kept after a failure;
+- a sensor valid without a pipeline;
+- no clock clamp;
+- no STABLE reset;
+- a spawn accepted before `restart_at`.
+
+Two of them first failed to compile and were rewritten.
+
+**Carried forward to 5B-5D.**
+- Wire the policy into the supervisor:
+  - 5B readers: crash, hang and control-EOF recovery;
+  - 5C hub restart, with authorizations for the current reader instances re-sent before readers can reconnect;
+  - 5D integrated fault verification.
+- Reconcile per-source pipeline state from validated heartbeat information (the hub's ACTIVE bits), not only from events that may be dropped.
+- Invalidate stale sensor and positioning state after failures (the policy clears its claims; the supervisor's source state must follow).
+- An explicit policy for repeated malformed or identity-mismatched control messages (candidate: count them as FATAL after N within a window).
+- Preserve critical lifecycle evidence under rate limiting without unbounded logging.
+- Evaluate supervisor responsiveness during a spawn (bounded waits, section 9g) and during synchronous fallback logging (unmeasured on the Pi).
+- Previously recorded items stay open:
+  - the Pi runs of every S4 target and the `fdatasync` latency measurement;
+  - DP-1 and DP-2 (section 10);
+  - slice 6 (SHUTDOWN with grace, parent death).
+
 ## 10. Open low-level review items
 
 **Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
