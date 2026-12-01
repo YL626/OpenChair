@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role without restart policy (S4 slice 4, section 9g; host-tested, SIMULATED). Not implemented: automatic restart and hang handling (slices 5/6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED). Not implemented: hub restart and reader re-authorization (5C), heartbeat-bit reconciliation and critical-log priority (5D), SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -520,12 +520,12 @@ Three mutants first failed to compile and were rewritten (not counted as detecte
 - A lifecycle-priority path in the fallback log, so a critical event is never suppressed. Today only the burst of 64 protects startup; in the running phase a flapping sensor (SENSOR_FAIL/OK) shares the token bucket with CHILD_EXIT and DEGRADED. Suppressed events are counted, but such a line could be suppressed (review finding, plausible).
 - Policy for repeated non-fatal decode errors and identity mismatches from a child (counted and logged today, never acted on).
 
-## 9h. S4 slice 5A: recovery policy and state machine (pure logic; not yet wired in)
+## 9h. S4 slice 5A: recovery policy and state machine (pure logic; readers wired in by 5B, section 9i)
 
 **Scope.** `include/oc_recovery.h`, `src/oc_recovery.c`: the per-child restart policy as a deterministic state machine.
 - It has no system calls and reads no clock: every input carries the caller's `CLOCK_MONOTONIC` time in nanoseconds.
 - It returns actions (SPAWN, or KILL of an owned pid) that the supervisor executes and reports back.
-- The supervisor does not use it yet: readers are 5B, the hub 5C, reconciliation and logging 5D. The slice-4 behaviour (no restart) is unchanged.
+- Readers use it since 5B (section 9i). The hub is 5C; reconciliation and logging are 5D.
 
 **Policy** (DESIGN.md §2 fixes 1 Hz, 3 missed heartbeats, 1-30 s backoff and 5 failures in 10 minutes; the other values (5 s grace, 10 s ready timeout, 60 s STABLE reset, 1 s kill wait) are provisionally approved by the slice owner and stay **[REVIEW]** until partner review and Pi measurements):
 
@@ -628,6 +628,108 @@ Two of them first failed to compile and were rewritten.
   - the Pi runs of every S4 target and the `fdatasync` latency measurement;
   - DP-1 and DP-2 (section 10);
   - slice 6 (SHUTDOWN with grace, parent death).
+
+## 9i. S4 slice 5B: reader crash and hang recovery in the supervisor
+
+**Scope.** `src/oc_role_supervisor.c` now restarts a failed reader (light or distance) after STARTUP_COMPLETE. `oc_recovery` (section 9h) is the only place where restart decisions are made: the supervisor feeds it observations and executes the actions it returns. Not in 5B: hub restart and re-authorization of surviving readers (5C); heartbeat-bit reconciliation, critical-log priority and integrated fault verification (5D).
+
+**Inputs to the policy** (each observation is fed exactly once):
+
+| Observation | Policy input |
+|---|---|
+| a reader's pid reaped (SIGCHLD, nonblocking `waitpid`) | `oc_rec_exited`: CRASH, or the awaited reap of a killed child |
+| control EOF from a reader that is still alive 200 ms later (`OC_SUP_EOF_GRACE_MS`) | `oc_rec_control_eof`. A reader that is reaped within the grace is a CRASH. |
+| a validated heartbeat (decode, then session, instance and pid identity, then `hb_seq`) | `oc_rec_heartbeat`. Process readiness is heartbeat READY or DEGRADED. |
+| a FATAL report or a control protocol error from a live reader | `oc_rec_fatal`. Once the reader is reaped, its exit is the failure. |
+| time | `oc_rec_tick` once per loop iteration; `oc_rec_next_deadline` bounds the poll timeout. |
+
+**Actions.**
+- **KILL** goes to `policy_kill`. It signals only the reader's own spawn pid, and only while that pid is unreaped (state RUNNING or KILLED). The control channel is closed first, so nothing more is accepted from that instance. KILL_PENDING (not reaped within 1000 ms) is logged, and the reader is never replaced before the reap.
+- **SPAWN** goes to `begin_replacement`, at most one attempt at a time (`rs`). It:
+  1. allocates a **fresh instance** from the session counter (never reused; the hub accepts only a higher instance);
+  2. clears the source's hub reports;
+  3. sends AUTHORIZE with a fresh `auth_seq`, re-sent every 500 ms with the same `auth_seq`.
+  The replacement is spawned only after the **matching** APPLIED/ALREADY ACK (same source, instance and `auth_seq`).
+  - Repeated ticks return SPAWN again while the attempt is pending; they are absorbed.
+  - The result is reported back through `oc_rec_spawned` or `oc_rec_spawn_failed`. A pid that `oc_spawn_timed` hands over unconfirmed becomes KILL_PENDING.
+- **Hub unavailable** (not RUNNING, not process-ready, or its channel closed): the replacement is **deferred**. The policy stays in BACKOFF and nothing is counted. `RESTART_DEFERRED reason=hub_unavailable` is logged once per attempt. The expired backoff deadline is left out of the poll timeout, so nothing spins.
+- **No ACK:** after `--ack-timeout-ms`, `RESTART_DEFERRED reason=authorization_unacknowledged` is logged once. Re-sending continues and nothing is counted.
+- **Rejection** (STALE, ERROR, ...) is a hub-side fault, not a reader failure. The reader stays down (`reason=authorization_rejected`, not counted) until the hub changes, which is 5C.
+
+**Claims.**
+- The supervisor keeps the hub's reports per source as **facts** for the current instance: SOURCE_UP, FIRST_SAMPLE, SOURCE_VALID, SOURCE_DOWN, and the reader's SENSOR_FAIL.
+- `sync_claims` pushes them into `oc_rec_pipeline` and `oc_rec_sensor`. The policy's `proc_ready`, `pipeline` and `sensor_valid` are the claims; STAT reports these.
+- This works in any arrival order: a FIRST_SAMPLE that arrives before the reader's READY heartbeat is applied once the reader is process-ready.
+- Every counted failure clears the reader's readiness and the facts.
+- Once a replacement instance is allocated, events naming the old instance are logged `STALE_INSTANCE_EVENT` and claim nothing.
+- A healthy reader that reports a failed sensor (DEGRADED, SENSOR_FAIL) is not restarted and consumes no budget.
+
+**Lifecycle evidence** (fallback log):
+- `RECOVERY_STATE` for every policy transition, with from, to, reason, counted, `fails_in_window`, `next_delay_ms` and restarts.
+- `CHILD_KILLED reason=<HANG|CONTROL_EOF|NO_HEARTBEAT|NOT_READY|FATAL>`.
+- `KILL_PENDING`.
+- `RESTART_AUTHORIZE` (new and old instance).
+- `RESTART_DEFERRED`.
+- `RESTART_EXHAUSTED`.
+- `RECOVERED level=process`, then `level=pipeline`, then `level=sensor`: three separate lines, so process recovery, data-pipeline recovery and valid-sensor recovery are distinguishable.
+- `SUPERVISOR_STOP` and SUMMARY add per-reader restart counts and the final policy state.
+
+**Shutdown.**
+- `teardown` calls `oc_rec_stop` for both readers before any child is stopped. `oc_rec_stop` never returns an action.
+- Exits during teardown take the policy from STOPPING to STOPPED and are never counted.
+- `begin_replacement` and the spawn path refuse once a stop is requested.
+- A reader waiting in backoff when SIGTERM arrives is never spawned.
+
+**Unchanged.**
+- The initial startup is still fail-fast (section 9g). The policy adopts each reader's first instance at its spawn, but acts only from STARTUP_COMPLETE on [REVIEW].
+- A hub death after startup is still logged DEGRADED without restart (5C).
+- Manual `--role` entry points, SIMULATED/LIVE provenance (a replacement gets the same `--input`; tests check its cmdline), and storage behaviour are unchanged.
+
+**Options** ([REVIEW] tuning; 0 means the policy default):
+- `--restart-backoff-ms` (1000);
+- `--restart-backoff-cap-ms` (30000; must not be below the initial value);
+- `--restart-grace-ms` (5000);
+- `--restart-ready-ms` (10000).
+The kill wait is `OC_SPAWN_KILL_WAIT_MS` (1000). Hang detection uses the children's `--heartbeat-ms`.
+
+**Tests** (`tests/test_supervisor.c`, SIMULATED, real processes). Red first: 105 failures against the slice-4 supervisor, all in the new scenarios.
+- `e_reader_crash_recovers` (SIGKILL of light, then of distance):
+  - CRASH counted once;
+  - fresh instance 4 authorized and ACKed before the spawn;
+  - process, pipeline and sensor recovery in that order;
+  - the replacement's cmdline carries `--instance 4 --input sim --supervised`;
+  - the other reader and the hub keep running, and the hub's sample counter for the other source keeps rising;
+  - the supervisor's descriptor count is unchanged after the restart;
+  - no spawn during teardown.
+- `e_reader_sigstop_hang_recovers` (each reader): HANG detected 551-552 ms after SIGSTOP (heartbeat period 200 ms, so more than 600 ms after the last heartbeat), then SIGKILL of the stopped pid, reap and replacement.
+- `e_control_eof_recovers`: a live child closes fd 3. CONTROL_EOF is counted once, followed by a policy kill and a real replacement; 0 CPU ticks over 2 s afterwards.
+- `e_restart_storm_exhausts`: every replacement crashes. Exactly 5 counted failures and 5 light spawns (instances 1, 4, 5, 6, 7), EXHAUSTED after 1554 ms, no later spawn; distance and the hub keep running.
+- `e_replacement_startup_failures`: a silent replacement gives NO_HEARTBEAT, one stuck in STARTING gives NOT_READY. Each is killed by owned pid and reaped, and the next attempt gets instance 5.
+- `e_delayed_termination`: `openchair_killseam` (test-only, `--wrap=kill`) swallows the HANG SIGKILL. KILL_PENDING follows, with no replacement, no new authorization and no second signal for 2 s. When the test kills the reader, the reap leads to BACKOFF and then a replacement.
+- `e_hub_unavailable_defers`: hub killed, then light killed. One `RESTART_DEFERRED`, one counted failure, no authorization or spawn, no EXHAUSTED, no CPU spin.
+- `e_replacement_unacknowledged_defers`: a hub proxy drops replacement AUTHORIZEs. No spawn without the ACK, one deferral line, one count, distance keeps flowing.
+- `e_stale_instance_after_replacement`: a hub proxy replays the old instance's FIRST_SAMPLE and SOURCE_VALID after the new AUTHORIZE. Both are logged stale, and PIPELINE_UP and SENSOR_VALID appear only after the replacement spawn.
+- `e_shutdown_no_restart`: SIGTERM during backoff. No spawn, no count after SUPERVISOR_STOPPING, the light policy ends STOPPED and distance exits 0.
+- `e_parse`: the four options, their defaults and ranges, and cap below initial.
+- Two slice-4 scenarios asserted "no restart" (`e_reader_dies_no_restart`, `e_running_control_eof_no_spin`). That behaviour changes intentionally, so they were replaced by `e_reader_crash_recovers` and `e_control_eof_recovers`, which keep their checks (detection, DEGRADED, descriptor release, no spin, teardown).
+- The test heartbeat scales with `OC_TEST_TIME_SCALE`, so slow sanitizer and Valgrind children do not trip the 3-period hang check.
+
+**Known limits and risks** (carried forward):
+- A reader stuck in KILL_PENDING stays down for as long as the kernel holds it. That is correct, but nothing escalates.
+- The instance counter is 32-bit and never wraps in practice. A wrap would be refused by the hub as stale.
+- Log volume during a storm: about 10 lifecycle lines per cycle against the 10/s rate limit with a burst of 64. The storm test saw no suppression, but the critical-lifecycle priority path is 5D work.
+- Responsiveness during a replacement spawn is bounded by `oc_spawn_timed` (section 9g). The synchronous `fdatasync` per log line is unmeasured on the Pi.
+- Responsiveness during a spawn or a slow synchronous log write is unmeasured on the Pi. The heartbeat handling below keeps such a delay from causing a false HANG or masking a real one.
+
+**Heartbeats queued while the supervisor is blocked** (review regression, before the 5B commit):
+- A replacement spawn blocks the loop for up to the `oc_spawn_timed` bound, and the other reader's heartbeats queue unread meanwhile.
+- **Liveness time.** Hang detection uses each heartbeat's **generation time**: the child's `CLOCK_MONOTONIC` stamp, the same host clock as the supervisor's. `oc_rec_heartbeat_at` clamps it to [previous liveness or the spawn time, receipt time]. A heartbeat read late therefore proves liveness only up to when it was sent, so queued heartbeats cannot mask a hang. A future stamp gains nothing. Readiness and STABLE timing still use the receipt time.
+- **Drain before deciding.** Before every policy tick, `reader_step` reads the reader's channel completely (nonblocking, at most 64 × 16 datagrams). The newest available heartbeat is therefore always seen before a hang is judged. After a replacement spawn, no further tick runs in that loop iteration (poll timeout 0); this is defensive.
+- **What the test showed.** My first diagnosis was partly wrong. A tick right after a slow spawn still used the loop's pre-spawn `now`, so a false HANG did not occur that way. The real risk is generation-time liveness combined with a partial read: one loop iteration reads only 16 datagrams per channel, so the newest heartbeats can remain unread.
+- **Test** `e_heartbeats_queued_during_slow_spawn`. The test-only seam in `openchair_killseam` (`--wrap=execv`) delays the replacement light reader's exec, so the supervisor is really blocked in `oc_spawn_timed`.
+  - **Run 0:** a 4500 ms delay, about 22 distance heartbeats queued. The healthy distance reader is not killed or restarted, and light recovers. With the drain disabled, distance was falsely killed: 3 failed checks.
+  - **Run 1:** a 1500 ms delay; distance is SIGSTOPped 700 ms into it. HANG fires 0 ms after supervision resumes. With receipt-time liveness it fired 600 ms later: 1 failed check (red, recorded).
+  - Unit test: `t_heartbeat_generation_time` in `test_recovery` (19 scenarios).
 
 ## 10. Open low-level review items
 

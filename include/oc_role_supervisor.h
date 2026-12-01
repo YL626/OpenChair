@@ -10,11 +10,14 @@
  * every child (waitpid via SIGCHLD, control EOF, heartbeats, events) and
  * records lifecycle evidence in its fallback log (oc_fallback_log).
  *
- * STATUS: slice 4. NOT implemented here (slices 5/6): automatic restart,
- * hang detection/termination from missed heartbeats, restart-storm bounds,
- * the SHUTDOWN-with-grace stop sequence, parent-death signals. A child that
- * dies after startup is logged, the system is marked DEGRADED, and it is NOT
- * restarted.
+ * STATUS: slice 5B. After STARTUP_COMPLETE a failed READER (crash, hang,
+ * control EOF while alive, fatal report, failed replacement startup) is
+ * restarted under oc_recovery (see "Reader recovery" below). NOT implemented
+ * here: hub restart and re-authorization of surviving readers (5C),
+ * heartbeat-bit reconciliation and critical-log priority (5D), the
+ * SHUTDOWN-with-grace stop sequence and parent-death signals (slice 6). A hub
+ * that dies after startup is logged, the system is marked DEGRADED, and it is
+ * NOT restarted.
  *
  * ---- Startup sequence (each step has a CLOCK_MONOTONIC deadline) ----
  *  1. Draw a nonzero random 64-bit session id (getrandom). Allocate the
@@ -43,6 +46,29 @@
  * Any missed deadline, child death, spawn failure, rejected authorization or
  * protocol error during startup is STARTUP_FAILED: every child launched so
  * far is torn down and reaped (see Teardown) and the supervisor exits 4.
+ *
+ * ---- Reader recovery (S4.5B; IMPLEMENTATION_NOTES §9i) ----
+ * Each reader has a struct oc_rec, the single source of restart decisions.
+ * The supervisor feeds it once per observation: the reap (oc_rec_exited),
+ * control EOF still alive after OC_SUP_EOF_GRACE_MS (oc_rec_control_eof),
+ * validated heartbeats (oc_rec_heartbeat; READY/DEGRADED = process-ready), a
+ * live reader's FATAL or protocol error (oc_rec_fatal), and time
+ * (oc_rec_tick). It executes the actions:
+ *   KILL  -> SIGKILL of the reader's OWN unreaped spawn pid only (control
+ *            channel closed first); KILL_PENDING is logged and the reader is
+ *            never replaced before its reap.
+ *   SPAWN -> one replacement attempt at a time: a FRESH instance from the
+ *            session counter, AUTHORIZE (fresh auth_seq, re-sent every
+ *            OC_SUP_AUTH_RESEND_MS), and the spawn only after the MATCHING
+ *            successful ACK. Hub unavailable or silent: deferred, not counted
+ *            (RESTART_DEFERRED once); a rejection blocks the reader (hub fault,
+ *            not counted) until 5C.
+ * Hub reports are kept as per-instance facts and pushed into the policy's
+ * pipeline / sensor claims (any arrival order); old-instance events are stale.
+ * Process, pipeline and sensor recovery are logged separately (RECOVERED
+ * level=process|pipeline|sensor). teardown() stops every policy first, so no
+ * exit during shutdown is counted or restarted. The initial startup stays
+ * fail-fast: the policy acts only from STARTUP_COMPLETE on.
  *
  * ---- Bounded waiting ----
  * The loop is one poll() on [signalfd(SIGTERM, SIGINT, SIGCHLD), each live
@@ -123,6 +149,9 @@ struct oc_sup_opts {
     uint32_t stat_ms;                   /* 0 = no STAT lines */
     uint32_t heartbeat_ms;              /* children's heartbeat period */
     uint32_t startup_timeout_ms, ack_timeout_ms, spawn_timeout_ms, teardown_ms, hb_log_ms;
+    /* S4.5B reader recovery policy (oc_recovery.h); 0 = the policy default.
+     * [REVIEW] tuning values; the tests shorten them. */
+    uint32_t restart_backoff_ms, restart_backoff_cap_ms, restart_grace_ms, restart_ready_ms;
 };
 
 /* Parses `openchair --role supervisor ...`. 0 or -EINVAL with a message. */

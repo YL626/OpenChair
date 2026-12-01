@@ -326,6 +326,12 @@ struct oc_rec_result oc_rec_exited(struct oc_rec *r, uint64_t now_ns, pid_t pid)
 
 struct oc_rec_result oc_rec_heartbeat(struct oc_rec *r, uint64_t now_ns, uint32_t instance, bool ready_state)
 {
+    return oc_rec_heartbeat_at(r, now_ns, UINT64_MAX, instance, ready_state);   /* liveness = receipt */
+}
+
+struct oc_rec_result oc_rec_heartbeat_at(struct oc_rec *r, uint64_t now_ns, uint64_t sent_ns, uint32_t instance,
+                                         bool ready_state)
+{
     uint64_t now = clamp(r, now_ns);
     struct oc_rec_result x = res0(r);
     if (!live(r->st)) {
@@ -338,8 +344,13 @@ struct oc_rec_result oc_rec_heartbeat(struct oc_rec *r, uint64_t now_ns, uint32_
         sat_inc(&r->st_.stale_inputs);
         return x;
     }
+    /* liveness = generation time, clamped to [previous liveness | spawn, receipt] */
+    uint64_t t = sent_ns > now ? now : sent_ns;
+    uint64_t floor = r->have_hb ? r->last_hb_ns : r->spawn_ns;
+    if (t < floor)
+        t = floor;
     r->have_hb = true;
-    r->last_hb_ns = now;
+    r->last_hb_ns = t;
     if (r->st == OC_REC_STARTING)
         go(r, &x, OC_REC_UP, OC_REC_R_HEARTBEAT);
     if (ready_state && r->st == OC_REC_UP) {

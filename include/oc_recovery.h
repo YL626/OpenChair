@@ -251,6 +251,17 @@ struct oc_rec_result oc_rec_exited(struct oc_rec *r, uint64_t now_ns, pid_t pid)
 /* Control-channel observations (already decoded and identity-checked by the
  * caller; the instance is checked here against the current one). */
 struct oc_rec_result oc_rec_heartbeat(struct oc_rec *r, uint64_t now_ns, uint32_t instance, bool ready_state);
+/* (S4.5B) As oc_rec_heartbeat, with the heartbeat's GENERATION time sent_ns
+ * (the child's CLOCK_MONOTONIC stamp; same clock as now_ns on one host). The
+ * liveness time used for hang detection is sent_ns clamped to
+ * [previous liveness time (or the spawn time), now_ns]: a heartbeat that sat
+ * queued while the supervisor was blocked proves liveness only up to when it
+ * was SENT, so queued heartbeats cannot mask a genuine hang; a future stamp
+ * gains nothing. oc_rec_heartbeat(r, now, ...) == oc_rec_heartbeat_at(r, now,
+ * UINT64_MAX, ...), i.e. liveness = the (monotonic-clamped) receipt time.
+ * Readiness (ready_ns, STABLE) is measured from receipt. */
+struct oc_rec_result oc_rec_heartbeat_at(struct oc_rec *r, uint64_t now_ns, uint64_t sent_ns, uint32_t instance,
+                                         bool ready_state);
 struct oc_rec_result oc_rec_control_eof(struct oc_rec *r, uint64_t now_ns);
 struct oc_rec_result oc_rec_fatal(struct oc_rec *r, uint64_t now_ns, uint32_t instance);
 

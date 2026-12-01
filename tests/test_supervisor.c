@@ -31,6 +31,9 @@
 #ifndef OPENCHAIR_BIN
 #error "OPENCHAIR_BIN must be defined"
 #endif
+#ifndef KILLSEAM_BIN
+#error "KILLSEAM_BIN must be defined"
+#endif
 #ifndef FAKE_CHILD_BIN
 #error "FAKE_CHILD_BIN must be defined"
 #endif
@@ -40,6 +43,8 @@ static unsigned g_scale = 1;
 static bool g_valgrind;
 static char g_root[64];
 static char g_abs_bin[4096], g_abs_fake[4096];
+static const char *g_sup_bin;            /* S4.5B: NULL = g_abs_bin (the real openchair) */
+static char g_abs_seam[4096];            /* S4.5B: openchair_killseam */
 
 #define CHECK(cond)                                                         \
     do {                                                                    \
@@ -49,10 +54,14 @@ static char g_abs_bin[4096], g_abs_fake[4096];
         }                                                                   \
     } while (0)
 
-#define RUN(test)                          \
-    do {                                   \
-        fprintf(stderr, "== %s\n", #test); \
-        test();                            \
+/* OC_TEST_ONLY=<substring> runs only matching scenarios (development aid). */
+#define RUN(test)                                                         \
+    do {                                                                  \
+        const char *only_ = getenv("OC_TEST_ONLY");                       \
+        if (only_ != NULL && strstr(#test, only_) == NULL)                \
+            break;                                                        \
+        fprintf(stderr, "== %s\n", #test);                                \
+        test();                                                           \
     } while (0)
 
 static uint64_t mono_ms(void)
@@ -178,8 +187,12 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
         failures++;
         return false;
     }
+    /* S4.5B: the heartbeat period drives hang detection (3 periods), so it scales with slow
+     * sanitizer/Valgrind runs; 200 ms at scale 1. */
+    static char hb[16];
+    snprintf(hb, sizeof hb, "%u", 200u * g_scale);
     const char *av[48] = {"openchair", "--role", "supervisor", "--input", "sim", "--runtime-dir", r->rt,
-                          "--log-dir", r->log, "--heartbeat-ms", "200", "--hb-log-ms", "2000"};
+                          "--log-dir", r->log, "--heartbeat-ms", hb, "--hb-log-ms", "2000"};
     int n = 13;
     if (fake_mode != NULL) {
         av[n++] = "--test-child-exe";
@@ -198,7 +211,7 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
             setenv("OC_FAKE_MODE", fake_mode, 1);
             setenv("OC_FAKE_REAL", g_abs_bin, 1);
         }
-        execv(g_abs_bin, (char *const *)av);
+        execv(g_sup_bin != NULL ? g_sup_bin : g_abs_bin, (char *const *)av);
         _exit(127);
     }
     return r->pid > 0;
@@ -407,38 +420,6 @@ static void e_supervised_pipeline(void)
     stop_and_reap(&r, 1000);
 }
 
-/* A reader killed after startup: detected (CHILD_EXIT signal:9), DEGRADED, the
- * hub reports the source down, NO restart, its descriptor is released, and
- * the supervisor keeps running until asked to stop. */
-static void e_reader_dies_no_restart(void)
-{
-    struct run r;
-    if (!start(&r, NULL, NULL))
-        return;
-    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
-    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
-    int fds0 = fd_count(r.pid);
-    CHECK(lt > 0 && kill(lt, SIGKILL) == 0);
-    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "status=signal:9"), 5000);
-    WAIT_FOR(flog_has(&r, "ev=DEGRADED", "reason=child_exit"), 2000);
-    WAIT_FOR(flog_has(&r, "ev=SOURCE_DOWN", "comp=light"), 5000);
-    nap(1000);
-    char *f = slurp(r.flog);
-    CHECK(count_sub(f, "ev=SPAWN ") == 3);                         /* no respawn */
-    free(f);
-    CHECK(!sup_exited(&r));
-    if (!g_valgrind)
-        CHECK(fd_count(r.pid) == fds0 - 1);                        /* its control fd is closed */
-    kill(r.pid, SIGTERM);
-    WAIT_FOR(sup_exited(&r), 10000);
-    CHECK(exited_with(&r, 0));
-    CHECK(out_has(&r, "SUMMARY role=supervisor exit=0 degraded=1", NULL));
-    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "light=signal:9"));
-    if (failures != 0)
-        dump(&r);
-    stop_and_reap(&r, 1000);
-}
-
 /* Startup failures: bounded, reported, everything launched is reaped, no
  * reader is spawned without a matching successful ACK. */
 static void expect_startup_failure(const char *mode, const char *const *extra, const char *reason,
@@ -559,44 +540,6 @@ static void e_teardown_sigkill_fallback(void)
     stop_and_reap(&r, 1000);
 }
 
-/* Review finding (MAJOR): a RUNNING child that closes its control channel but
- * stays alive must be reported (DEGRADED reason=control_eof) and must not make
- * the supervisor spin; teardown still kills and reaps it. */
-static void e_running_control_eof_no_spin(void)
-{
-    struct run r;
-    const char *ex[] = {"--teardown-ms", "500", NULL};
-    setenv("OC_FAKE_DETACH_MS", "2500", 1);
-    bool ok = start(&r, "light_detach", ex);
-    unsetenv("OC_FAKE_DETACH_MS");
-    if (!ok)
-        return;
-    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
-    WAIT_FOR(flog_has(&r, "ev=CONTROL_EOF", "comp=light"), 8000);
-    WAIT_FOR(flog_has(&r, "ev=DEGRADED", "reason=control_eof"), 3000);
-    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
-    CHECK(lt > 0 && !gone(lt));                                  /* still alive */
-    long c0 = cpu_ticks(r.pid);
-    nap(2000);
-    long c1 = cpu_ticks(r.pid);
-    if (!g_valgrind) {
-        CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
-        fprintf(stderr, "  supervisor CPU over 2 s with a detached live child: %ld ticks\n", c1 - c0);
-    }
-    char *f = slurp(r.flog);
-    CHECK(count_sub(f, "reason=control_eof") == 1);              /* reported once */
-    free(f);
-    kill(r.pid, SIGTERM);
-    WAIT_FOR(sup_exited(&r), 5000);
-    CHECK(exited_with(&r, 0));
-    CHECK(flog_has(&r, "ev=CHILD_KILLED", "comp=light"));
-    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "light=signal:9"));
-    CHECK(gone(lt));
-    if (failures != 0)
-        dump(&r);
-    stop_and_reap(&r, 1000);
-}
-
 /* Malformed, oversized and zero-length datagrams, a stale-instance event and
  * an unsolicited ACK from the hub are counted and ignored; startup succeeds. */
 static void e_noise_is_ignored(void)
@@ -656,6 +599,542 @@ static void e_live_without_hardware(void)
 }
 
 /* Option parsing (no processes). */
+/* ---- S4.5B: reader recovery ---- */
+
+/* Number of lines containing a and b (b may be NULL). */
+static int count_lines(const char *text, const char *a, const char *b)
+{
+    int n = 0;
+    for (long off = 0, k; (k = line_with(text + off, a, b)) >= 0;) {
+        n++;
+        const char *e = strchr(text + off + k, '\n');
+        if (e == NULL)
+            break;
+        off = (long)(e - text) + 1;
+    }
+    return n;
+}
+
+static int flog_count(struct run *r, const char *a, const char *b)
+{
+    char *t = slurp(r->flog);
+    int n = count_lines(t, a, b);
+    free(t);
+    return n;
+}
+
+/* Offset of the first line at or after `from` containing a and b, or -1. */
+static long line_from(const char *text, long from, const char *a, const char *b)
+{
+    if (from < 0)
+        return -1;
+    long k = line_with(text + from, a, b);
+    return k < 0 ? -1 : from + k;
+}
+
+/* "<key><n>" from the LAST line containing a and b, or -1. */
+static long long last_value(struct run *r, const char *a, const char *b, const char *key)
+{
+    char *t = slurp(r->flog);
+    long long v = -1;
+    for (long off = 0, k; (k = line_with(t + off, a, b)) >= 0;) {
+        const char *ln = t + off + k, *e = strchr(ln, '\n');
+        size_t len = e != NULL ? (size_t)(e - ln) : strlen(ln);
+        char line[1024];
+        snprintf(line, sizeof line, "%.*s", (int)(len < sizeof line - 1 ? len : sizeof line - 1), ln);
+        const char *p = strstr(line, key);
+        if (p != NULL)
+            v = atoll(p + strlen(key));
+        if (e == NULL)
+            break;
+        off = (long)(e - t) + 1;
+    }
+    free(t);
+    return v;
+}
+
+/* pid of the LAST line containing a and b, or -1. */
+static pid_t last_pid(struct run *r, const char *a, const char *b)
+{
+    return (pid_t)last_value(r, a, b, " pid=");
+}
+
+static const char *const RECOVERY_OPTS[] = {"--restart-backoff-ms", "200", NULL};
+
+/* Common checks once reader `role` has been replaced by instance `inst`:
+ * authorization ACKed before the spawn, process/pipeline/sensor recovery
+ * logged separately and only after the spawn, the new process carries the
+ * new instance and the same provenance, the old one is gone. */
+static void expect_replaced(struct run *r, const char *role, pid_t old, unsigned inst)
+{
+    char comp[32], itok[24], arg[32];
+    snprintf(comp, sizeof comp, "comp=%s", role);
+    snprintf(itok, sizeof itok, "inst=%u", inst);
+    snprintf(arg, sizeof arg, "--instance %u", inst);
+    WAIT_FOR(flog_has(r, "ev=RECOVERED", "level=sensor"), 10000);
+    char *f = slurp(r->flog);
+    long auth = line_with(f, "ev=RESTART_AUTHORIZE", itok);
+    long ack = line_from(f, auth, "ev=AUTH_ACK", itok);
+    long sp = line_from(f, auth, "ev=SPAWN ", itok);
+    long rp = line_from(f, sp, "ev=RECOVERED", "level=process");
+    long rpl = line_from(f, sp, "ev=RECOVERED", "level=pipeline");
+    long rs = line_from(f, sp, "ev=RECOVERED", "level=sensor");
+    long pl = line_from(f, auth, "ev=PIPELINE_UP", comp);
+    CHECK(auth >= 0 && ack > auth && sp > ack);              /* ACK before the replacement spawn */
+    CHECK(rp > sp && rpl > rp && rs > rpl);                  /* process, then pipeline, then sensor */
+    CHECK(pl > sp);                                          /* no pipeline claim before the spawn */
+    CHECK(line_with(f, "ev=RECOVERED", comp) >= 0);
+    free(f);
+    pid_t np = last_pid(r, "ev=SPAWN ", comp);
+    CHECK(np > 0 && np != old && !gone(np));
+    CHECK(cmdline_has(np, arg) && cmdline_has(np, "--input sim") && cmdline_has(np, "--supervised"));
+    CHECK(gone(old));
+}
+
+/* SIGKILL of each reader after startup: CRASH counted once, the owned child is
+ * reaped, a fresh instance is authorized and ACKed before the replacement is
+ * spawned, the other reader and the hub keep running (the hub keeps receiving
+ * the other reader's samples), and no descriptor is leaked across the restart. */
+static void e_reader_crash_recovers(void)
+{
+    static const char *const roles[] = {"light", "distance"};
+    for (int k = 0; k < 2; k++) {
+        const char *role = roles[k], *other = roles[1 - k];
+        const char *okey = k == 0 ? " c1=" : " c0=";          /* hub: c0 light, c1 distance samples */
+        char comp[32], ocomp[32];
+        snprintf(comp, sizeof comp, "comp=%s", role);
+        snprintf(ocomp, sizeof ocomp, "comp=%s", other);
+        struct run r;
+        if (!start(&r, NULL, RECOVERY_OPTS))
+            return;
+        WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+        pid_t victim = pid_on(&r, "ev=SPAWN ", comp), keep = pid_on(&r, "ev=SPAWN ", ocomp);
+        pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+        int fds0 = fd_count(r.pid);
+        WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", okey) > 0, 5000);
+        CHECK(victim > 0 && kill(victim, SIGKILL) == 0);
+        long long other_before = last_value(&r, "ev=HB_SUMMARY", "comp=hub", okey);
+        WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "status=signal:9"), 5000);
+        WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE", "reason=CRASH"), 3000);
+        expect_replaced(&r, role, victim, 4);
+        CHECK(flog_count(&r, "ev=RECOVERY_STATE", "counted=1") == 1);
+        CHECK(flog_has(&r, "ev=DEGRADED", comp));
+        CHECK(!gone(keep) && !gone(hub));                         /* unaffected */
+        CHECK(flog_count(&r, "ev=CHILD_EXIT", ocomp) == 0 && flog_count(&r, "ev=CHILD_EXIT", "comp=hub") == 0);
+        WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", okey) > other_before, 6000);
+        if (!g_valgrind)
+            CHECK(fd_count(r.pid) == fds0);                       /* no descriptor leaked across restart */
+        kill(r.pid, SIGTERM);
+        WAIT_FOR(sup_exited(&r), 10000);
+        CHECK(exited_with(&r, 0));
+        CHECK(flog_count(&r, "ev=SPAWN ", comp) == 2);            /* no restart during teardown */
+        CHECK(out_has(&r, "SUMMARY role=supervisor exit=0 degraded=1", NULL));
+        if (failures != 0)
+            dump(&r);
+        stop_and_reap(&r, 1000);
+    }
+}
+
+/* SIGSTOP of each reader: heartbeats stop, HANG after more than 3 periods,
+ * SIGKILL of the owned (stopped) pid, reap, replacement. */
+static void e_reader_sigstop_hang_recovers(void)
+{
+    static const char *const roles[] = {"light", "distance"};
+    for (int k = 0; k < 2; k++) {
+        const char *role = roles[k];
+        char comp[32];
+        snprintf(comp, sizeof comp, "comp=%s", role);
+        struct run r;
+        if (!start(&r, NULL, RECOVERY_OPTS))
+            return;
+        WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+        pid_t victim = pid_on(&r, "ev=SPAWN ", comp);
+        uint64_t t0 = mono_ms();
+        CHECK(victim > 0 && kill(victim, SIGSTOP) == 0);
+        WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED", "reason=HANG"), 5000);
+        uint64_t dt = mono_ms() - t0;
+        if (!g_valgrind && g_scale == 1)
+            CHECK(dt >= 400 && dt < 600 + 200 + 1000);            /* 3 x 200 ms after the LAST heartbeat */
+        fprintf(stderr, "  %s SIGSTOP -> HANG kill after %llu ms (3 x 200 ms period)\n", role,
+                (unsigned long long)dt);
+        WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "status=signal:9"), 5000);
+        expect_replaced(&r, role, victim, 4);
+        CHECK(flog_count(&r, "ev=RECOVERY_STATE", "counted=1") == 1);
+        CHECK(flog_has(&r, "ev=RECOVERY_STATE", "reason=HANG"));
+        kill(r.pid, SIGTERM);
+        WAIT_FOR(sup_exited(&r), 10000);
+        CHECK(exited_with(&r, 0));
+        if (failures != 0)
+            dump(&r);
+        stop_and_reap(&r, 1000);
+    }
+}
+
+/* A live child that closes its control channel (light_detach, instance 1 only):
+ * CONTROL_EOF counted once after the exit-status grace, SIGKILL of the owned
+ * pid, a real replacement; the supervisor does not spin. */
+static void e_control_eof_recovers(void)
+{
+    struct run r;
+    setenv("OC_FAKE_DETACH_MS", "2500", 1);
+    setenv("OC_FAKE_TO_INSTANCE", "1", 1);
+    bool ok = start(&r, "light_detach", RECOVERY_OPTS);
+    unsetenv("OC_FAKE_DETACH_MS");
+    unsetenv("OC_FAKE_TO_INSTANCE");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    WAIT_FOR(flog_has(&r, "ev=CONTROL_EOF", "comp=light"), 8000);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED", "reason=CONTROL_EOF"), 3000);
+    expect_replaced(&r, "light", lt, 4);
+    CHECK(flog_count(&r, "ev=RECOVERY_STATE", "counted=1") == 1);
+    CHECK(flog_count(&r, "ev=RECOVERY_STATE", "reason=CONTROL_EOF") == 1);
+    long c0 = cpu_ticks(r.pid);
+    nap(2000);
+    long c1 = cpu_ticks(r.pid);
+    if (!g_valgrind) {
+        CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
+        fprintf(stderr, "  supervisor CPU over 2 s after control-EOF recovery: %ld ticks\n", c1 - c0);
+    }
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 5000);
+    CHECK(exited_with(&r, 0));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Restart storm: every replacement light reader exits at once. The budget
+ * (5 failures in 10 minutes) stops it: 1 kill + 4 crashing replacements, then
+ * EXHAUSTED, no further spawn; the rest of the system keeps running. */
+static void e_restart_storm_exhausts(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "100", NULL};
+    setenv("OC_FAKE_FROM_INSTANCE", "4", 1);
+    bool ok = start(&r, "light_exit", ex);
+    unsetenv("OC_FAKE_FROM_INSTANCE");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    uint64_t t0 = mono_ms();
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_EXHAUSTED", "comp=light"), 15000);
+    fprintf(stderr, "  storm: exhausted after %llu ms (backoff 100/200/400/800 ms)\n",
+            (unsigned long long)(mono_ms() - t0));
+    nap(1500);
+    char *f = slurp(r.flog);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 5);       /* initial + 4 replacements */
+    CHECK(count_lines(f, "ev=RECOVERY_STATE", "counted=1") == 5);
+    CHECK(count_lines(f, "ev=RESTART_EXHAUSTED", NULL) == 1);
+    for (unsigned i = 4; i <= 7; i++) {                           /* a fresh instance each time */
+        char t[24];
+        snprintf(t, sizeof t, "inst=%u", i);
+        CHECK(line_with(f, "ev=RESTART_AUTHORIZE", t) >= 0);
+    }
+    CHECK(line_with(f, "ev=RESTART_AUTHORIZE", "inst=8") < 0);
+    CHECK(line_from(f, line_with(f, "ev=RESTART_EXHAUSTED", NULL), "ev=SPAWN ", "comp=light") < 0);
+    free(f);
+    CHECK(!gone(ds) && !gone(hub) && !sup_exited(&r));
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    CHECK(out_has(&r, "SUMMARY role=supervisor exit=0 degraded=1", NULL));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* A replacement that never heartbeats (startup grace) and one that never
+ * becomes ready (ready timeout): each is counted, killed by owned pid, reaped,
+ * and the next attempt gets another fresh instance. */
+static void e_replacement_startup_failures(void)
+{
+    static const char *const modes[] = {"light_silent", "light_starting"};
+    static const char *const why[] = {"reason=NO_HEARTBEAT", "reason=NOT_READY"};
+    for (int k = 0; k < 2; k++) {
+        struct run r;
+        const char *ex[] = {"--restart-backoff-ms", "200", "--restart-grace-ms", "500", "--restart-ready-ms",
+                            "800", NULL};
+        setenv("OC_FAKE_FROM_INSTANCE", "4", 1);
+        bool ok = start(&r, modes[k], ex);
+        unsetenv("OC_FAKE_FROM_INSTANCE");
+        if (!ok)
+            return;
+        WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+        pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+        CHECK(kill(lt, SIGKILL) == 0);
+        WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED", why[k]), 8000);
+        pid_t bad = last_pid(&r, "ev=SPAWN ", "comp=light");
+        CHECK(bad > 0 && bad != lt);
+        WAIT_FOR(gone(bad), 3000);
+        WAIT_FOR(flog_has(&r, "ev=RESTART_AUTHORIZE", "inst=5"), 5000);   /* the next attempt */
+        CHECK(flog_has(&r, "ev=RECOVERY_STATE", why[k]));
+        CHECK(!flog_has(&r, "ev=RECOVERED", "comp=light"));
+        kill(r.pid, SIGTERM);
+        WAIT_FOR(sup_exited(&r), 10000);
+        CHECK(exited_with(&r, 0));
+        CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "kill_pending=0"));
+        if (failures != 0)
+            dump(&r);
+        stop_and_reap(&r, 1000);
+    }
+}
+
+/* Delayed termination: the HANG SIGKILL is swallowed by the test seam, so the
+ * stopped reader outlives the kill wait. KILL_PENDING: no replacement and no
+ * second signal while it is unreaped; once the test kills it, the reap starts
+ * the backoff and a replacement follows. */
+static void e_delayed_termination(void)
+{
+    struct run r;
+    g_sup_bin = g_abs_seam;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--test-child-exe", g_abs_bin, NULL};
+    setenv("OC_SEAM_SWALLOW_KILL_ROLE", "light", 1);
+    bool ok = start(&r, NULL, ex);
+    unsetenv("OC_SEAM_SWALLOW_KILL_ROLE");
+    g_sup_bin = NULL;
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGSTOP) == 0);
+    WAIT_FOR(flog_has(&r, "ev=KILL_PENDING", "comp=light"), 6000);
+    nap(2000);
+    CHECK(!gone(lt));
+    CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 1);       /* never replaced while unreaped */
+    CHECK(!flog_has(&r, "ev=RESTART_AUTHORIZE", NULL));
+    CHECK(flog_count(&r, "ev=CHILD_KILLED", "comp=light") == 1);  /* signalled once */
+    CHECK(kill(lt, SIGKILL) == 0);                                /* "the kernel lets go" */
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "was KILL_PENDING"), 5000);
+    expect_replaced(&r, "light", lt, 4);
+    CHECK(flog_count(&r, "ev=RECOVERY_STATE", "counted=1") == 1);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* The hub is gone (no hub restart before 5C): a crashed reader's replacement
+ * is DEFERRED, not attempted; nothing more is counted, the budget is not
+ * exhausted, nothing spins. */
+static void e_hub_unavailable_defers(void)
+{
+    struct run r;
+    if (!start(&r, NULL, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "comp=hub"), 5000);
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_DEFERRED", "reason=hub_unavailable"), 5000);
+    long c0 = cpu_ticks(r.pid);
+    nap(3000);
+    long c1 = cpu_ticks(r.pid);
+    if (!g_valgrind)
+        CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
+    char *f = slurp(r.flog);
+    CHECK(count_lines(f, "ev=RESTART_DEFERRED", NULL) == 1);
+    CHECK(count_lines(f, "ev=RECOVERY_STATE", "counted=1") == 1);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);
+    CHECK(line_with(f, "ev=RESTART_AUTHORIZE", NULL) < 0);
+    CHECK(line_with(f, "ev=RESTART_EXHAUSTED", NULL) < 0);
+    free(f);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* The hub is alive but never acknowledges the replacement's AUTHORIZE: no
+ * reader is spawned without its ACK, the request is re-sent, the deferral is
+ * logged once, nothing more is counted, distance keeps flowing. */
+static void e_replacement_unacknowledged_defers(void)
+{
+    struct run r;
+    if (!start(&r, "hub_proxy_noack", RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=") > 0, 5000);
+    long long d0 = last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=");
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_AUTHORIZE", "inst=4"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_DEFERRED", "reason=authorization_unacknowledged"), 6000);
+    WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=") > d0, 6000);   /* distance unaffected */
+    long c0 = cpu_ticks(r.pid);
+    nap(2000);
+    long c1 = cpu_ticks(r.pid);
+    if (!g_valgrind)
+        CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
+    char *f = slurp(r.flog);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);        /* no spawn without the ACK */
+    CHECK(count_lines(f, "ev=RESTART_DEFERRED", NULL) == 1);
+    CHECK(count_lines(f, "ev=RECOVERY_STATE", "counted=1") == 1);
+    CHECK(line_with(f, "ev=AUTH_ACK", "inst=4") < 0);
+    free(f);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 1);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Old-instance hub events replayed after the replacement was authorized are
+ * rejected as stale and claim nothing; only the new instance's events count. */
+static void e_stale_instance_after_replacement(void)
+{
+    struct run r;
+    if (!start(&r, "hub_proxy_stale", RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SENSOR_VALID", "comp=light"), 5000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGKILL) == 0);
+    expect_replaced(&r, "light", lt, 4);
+    char *f = slurp(r.flog);
+    long auth = line_with(f, "ev=RESTART_AUTHORIZE", "inst=4");
+    long sp = line_from(f, auth, "ev=SPAWN ", "inst=4");
+    CHECK(line_from(f, auth, "ev=STALE_INSTANCE_EVENT", "event=FIRST_SAMPLE source=1 inst=1 current=4") > auth);
+    CHECK(line_from(f, auth, "ev=STALE_INSTANCE_EVENT", "event=SOURCE_VALID source=1 inst=1 current=4") > auth);
+    long pl = line_from(f, auth, "ev=PIPELINE_UP", "comp=light");
+    long sv = line_from(f, auth, "ev=SENSOR_VALID", "comp=light");
+    CHECK(pl > sp && sv > sp);                                    /* nothing claimed for the old instance */
+    free(f);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Shutdown cannot trigger a restart: SIGTERM while a crashed reader waits in
+ * backoff, and the readers' own exits during teardown, spawn nothing and
+ * count nothing. */
+static void e_shutdown_no_restart(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "3000", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE", "to=BACKOFF"), 5000);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    nap(500);
+    char *f = slurp(r.flog);
+    long stop = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    CHECK(stop >= 0);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);
+    CHECK(line_with(f, "ev=RESTART_AUTHORIZE", NULL) < 0);
+    CHECK(line_from(f, stop, "ev=RECOVERY_STATE", "counted=1") < 0);
+    CHECK(line_with(f, "ev=RECOVERY_STATE", "to=STOPPED") >= 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP", "distance=exit:0") >= 0);
+    free(f);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* "mono=<s.ns>" of the first line containing a and b, in ns, or 0. */
+static uint64_t mono_of(struct run *r, const char *a, const char *b)
+{
+    char *t = slurp(r->flog);
+    long off = line_with(t, a, b);
+    uint64_t v = 0;
+    if (off >= 0) {
+        const char *p = strstr(t + off, " mono=");
+        unsigned long long sec = 0, ns = 0;
+        if (p != NULL && sscanf(p + 6, "%llu.%llu", &sec, &ns) == 2)
+            v = (uint64_t)sec * 1000000000ull + (uint64_t)ns;
+    }
+    free(t);
+    return v;
+}
+
+/* Review regression (5B): heartbeats that accumulate while the supervisor is
+ * blocked in a deliberately delayed replacement spawn (test seam before exec).
+ *  run 0: the healthy distance reader keeps heartbeating during a 4500 ms delay
+ *         (more heartbeats than one read batch); once supervision resumes it
+ *         must NOT be judged hung, killed or restarted: the newest queued
+ *         heartbeat is read before any hang decision.
+ *  run 1: distance is SIGSTOPped during the delay. Its queued heartbeats prove
+ *         liveness only up to their GENERATION time, so the hang fires as soon
+ *         as supervision resumes (< 350 ms after the spawn returns); with
+ *         receipt-time liveness it would be at least 3 x 200 ms later. */
+static void e_heartbeats_queued_during_slow_spawn(void)
+{
+    for (int k = 0; k < 2; k++) {
+        struct run r;
+        g_sup_bin = g_abs_seam;
+        /* run 0: 4500 ms, so ~22 heartbeats (more than one 16-datagram read batch) queue up;
+         * run 1: 1500 ms. */
+        /* Every duration scales with the heartbeat period (200 ms x g_scale). */
+        char delay[16], spto[16];
+        snprintf(delay, sizeof delay, "%u", (k == 0 ? 4500u : 1500u) * g_scale);
+        snprintf(spto, sizeof spto, "%u", 6000u * g_scale);
+        const char *ex[] = {"--restart-backoff-ms", "200", "--spawn-timeout-ms", spto, "--test-child-exe",
+                            g_abs_bin, NULL};
+        setenv("OC_SEAM_EXEC_DELAY_MS", delay, 1);
+        setenv("OC_SEAM_EXEC_DELAY_ROLE", "light", 1);
+        setenv("OC_SEAM_EXEC_DELAY_FROM_INSTANCE", "4", 1);
+        bool ok = start(&r, NULL, ex);
+        unsetenv("OC_SEAM_EXEC_DELAY_MS");
+        unsetenv("OC_SEAM_EXEC_DELAY_ROLE");
+        unsetenv("OC_SEAM_EXEC_DELAY_FROM_INSTANCE");
+        g_sup_bin = NULL;
+        if (!ok)
+            return;
+        WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+        pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+        CHECK(kill(lt, SIGKILL) == 0);
+        WAIT_FOR(flog_has(&r, "ev=AUTH_ACK", "inst=4"), 5000);    /* the spawn starts right after */
+        if (k == 1) {
+            nap(700 * (int)g_scale);      /* ~3 heartbeats queue unread before the stop */
+            CHECK(kill(ds, SIGSTOP) == 0);
+        }
+        WAIT_FOR(flog_has(&r, "ev=SPAWN ", "inst=4"), 7000);
+        uint64_t ack = mono_of(&r, "ev=AUTH_ACK", "inst=4"), sp = mono_of(&r, "ev=SPAWN ", "inst=4");
+        CHECK(sp > ack && sp - ack >= (k == 0 ? 4400000000ull : 1400000000ull) * g_scale);   /* really blocked */
+        fprintf(stderr, "  run %d: replacement spawn blocked the supervisor for %llu ms\n", k,
+                (unsigned long long)((sp - ack) / 1000000u));
+        if (k == 0) {
+            nap(2000);
+            CHECK(!flog_has(&r, "ev=CHILD_KILLED", "comp=distance"));
+            CHECK(flog_count(&r, "ev=RECOVERY_STATE", "counted=1") == 1);   /* only light's CRASH */
+            CHECK(flog_count(&r, "ev=SPAWN ", "comp=distance") == 1 && !gone(ds));
+            expect_replaced(&r, "light", lt, 4);
+        } else {
+            WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED", "reason=HANG"), 5000);
+            uint64_t hang = mono_of(&r, "ev=CHILD_KILLED", "reason=HANG");
+            CHECK(flog_has(&r, "ev=CHILD_KILLED", "comp=distance"));
+            CHECK(hang > sp && hang - sp < 350000000ull * g_scale);   /* receipt time: >= 3 x 200 ms x scale */
+            fprintf(stderr, "  run 1: stopped distance judged hung %llu ms after supervision resumed\n",
+                    (unsigned long long)(hang > sp ? (hang - sp) / 1000000u : 0));
+        }
+        kill(r.pid, SIGTERM);
+        WAIT_FOR(sup_exited(&r), 10000);
+        CHECK(exited_with(&r, 0));
+        if (failures != 0)
+            dump(&r);
+        stop_and_reap(&r, 1000);
+    }
+}
+
 static void e_parse(void)
 {
     struct oc_sup_opts o;
@@ -688,6 +1167,19 @@ static void e_parse(void)
     CHECK(rc == -EINVAL);
     SP(rc, "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b");
     CHECK(rc == -EINVAL);                                   /* input mode required */
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "100",
+       "--restart-backoff-cap-ms", "800", "--restart-grace-ms", "500", "--restart-ready-ms", "900");
+    CHECK(rc == 0 && o.restart_backoff_ms == 100 && o.restart_backoff_cap_ms == 800 && o.restart_grace_ms == 500 &&
+          o.restart_ready_ms == 900);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b");
+    CHECK(rc == 0 && o.restart_backoff_ms == 0 && o.restart_grace_ms == 0);   /* 0 = policy default */
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "2000",
+       "--restart-backoff-cap-ms", "1000");
+    CHECK(rc == -EINVAL);                                   /* cap below the initial backoff */
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "9");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-grace-ms", "99");
+    CHECK(rc == -EINVAL);
 #undef SP
 }
 
@@ -706,7 +1198,8 @@ int main(void)
     if (sc != NULL && atoi(sc) > 0)
         g_scale = (unsigned)atoi(sc);
     g_valgrind = getenv("OC_TEST_UNDER_VALGRIND") != NULL;
-    if (realpath(OPENCHAIR_BIN, g_abs_bin) == NULL || realpath(FAKE_CHILD_BIN, g_abs_fake) == NULL) {
+    if (realpath(OPENCHAIR_BIN, g_abs_bin) == NULL || realpath(FAKE_CHILD_BIN, g_abs_fake) == NULL ||
+        realpath(KILLSEAM_BIN, g_abs_seam) == NULL) {
         perror("realpath");
         return 1;
     }
@@ -718,7 +1211,6 @@ int main(void)
     alarm(600 * g_scale);
     RUN(e_parse);
     RUN(e_supervised_pipeline);
-    RUN(e_reader_dies_no_restart);
     RUN(e_hub_never_acks);
     RUN(e_ack_with_wrong_auth_seq);
     RUN(e_authorization_rejected);
@@ -728,7 +1220,17 @@ int main(void)
     RUN(e_child_exe_missing);
     RUN(e_sigterm_during_startup);
     RUN(e_teardown_sigkill_fallback);
-    RUN(e_running_control_eof_no_spin);
+    RUN(e_reader_crash_recovers);
+    RUN(e_reader_sigstop_hang_recovers);
+    RUN(e_control_eof_recovers);
+    RUN(e_restart_storm_exhausts);
+    RUN(e_replacement_startup_failures);
+    RUN(e_delayed_termination);
+    RUN(e_hub_unavailable_defers);
+    RUN(e_replacement_unacknowledged_defers);
+    RUN(e_stale_instance_after_replacement);
+    RUN(e_shutdown_no_restart);
+    RUN(e_heartbeats_queued_during_slow_spawn);
     RUN(e_noise_is_ignored);
     RUN(e_live_without_hardware);
     if (failures != 0) {

@@ -397,6 +397,40 @@ static void t_sensor_failure_not_counted(void)
     CHECK(r.level == 1);                                      /* STABLE despite the sensor */
 }
 
+/* Generation time vs receipt time: a heartbeat read late proves liveness only
+ * up to when it was sent; future stamps are clamped to receipt; liveness never
+ * moves backwards. */
+static void t_heartbeat_generation_time(void)
+{
+    struct oc_rec r = fresh();
+    uint64_t t = bring_up(&r, T0, 1600, 1);                    /* liveness t */
+    /* queued: sent at t + 100 ms, read only at t + 2 s (supervisor was blocked) */
+    struct oc_rec_result x = oc_rec_heartbeat_at(&r, t + 2 * S, t + 100 * MS, 1, true);
+    CHECK(r.last_hb_ns == t + 100 * MS && !x.counted);
+    x = oc_rec_tick(&r, t + 2 * S);                            /* > 3 s? no: 1.9 s since sent */
+    CHECK(x.act == OC_REC_ACT_NONE && r.st == OC_REC_READY);
+    x = oc_rec_tick(&r, t + 100 * MS + 3 * S);                 /* exactly 3 P after SENT: alive */
+    CHECK(x.act == OC_REC_ACT_NONE);
+    x = oc_rec_tick(&r, t + 100 * MS + 3 * S + 1);             /* receipt time would say alive until t+5 s */
+    CHECK(x.act == OC_REC_ACT_KILL && x.reason == OC_REC_R_HANG);
+
+    r = fresh();
+    t = bring_up(&r, T0, 1601, 1);
+    (void)oc_rec_heartbeat_at(&r, t + S, t + 50 * S, 1, true);  /* future stamp -> receipt */
+    CHECK(r.last_hb_ns == t + S);
+    (void)oc_rec_heartbeat_at(&r, t + 2 * S, t + 500 * MS, 1, true);   /* older than liveness: kept */
+    CHECK(r.last_hb_ns == t + S);
+    (void)oc_rec_heartbeat_at(&r, t + 3 * S, t + 2500 * MS, 1, true);
+    CHECK(r.last_hb_ns == t + 2500 * MS);
+
+    r = fresh();                                               /* first heartbeat: floor is the spawn */
+    (void)oc_rec_start(&r, T0);
+    (void)oc_rec_tick(&r, T0);
+    (void)oc_rec_spawned(&r, T0 + 10 * MS, 1602, 1);
+    (void)oc_rec_heartbeat_at(&r, T0 + S, T0, 1, false);
+    CHECK(r.st == OC_REC_UP && r.last_hb_ns == T0 + 10 * MS);
+}
+
 static void t_stop(void)
 {
     struct oc_rec r = fresh();
@@ -496,6 +530,7 @@ int main(void)
     RUN(t_stale_inputs);
     RUN(t_three_claims);
     RUN(t_sensor_failure_not_counted);
+    RUN(t_heartbeat_generation_time);
     RUN(t_stop);
     RUN(t_exhausted_after_kill);
     RUN(t_clock_and_counters);

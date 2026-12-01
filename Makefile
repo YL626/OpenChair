@@ -426,7 +426,7 @@ asan-supervisor: $(ASAN)/test_supervisor
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$<
 
 # Valgrind traces the supervisor and every child it execs (per-pid logs).
-memcheck-supervisor: $(PLAIN)/test_supervisor $(PLAIN)/openchair $(PLAIN)/ctl_fake_child
+memcheck-supervisor: $(PLAIN)/test_supervisor $(PLAIN)/openchair $(PLAIN)/openchair_killseam $(PLAIN)/ctl_fake_child
 	@command -v valgrind >/dev/null || { echo "memcheck-supervisor: valgrind not installed" >&2; exit 1; }
 	rm -f $(BUILD)/valgrind-sup-*.log
 	OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=$(VALGRIND_SCALE) timeout $$(( $(MP_TIMEOUT) * 6 )) \
@@ -439,11 +439,20 @@ memcheck-supervisor: $(PLAIN)/test_supervisor $(PLAIN)/openchair $(PLAIN)/ctl_fa
 $(PLAIN)/ctl_fake_child: $(TEST)/ctl_fake_child.c $(PLAIN_LIB_OBJ) | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
 
-$(PLAIN)/test_supervisor: $(TEST)/test_supervisor.c $(PLAIN)/openchair $(PLAIN)/ctl_fake_child $(PLAIN_LIB_OBJ) | $(PLAIN)
-	$(CC) $(CFLAGS_PLAIN) -DOPENCHAIR_BIN='"./$(PLAIN)/openchair"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(PLAIN_LIB_OBJ) -o $@
+# S4.5B: openchair_killseam is openchair plus tests/sup_kill_seam.c with
+# kill() and execv() wrapped (delayed-termination and delayed-spawn tests only;
+# never installed or deployed).
+$(PLAIN)/openchair_killseam: $(PLAIN)/main.o $(TEST)/sup_kill_seam.c $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -Wl,--wrap=kill,--wrap=execv $(PLAIN)/main.o $(TEST)/sup_kill_seam.c $(PLAIN_LIB_OBJ) -o $@
 
-$(ASAN)/test_supervisor: $(TEST)/test_supervisor.c $(ASAN)/openchair $(PLAIN)/ctl_fake_child $(ASAN_LIB_OBJ) | $(ASAN)
-	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(ASAN_LIB_OBJ) -o $@
+$(ASAN)/openchair_killseam: $(ASAN)/main.o $(TEST)/sup_kill_seam.c $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -Wl,--wrap=kill,--wrap=execv $(ASAN)/main.o $(TEST)/sup_kill_seam.c $(ASAN_LIB_OBJ) -o $@
+
+$(PLAIN)/test_supervisor: $(TEST)/test_supervisor.c $(PLAIN)/openchair $(PLAIN)/openchair_killseam $(PLAIN)/ctl_fake_child $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -DOPENCHAIR_BIN='"./$(PLAIN)/openchair"' -DKILLSEAM_BIN='"./$(PLAIN)/openchair_killseam"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(PLAIN_LIB_OBJ) -o $@
+
+$(ASAN)/test_supervisor: $(TEST)/test_supervisor.c $(ASAN)/openchair $(ASAN)/openchair_killseam $(PLAIN)/ctl_fake_child $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' -DKILLSEAM_BIN='"./$(ASAN)/openchair_killseam"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(ASAN_LIB_OBJ) -o $@
 
 $(PLAIN)/test_ctl_chan $(ASAN)/test_ctl_chan: LDWRAP := -Wl,--wrap=recvmsg,--wrap=ioctl,--wrap=send
 
