@@ -100,6 +100,7 @@ The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation
 | `make probe-light` | Builds `build/plain/light_probe`, a live bring-up tool that reads the ADS1115 (ALS-PT19 on A0) over `/dev/i2c-N` and prints timestamped raw ADC readings. Only reads a real sensor on the Pi; see `docs/light_probe.md`. |
 | `make test-live` / `asan-live` / `memcheck-live` | M3-B input-mode scenarios (real processes; **no hardware is read**): origin enforcement between hub and readers, refusal to run on a missing I2C device, and the reader loop over a *fake* bus (reconnect, non-OK samples, LIVE-labelled capture). Part of `make test` / `make asan`. The backend unit tests (`tests/test_reader_backend.c`) run under `make test-roles`. |
 | `make test-spawn` / `asan-spawn` / `memcheck-spawn` | S4 slice 1: `oc_spawn` (fork/exec with the control channel on fd 3) over real fork/exec of a test helper, plus injected fork/`waitpid`/`close_range` failures. Part of `make test` / `make asan`. No supervisor exists yet. |
+| `make test-flog` / `asan-flog` / `memcheck-flog` | S4 slice 2: `oc_fallback_log` (the supervisor's append-only text log: per-line `fdatasync`, rate limit, rotation, stderr fallback) with injected clocks and syscall fault seams. Part of `make test` / `make asan`. |
 | `make clean` | Removes `build/`. |
 | `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
 | `make deploy` | Does not exist. |

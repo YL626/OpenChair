@@ -30,6 +30,8 @@ SPAWN_TESTS := test_spawn test_spawn_faults
 SPAWN_WRAP := -Wl,--wrap=fork,--wrap=waitpid,--wrap=read,--wrap=__read_chk,--wrap=dup2,--wrap=oc_fd_sys_close_range
 # oc_spawn has no timeout by design, so a regression could hang: bound each run.
 SPAWN_TIMEOUT := 120
+# oc_fallback_log test (S4 slice 2): fault seams for its file syscalls; rules with test-flog below.
+FLOG_WRAP := -Wl,--wrap=write,--wrap=fdatasync,--wrap=fsync,--wrap=openat,--wrap=renameat,--wrap=fstat,--wrap=pread,--wrap=__pread_chk
 # Fault-injection seam: the faults binary routes oc_store's write/sync calls
 # through __wrap_* functions in tests/test_store_faults.c.
 STORE_WRAP := -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync
@@ -52,7 +54,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
 		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
-		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) test-store
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log test-store
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -72,13 +74,14 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_multiproc_live
 	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_spawn
 	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_spawn_faults
+	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_fallback_log
 
 asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c_linux \
 		$(ASAN)/test_ipc_msg $(ASAN)/test_ipc $(ASAN)/test_hub_seq $(ASAN)/test_hub \
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) asan-store
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log asan-store
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -99,6 +102,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_multiproc_live
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_spawn
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_spawn_faults
+	$(ASAN_ENV) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_fallback_log
 
 
 
@@ -347,6 +351,23 @@ $(PLAIN)/test_spawn $(PLAIN)/test_spawn_faults: $(PLAIN)/test_%: $(TEST)/test_%.
 $(ASAN)/test_spawn $(ASAN)/test_spawn_faults: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/test_util.h $(PLAIN)/spawn_helper $(ASAN_LIB_OBJ) | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DSPAWN_HELPER='"./$(PLAIN)/spawn_helper"' $< $(ASAN_LIB_OBJ) \
 		$(LDWRAP) -o $@
+
+# S4 slice 2: oc_fallback_log over a real temporary directory, deterministic
+# injected clocks, link-time seams for write/fdatasync/fsync/openat/renameat
+# (pass-through unless armed) and a real RLIMIT_FSIZE failure. No hardware.
+.PHONY: test-flog asan-flog memcheck-flog
+$(PLAIN)/test_fallback_log $(ASAN)/test_fallback_log: LDWRAP := $(FLOG_WRAP)
+
+test-flog: $(PLAIN)/test_fallback_log
+	timeout $(SPAWN_TIMEOUT) ./$<
+
+asan-flog: $(ASAN)/test_fallback_log
+	$(ASAN_ENV) timeout $(SPAWN_TIMEOUT) ./$<
+
+memcheck-flog: $(PLAIN)/test_fallback_log
+	@command -v valgrind >/dev/null || { echo "memcheck-flog: valgrind not installed" >&2; exit 1; }
+	timeout $$(( $(SPAWN_TIMEOUT) * 4 )) valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$<
 
 run:
 	@echo "NOT AVAILABLE: no application exists yet (only a scaffold CLI)." >&2; exit 1
