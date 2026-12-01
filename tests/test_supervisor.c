@@ -920,74 +920,394 @@ static void e_delayed_termination(void)
     stop_and_reap(&r, 1000);
 }
 
-/* The hub is gone (no hub restart before 5C): a crashed reader's replacement
- * is DEFERRED, not attempted; nothing more is counted, the budget is not
- * exhausted, nothing spins. */
-static void e_hub_unavailable_defers(void)
+/* ---- S4.5C: hub recovery ---- */
+
+/* Lines with RECOVERY_STATE for `comp` that counted a failure. */
+static int counted_for(struct run *r, const char *comp)
+{
+    char a[64];
+    snprintf(a, sizeof a, "ev=RECOVERY_STATE comp=%s ", comp);
+    return flog_count(r, a, "counted=1");
+}
+
+/* Checks after the hub was replaced by instance `inst` while both readers
+ * survived: fresh hub, both readers re-authorized with fresh auth_seq values
+ * (> 2, the startup ones) and matching ACKs, both pipelines and sensors
+ * recovered, reader pids and instances unchanged, no reader failure counted. */
+static void expect_hub_replaced(struct run *r, pid_t old_hub, unsigned inst, pid_t lt, pid_t ds)
+{
+    char itok[24], arg[32];
+    snprintf(itok, sizeof itok, "inst=%u", inst);
+    snprintf(arg, sizeof arg, "--instance %u", inst);
+    WAIT_FOR(flog_count(r, "ev=RECOVERED", "after=hub_restart") >= 4, 15000);   /* 2 pipelines + 2 sensors */
+    char *f = slurp(r->flog);
+    long rh = line_with(f, "ev=RESTART_HUB", itok);
+    long sp = line_from(f, rh, "ev=SPAWN ", itok);
+    long rp = line_from(f, sp, "ev=RECOVERED comp=hub", "level=process");
+    long ral = line_from(f, rp, "ev=REAUTHORIZE comp=light", "inst=1");
+    long rad = line_from(f, rp, "ev=REAUTHORIZE comp=distance", "inst=2");
+    long okl = line_from(f, ral, "ev=REAUTHORIZED comp=light", NULL);
+    long okd = line_from(f, rad, "ev=REAUTHORIZED comp=distance", NULL);
+    long pl = line_from(f, okl, "ev=RECOVERED comp=light", "level=pipeline");
+    long pd = line_from(f, okd, "ev=RECOVERED comp=distance", "level=pipeline");
+    CHECK(rh >= 0 && sp > rh && rp > sp);
+    CHECK(ral > rp && rad > rp && okl > ral && okd > rad);      /* authorized only by the ready new hub */
+    CHECK(pl > okl && pd > okd);
+    CHECK(line_from(f, ral, "ev=AUTH_ACK comp=light", "inst=1") > ral);
+    CHECK(line_from(f, rad, "ev=AUTH_ACK comp=distance", "inst=2") > rad);
+    CHECK(line_with(f, "ev=REAUTHORIZE comp=light", "auth_seq=1 ") < 0 &&
+          line_with(f, "ev=REAUTHORIZE comp=light", "auth_seq=2 ") < 0);       /* fresh auth_seq */
+    CHECK(line_with(f, "ev=SYSTEM_STATE", "pipeline_l=0 pipeline_d=0 valid_l=0 valid_d=0") >= 0);   /* claims voided */
+    free(f);
+    pid_t nh = last_pid(r, "ev=SPAWN ", "comp=hub");
+    CHECK(nh > 0 && nh != old_hub && !gone(nh) && gone(old_hub));
+    CHECK(cmdline_has(nh, arg) && cmdline_has(nh, "--input sim") && cmdline_has(nh, "--supervised"));
+    CHECK(!gone(lt) && !gone(ds));                              /* surviving readers */
+    CHECK(flog_count(r, "ev=SPAWN ", "comp=light") == 1 && flog_count(r, "ev=SPAWN ", "comp=distance") == 1);
+    CHECK(counted_for(r, "light") == 0 && counted_for(r, "distance") == 0);
+    WAIT_FOR(flog_has(r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY pipeline_l=1 pipeline_d=1 "
+                                            "valid_l=1 valid_d=1"), 5000);
+}
+
+static void finish(struct run *r)
+{
+    kill(r->pid, SIGTERM);
+    WAIT_FOR(sup_exited(r), 10000);
+    CHECK(exited_with(r, 0));
+    if (failures != 0)
+        dump(r);
+    stop_and_reap(r, 1000);
+}
+
+/* SIGKILL of the hub after startup: CRASH counted for the HUB only, fresh hub
+ * instance, both surviving readers re-authorized and recovered. */
+static void e_hub_sigkill_recovers(void)
 {
     struct run r;
     if (!start(&r, NULL, RECOVERY_OPTS))
         return;
     WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
-    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    int fds0 = fd_count(r.pid);
     CHECK(kill(hub, SIGKILL) == 0);
-    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "comp=hub"), 5000);
-    CHECK(kill(lt, SIGKILL) == 0);
-    WAIT_FOR(flog_has(&r, "ev=RESTART_DEFERRED", "reason=hub_unavailable"), 5000);
-    long c0 = cpu_ticks(r.pid);
-    nap(3000);
-    long c1 = cpu_ticks(r.pid);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE comp=hub", "reason=CRASH"), 5000);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    CHECK(counted_for(&r, "hub") == 1);
     if (!g_valgrind)
-        CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
+        CHECK(fd_count(r.pid) == fds0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "restarts_hub=1 restarts_light=0 restarts_distance=0"));
+}
+
+/* SIGSTOP of the hub: HANG after 3 periods, SIGKILL of the owned hub pid, then
+ * the same recovery. */
+static void e_hub_sigstop_hang_recovers(void)
+{
+    struct run r;
+    if (!start(&r, NULL, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGSTOP) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED comp=hub", "reason=HANG"), 5000);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    CHECK(counted_for(&r, "hub") == 1);
+    finish(&r);
+}
+
+/* A live hub that closes its control channel: CONTROL_EOF counted for the hub,
+ * policy kill, recovery. */
+static void e_hub_control_eof_recovers(void)
+{
+    struct run r;
+    setenv("OC_FAKE_DETACH_MS", "2500", 1);
+    setenv("OC_FAKE_TO_INSTANCE", "3", 1);
+    bool ok = start(&r, "hub_detach", RECOVERY_OPTS);
+    unsetenv("OC_FAKE_DETACH_MS");
+    unsetenv("OC_FAKE_TO_INSTANCE");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED comp=hub", "reason=CONTROL_EOF"), 8000);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    CHECK(counted_for(&r, "hub") == 1);
+    finish(&r);
+}
+
+/* Storage: the replacement hub reopens and recovers the store (records from
+ * the first hub kept), the storage claim is ok again, and a new capture is
+ * written and read back (second CAPRESULT verdict=PASS). */
+static void e_hub_storage_recovers(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "1000", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(out_has(&r, "CAPRESULT verdict=PASS", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=hub", "level=storage"), 5000);
+    CHECK(last_value(&r, "ev=RECOVERED comp=hub", "level=storage", "records_kept=") > 0);
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "storage=unknown"));   /* not claimed while the hub was down */
+    char *o = NULL;
+    WAIT_FOR((free(o), o = slurp(r.out), count_lines(o, "CAPRESULT verdict=PASS", NULL) == 2), 20000);
+    CHECK(count_lines(o, "STORE_RECOVER dir=", NULL) == 2);
+    CHECK(count_lines(o, "CAPRB pass=reopen", NULL) >= 2);
+    {
+        /* the second STORE_RECOVER kept the first hub's trace records */
+        long first = line_with(o, "STORE_RECOVER dir=", NULL);
+        long second = line_from(o, first + 1, "STORE_RECOVER dir=", NULL);
+        const char *k = second >= 0 ? strstr(o + second, "trace_kept=") : NULL;
+        CHECK(k != NULL && atoll(k + 11) > 0);
+    }
+    free(o);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);
+    finish(&r);
+}
+
+/* A replacement hub that never heartbeats: NO_HEARTBEAT counted for the hub,
+ * killed by owned pid, the next attempt gets another fresh instance; the
+ * readers survive throughout. */
+static void e_hub_replacement_startup_failure(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--restart-grace-ms", "500", NULL};
+    setenv("OC_FAKE_FROM_INSTANCE", "4", 1);
+    bool ok = start(&r, "hub_silent", ex);
+    unsetenv("OC_FAKE_FROM_INSTANCE");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED comp=hub", "reason=NO_HEARTBEAT"), 8000);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_HUB", "inst=5"), 5000);
+    CHECK(!gone(lt) && !gone(ds) && counted_for(&r, "light") == 0 && counted_for(&r, "distance") == 0);
+    CHECK(!flog_has(&r, "ev=REAUTHORIZE", NULL));               /* never sent to a hub that is not ready */
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "kill_pending=0"));
+}
+
+/* Delayed termination of the hub: its HANG SIGKILL is swallowed, KILL_PENDING,
+ * no replacement hub while it is unreaped; after the reap, recovery. */
+static void e_hub_kill_pending(void)
+{
+    struct run r;
+    g_sup_bin = g_abs_seam;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--test-child-exe", g_abs_bin, NULL};
+    setenv("OC_SEAM_SWALLOW_KILL_ROLE", "hub", 1);
+    bool ok = start(&r, NULL, ex);
+    unsetenv("OC_SEAM_SWALLOW_KILL_ROLE");
+    g_sup_bin = NULL;
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGSTOP) == 0);
+    WAIT_FOR(flog_has(&r, "ev=KILL_PENDING", "comp=hub"), 6000);
+    nap(2000);
+    CHECK(!gone(hub) && !flog_has(&r, "ev=RESTART_HUB", NULL));
+    CHECK(flog_count(&r, "ev=SPAWN ", "comp=hub") == 1 && flog_count(&r, "ev=CHILD_KILLED", "comp=hub") == 1);
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT comp=hub", "was KILL_PENDING"), 5000);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    finish(&r);
+}
+
+/* Readers knock at the replacement hub before it is authorized (AUTHORIZE held
+ * by a proxy): they are rejected NOT_READY and keep retrying, and reconnect once
+ * authorized. A reader that dies while its re-authorization is pending makes
+ * the late ACK for its old instance stale (ACK_UNMATCHED); its replacement gets
+ * a fresh instance and recovers. Only the reader's own crash is charged to it. */
+static void e_hub_reauth_reconnect_and_stale_ack(void)
+{
+    struct run r;
+    char ack[16], holdms[16];
+    snprintf(ack, sizeof ack, "%u", 5000u * g_scale);
+    snprintf(holdms, sizeof holdms, "%u", 1500u * g_scale);
+    const char *ex[] = {"--restart-backoff-ms", "200", "--ack-timeout-ms", ack, NULL};
+    setenv("OC_FAKE_HOLD_MS", holdms, 1);
+    bool ok = start(&r, "hub_proxy_holdauth", ex);
+    unsetenv("OC_FAKE_HOLD_MS");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=REAUTHORIZE comp=light", "inst=1"), 8000);
+    CHECK(kill(lt, SIGKILL) == 0);                              /* dies while its ACK is pending */
+    WAIT_FOR(flog_has(&r, "ev=HELLO_REJECTED comp=distance", "reject_reason=8"), 8000);   /* NOT_READY */
+    WAIT_FOR(flog_has(&r, "ev=REAUTHORIZED comp=distance", NULL), 8000);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=distance", "level=pipeline after=hub_restart"), 10000);
+    WAIT_FOR(flog_has(&r, "ev=ACK_UNMATCHED", "source=1 inst=1"), 8000);   /* the old light instance */
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=light", "level=sensor after=reader_restart"), 15000);
     char *f = slurp(r.flog);
-    CHECK(count_lines(f, "ev=RESTART_DEFERRED", NULL) == 1);
-    CHECK(count_lines(f, "ev=RECOVERY_STATE", "counted=1") == 1);
-    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);
-    CHECK(line_with(f, "ev=RESTART_AUTHORIZE", NULL) < 0);
-    CHECK(line_with(f, "ev=RESTART_EXHAUSTED", NULL) < 0);
+    long ra = line_with(f, "ev=RESTART_AUTHORIZE comp=light", "inst=5");
+    CHECK(ra >= 0 && line_from(f, ra, "ev=SPAWN ", "inst=5") > ra);
+    CHECK(line_with(f, "ev=REAUTHORIZED comp=light", NULL) < 0);
     free(f);
+    CHECK(counted_for(&r, "light") == 1 && counted_for(&r, "distance") == 0 && counted_for(&r, "hub") == 1);
+    CHECK(!gone(ds) && flog_count(&r, "ev=SPAWN ", "comp=distance") == 1);
+    finish(&r);
+}
+
+/* Hub and a reader fail together: each is charged to its own budget, the
+ * reader's replacement is deferred until the new hub is ready, the surviving
+ * reader is re-authorized. */
+static void e_hub_and_reader_simultaneous(void)
+{
+    struct run r;
+    if (!start(&r, NULL, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0 && kill(ds, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=distance", "level=sensor after=reader_restart"), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=light", "level=sensor after=hub_restart"), 15000);
+    char *f = slurp(r.flog);
+    long hr = line_with(f, "ev=RECOVERED comp=hub", "level=process");
+    long da = line_with(f, "ev=RESTART_AUTHORIZE comp=distance", NULL);
+    CHECK(hr >= 0 && da > hr);                                  /* only once the new hub is ready */
+    free(f);
+    CHECK(counted_for(&r, "hub") == 1 && counted_for(&r, "distance") == 1 && counted_for(&r, "light") == 0);
+    CHECK(!gone(lt) && flog_count(&r, "ev=SPAWN ", "comp=light") == 1);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY pipeline_l=1 pipeline_d=1 "
+                                             "valid_l=1 valid_d=1"), 5000);
+    finish(&r);
+}
+
+/* A reader that has EXHAUSTED its budget does not stop the hub from recovering:
+ * only the surviving reader is re-authorized, and the partial state is reported. */
+static void e_hub_recovers_with_reader_exhausted(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "100", NULL};
+    setenv("OC_FAKE_FROM_INSTANCE", "4", 1);
+    setenv("OC_FAKE_TO_INSTANCE", "7", 1);
+    bool ok = start(&r, "light_exit", ex);
+    unsetenv("OC_FAKE_FROM_INSTANCE");
+    unsetenv("OC_FAKE_TO_INSTANCE");
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(pid_on(&r, "ev=SPAWN ", "comp=light"), SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_EXHAUSTED", "comp=light"), 15000);
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=distance", "level=sensor after=hub_restart"), 15000);
+    CHECK(flog_has(&r, "ev=RESTART_HUB", "inst=8"));
+    CHECK(!flog_has(&r, "ev=REAUTHORIZE comp=light", NULL));
+    CHECK(!gone(ds) && counted_for(&r, "distance") == 0 && counted_for(&r, "hub") == 1);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=EXHAUSTED distance=READY pipeline_l=0 pipeline_d=1 "
+                                             "valid_l=0 valid_d=1 storage=n/a partial"), 5000);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "hub_policy=READY light_policy=EXHAUSTED distance_policy=READY"));
+}
+
+/* SIGTERM while the hub waits in backoff: no replacement hub, nothing counted
+ * after SUPERVISOR_STOPPING, the readers exit cleanly. */
+static void e_shutdown_during_hub_recovery(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "3000", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    CHECK(kill(pid_on(&r, "ev=SPAWN ", "comp=hub"), SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE comp=hub", "reason=CRASH"), 5000);
     kill(r.pid, SIGTERM);
     WAIT_FOR(sup_exited(&r), 10000);
     CHECK(exited_with(&r, 0));
+    char *f = slurp(r.flog);
+    long stop = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    CHECK(stop >= 0 && line_with(f, "ev=RESTART_HUB", NULL) < 0);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=hub") == 1);
+    CHECK(line_from(f, stop, "ev=RECOVERY_STATE", "counted=1") < 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP", "light=exit:0 distance=exit:0") >= 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP", "hub_policy=BACKOFF") >= 0);
+    free(f);
     if (failures != 0)
         dump(&r);
     stop_and_reap(&r, 1000);
 }
 
-/* The hub is alive but never acknowledges the replacement's AUTHORIZE: no
- * reader is spawned without its ACK, the request is re-sent, the deferral is
- * logged once, nothing more is counted, distance keeps flowing. */
-static void e_replacement_unacknowledged_defers(void)
+/* The hub cannot come back (every replacement hub exits at once): its own
+ * budget is exhausted after 5 failures. Meanwhile a crashed reader's
+ * replacement is DEFERRED (never authorized at a hub that is not ready),
+ * counted once, and its budget is untouched; the other reader survives. */
+static void e_hub_unavailable_defers(void)
 {
     struct run r;
-    if (!start(&r, "hub_proxy_noack", RECOVERY_OPTS))
+    setenv("OC_FAKE_FROM_INSTANCE", "4", 1);
+    bool ok = start(&r, "hub_exit", RECOVERY_OPTS);
+    unsetenv("OC_FAKE_FROM_INSTANCE");
+    if (!ok)
         return;
     WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
-    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
-    WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=") > 0, 5000);
-    long long d0 = last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=");
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    pid_t ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT", "comp=hub"), 5000);
     CHECK(kill(lt, SIGKILL) == 0);
-    WAIT_FOR(flog_has(&r, "ev=RESTART_AUTHORIZE", "inst=4"), 5000);
-    WAIT_FOR(flog_has(&r, "ev=RESTART_DEFERRED", "reason=authorization_unacknowledged"), 6000);
-    WAIT_FOR(last_value(&r, "ev=HB_SUMMARY", "comp=hub", " c1=") > d0, 6000);   /* distance unaffected */
+    WAIT_FOR(flog_has(&r, "ev=RESTART_DEFERRED", "reason=hub_unavailable"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_EXHAUSTED", "comp=hub"), 20000);
     long c0 = cpu_ticks(r.pid);
     nap(2000);
     long c1 = cpu_ticks(r.pid);
     if (!g_valgrind)
         CHECK(c0 >= 0 && c1 >= 0 && c1 - c0 < 30);
     char *f = slurp(r.flog);
-    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);        /* no spawn without the ACK */
     CHECK(count_lines(f, "ev=RESTART_DEFERRED", NULL) == 1);
-    CHECK(count_lines(f, "ev=RECOVERY_STATE", "counted=1") == 1);
-    CHECK(line_with(f, "ev=AUTH_ACK", "inst=4") < 0);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);
+    CHECK(line_with(f, "ev=RESTART_AUTHORIZE", NULL) < 0 && line_with(f, "ev=REAUTHORIZE", NULL) < 0);
+    CHECK(line_with(f, "ev=RESTART_EXHAUSTED", "comp=light") < 0);
     free(f);
-    kill(r.pid, SIGTERM);
-    WAIT_FOR(sup_exited(&r), 10000);
-    CHECK(exited_with(&r, 0));
-    CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 1);
-    if (failures != 0)
-        dump(&r);
-    stop_and_reap(&r, 1000);
+    CHECK(counted_for(&r, "light") == 1 && counted_for(&r, "hub") == 5 && counted_for(&r, "distance") == 0);
+    CHECK(!gone(ds));
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "hub=EXHAUSTED light=BACKOFF distance=READY"));
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "hub_policy=EXHAUSTED light_policy=BACKOFF distance_policy=READY"));
+}
+
+/* The hub never acknowledges authorizations after startup: each missed
+ * --ack-timeout-ms deadline is a counted failure of the HUB (restarted with a
+ * fresh instance, re-authorization re-sent with a fresh auth_seq), never of a
+ * reader; no reader is spawned without its ACK; the hub's budget ends it. */
+static void e_hub_unacknowledged_authorization(void)
+{
+    struct run r;
+    char ack[16];
+    snprintf(ack, sizeof ack, "%u", 1000u * g_scale);
+    const char *ex[] = {"--restart-backoff-ms", "200", "--ack-timeout-ms", ack, NULL};
+    if (!start(&r, "hub_proxy_noack", ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_AUTHORIZE", "inst=4"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=HUB_AUTH_FAILURE comp=light", "reason=unacknowledged"), 8000);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_EXHAUSTED", "comp=hub"), 40000);
+    char *f = slurp(r.flog);
+    CHECK(count_lines(f, "ev=SPAWN ", "comp=light") == 1);       /* no spawn without the ACK */
+    CHECK(line_with(f, "ev=AUTH_ACK comp=light", "inst=4") < 0);
+    CHECK(line_with(f, "ev=REAUTHORIZE comp=distance", NULL) >= 0);
+    CHECK(line_with(f, "ev=RESTART_EXHAUSTED", "comp=light") < 0);
+    free(f);
+    CHECK(counted_for(&r, "light") == 1 && counted_for(&r, "distance") == 0 && counted_for(&r, "hub") == 5);
+    CHECK(!gone(ds) && flog_count(&r, "ev=SPAWN ", "comp=distance") == 1);
+    finish(&r);
 }
 
 /* Old-instance hub events replayed after the replacement was authorized are
@@ -1031,7 +1351,7 @@ static void e_shutdown_no_restart(void)
     WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
     pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
     CHECK(kill(lt, SIGKILL) == 0);
-    WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE", "to=BACKOFF"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERY_STATE comp=light", "reason=CRASH"), 5000);
     kill(r.pid, SIGTERM);
     WAIT_FOR(sup_exited(&r), 10000);
     CHECK(exited_with(&r, 0));
@@ -1227,10 +1547,20 @@ int main(void)
     RUN(e_replacement_startup_failures);
     RUN(e_delayed_termination);
     RUN(e_hub_unavailable_defers);
-    RUN(e_replacement_unacknowledged_defers);
+    RUN(e_hub_unacknowledged_authorization);
     RUN(e_stale_instance_after_replacement);
     RUN(e_shutdown_no_restart);
     RUN(e_heartbeats_queued_during_slow_spawn);
+    RUN(e_hub_sigkill_recovers);
+    RUN(e_hub_sigstop_hang_recovers);
+    RUN(e_hub_control_eof_recovers);
+    RUN(e_hub_storage_recovers);
+    RUN(e_hub_replacement_startup_failure);
+    RUN(e_hub_kill_pending);
+    RUN(e_hub_reauth_reconnect_and_stale_ack);
+    RUN(e_hub_and_reader_simultaneous);
+    RUN(e_hub_recovers_with_reader_exhausted);
+    RUN(e_shutdown_during_hub_recovery);
     RUN(e_noise_is_ignored);
     RUN(e_live_without_hardware);
     if (failures != 0) {

@@ -10,14 +10,13 @@
  * every child (waitpid via SIGCHLD, control EOF, heartbeats, events) and
  * records lifecycle evidence in its fallback log (oc_fallback_log).
  *
- * STATUS: slice 5B. After STARTUP_COMPLETE a failed READER (crash, hang,
- * control EOF while alive, fatal report, failed replacement startup) is
- * restarted under oc_recovery (see "Reader recovery" below). NOT implemented
- * here: hub restart and re-authorization of surviving readers (5C),
- * heartbeat-bit reconciliation and critical-log priority (5D), the
- * SHUTDOWN-with-grace stop sequence and parent-death signals (slice 6). A hub
- * that dies after startup is logged, the system is marked DEGRADED, and it is
- * NOT restarted.
+ * STATUS: slice 5C. After STARTUP_COMPLETE a failed READER or HUB (crash,
+ * hang, control EOF while alive, fatal report, failed replacement startup;
+ * for the hub also a refused or unacknowledged authorization) is restarted
+ * under oc_recovery, each child with its own backoff and budget (see "Reader
+ * recovery" and "Hub recovery" below). NOT implemented here: heartbeat-bit
+ * reconciliation and critical-log priority (5D), the SHUTDOWN-with-grace stop
+ * sequence and parent-death signals (slice 6).
  *
  * ---- Startup sequence (each step has a CLOCK_MONOTONIC deadline) ----
  *  1. Draw a nonzero random 64-bit session id (getrandom). Allocate the
@@ -70,6 +69,18 @@
  * exit during shutdown is counted or restarted. The initial startup stays
  * fail-fast: the policy acts only from STARTUP_COMPLETE on.
  *
+ * ---- Hub recovery (S4.5C; IMPLEMENTATION_NOTES §9j) ----
+ * A counted hub failure voids both sources' pipeline/sensor claims and the
+ * storage claim, and marks every surviving reader for re-authorization (same
+ * pid and instance). The replacement hub gets a fresh instance; once it is
+ * process-ready each pending authorization is sent with a FRESH auth_seq and
+ * must be ACKed (matching source, instance, auth_seq) within --ack-timeout-ms.
+ * A refusal or a missed deadline is a counted failure of the HUB, never of a
+ * reader. Readers that reconnect before authorization are rejected NOT_READY
+ * and retry. EXHAUSTED or KILL_PENDING readers are simply not re-authorized.
+ * SYSTEM_STATE reports hub/reader readiness, per-source pipeline and sensor
+ * claims and storage (n/a, unknown, ok, failed) separately.
+ *
  * ---- Bounded waiting ----
  * The loop is one poll() on [signalfd(SIGTERM, SIGINT, SIGCHLD), each live
  * control channel] with a timeout computed from the nearest deadline. A
@@ -95,9 +106,11 @@
  * child exits (pid, status), degradation, stop. Routine heartbeats are NOT
  * written individually: they update memory, and one HB_SUMMARY line per child
  * is written every --hb-log-ms (default 60000). The log's rate limit is set
- * to 10 events/s with a burst of 64 so a normal startup (about 20 lifecycle
- * events) is not suppressed; suppressed events are still counted and reported
- * by SUPPRESSED lines.
+ * to 10 events/s with a burst of 256 (S4.5C; was 64) so a normal startup
+ * (about 30 lifecycle events) and the recovery of several children (about 15
+ * lines per failure, bounded by the restart budgets) are not suppressed;
+ * suppressed events are still counted and reported by SUPPRESSED lines. There
+ * is no priority path for critical lines yet (5D) [REVIEW].
  * stdout (oc_runlog): STARTUP_COMPLETE / STARTUP_FAILED and SUMMARY
  * (critical), STAT (routine, every --stat-ms).
  *
@@ -134,7 +147,7 @@
 #define OC_SUP_HB_LOG_MS 60000u
 #define OC_SUP_AUTH_RESEND_MS 500u
 #define OC_SUP_EOF_GRACE_MS 200u   /* control EOF -> wait this long for the exit status */
-#define OC_SUP_LOG_BURST 64u
+#define OC_SUP_LOG_BURST 256u   /* S4.5C: recovery evidence; rate stays 10/s [REVIEW] */
 #define OC_SUP_CRITICAL_MS 500
 
 struct oc_sup_opts {

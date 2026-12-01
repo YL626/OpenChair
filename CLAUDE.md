@@ -500,7 +500,7 @@ The Makefile builds natively on Linux/WSL2 with GCC. The single executable,
 
 openchair, runs the --role processes (hub, light, distance, and since S4 the
 
-supervisor that launches them and restarts failed readers; no hub restart yet) but is not yet
+supervisor that launches them and restarts failed readers and the hub) but is not yet
 
 the assembled application. Passing targets verify host logic with
 

@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED). Not implemented: hub restart and reader re-authorization (5C), heartbeat-bit reconciliation and critical-log priority (5D), SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED). Not implemented: heartbeat-bit reconciliation and critical-log priority (5D), SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -653,8 +653,8 @@ Two of them first failed to compile and were rewritten.
   - Repeated ticks return SPAWN again while the attempt is pending; they are absorbed.
   - The result is reported back through `oc_rec_spawned` or `oc_rec_spawn_failed`. A pid that `oc_spawn_timed` hands over unconfirmed becomes KILL_PENDING.
 - **Hub unavailable** (not RUNNING, not process-ready, or its channel closed): the replacement is **deferred**. The policy stays in BACKOFF and nothing is counted. `RESTART_DEFERRED reason=hub_unavailable` is logged once per attempt. The expired backoff deadline is left out of the poll timeout, so nothing spins.
-- **No ACK:** after `--ack-timeout-ms`, `RESTART_DEFERRED reason=authorization_unacknowledged` is logged once. Re-sending continues and nothing is counted.
-- **Rejection** (STALE, ERROR, ...) is a hub-side fault, not a reader failure. The reader stays down (`reason=authorization_rejected`, not counted) until the hub changes, which is 5C.
+- **No ACK:** after `--ack-timeout-ms`, `RESTART_DEFERRED reason=authorization_unacknowledged` is logged once. Re-sending continues and nothing is counted. *Since 5C the missed deadline is also charged to the hub (section 9j).*
+- **Rejection** (STALE, ERROR, ...) is a hub-side fault, not a reader failure. The reader stays down (`reason=authorization_rejected`, not counted) until the hub changes, which is 5C. *Superseded in 5C (section 9j): a refused or unacknowledged authorization is now a counted failure of the hub, which is restarted.*
 
 **Claims.**
 - The supervisor keeps the hub's reports per source as **facts** for the current instance: SOURCE_UP, FIRST_SAMPLE, SOURCE_VALID, SOURCE_DOWN, and the reader's SENSOR_FAIL.
@@ -730,6 +730,112 @@ The kill wait is `OC_SPAWN_KILL_WAIT_MS` (1000). Hang detection uses the childre
   - **Run 0:** a 4500 ms delay, about 22 distance heartbeats queued. The healthy distance reader is not killed or restarted, and light recovers. With the drain disabled, distance was falsely killed: 3 failed checks.
   - **Run 1:** a 1500 ms delay; distance is SIGSTOPped 700 ms into it. HANG fires 0 ms after supervision resumes. With receipt-time liveness it fired 600 ms later: 1 failed check (red, recorded).
   - Unit test: `t_heartbeat_generation_time` in `test_recovery` (19 scenarios).
+
+## 9j. S4 slice 5C: hub crash and hang recovery
+
+**Scope.** The hub is now under `oc_recovery` like the readers, with its **own** backoff and failure budget (5 failures in 10 minutes). Every recovery decision for the hub comes from that policy. Not in 5C: heartbeat-bit reconciliation, a priority path for critical log lines, and integrated fault verification (5D); SHUTDOWN with grace (slice 6).
+
+**Hub failures handled** (each counted once, against the HUB's budget):
+- CRASH;
+- HANG (more than 3 heartbeat periods since the last heartbeat was generated);
+- CONTROL_EOF while alive (after the 200 ms grace);
+- a FATAL report or protocol error;
+- startup failure of a replacement (NO_HEARTBEAT, NOT_READY, SPAWN_FAILED);
+- **refused or unacknowledged authorization**: see below.
+
+The policy's KILL goes only to the hub's own unreaped pid. A hub not reaped within 1 s is KILL_PENDING and is **never replaced before its reap**. After the budget is spent the hub is EXHAUSTED and stays down.
+
+**On a hub failure** (`hub_failed`, called from `rec_apply` for any counted hub failure):
+- **Claims voided.** Both sources' hub reports and the readers' `pipeline` and `sensor_valid` claims are cleared, and storage availability becomes `unknown`.
+- **Late ACKs.** Every pending authorization is marked unsent, so a late ACK from the dead hub is unmatched.
+- **Surviving readers** keep their process, pid and instance. Each live one waits in `RS_REAUTH`.
+- **Pending replacements.** A reader replacement waiting for its ACK (`RS_AUTH_WAIT`) keeps its new instance and is re-sent.
+
+**Replacement hub.**
+- It gets a fresh instance (`RESTART_HUB`) and is spawned at once (no authorization gate).
+- Its arguments are those of the first hub, including `--input`, so SIMULATED/LIVE provenance is unchanged.
+- Once it is **process-ready** (heartbeat READY or DEGRADED), each pending authorization is sent with a **fresh `auth_seq`** (`REAUTHORIZE` for survivors, the normal AUTHORIZE for a pending replacement).
+- The authorization is re-sent every 500 ms and is applied only on the matching APPLIED/ALREADY ACK (`REAUTHORIZED`).
+- Nothing is sent to a hub that is not process-ready.
+
+**Authorization deadline and refusal policy.**
+- An authorization not ACKed within `--ack-timeout-ms` (default 2000) of its first send to a ready hub produces `HUB_AUTH_FAILURE reason=unacknowledged`.
+- A refusal (STALE, ERROR, SESSION or ORIGIN mismatch) produces `HUB_AUTH_FAILURE reason=rejected`.
+- Either way it is a counted **FATAL failure of the hub**: the hub is killed and replaced, and the authorization is re-sent to the next hub with a fresh `auth_seq`.
+- Several timeouts against one hub count once, because the policy ignores FATAL when the hub is no longer live.
+- **A reader's budget is never charged for a hub problem.**
+- A hub that refuses deterministically (for example an origin mismatch) ends EXHAUSTED after 5 attempts. That outcome is bounded and reported.
+
+**Reader reconnects before authorization.** Readers whose hub vanished reconnect with their own backoff (100 ms to 2 s). A connection to the replacement hub before it is authorized is rejected NOT_READY. That rejection is transient for the reader (`permanent_reject` excludes it), so it keeps retrying and is accepted once authorized. A stale socket file left by a SIGKILLed hub is probed and removed by `oc_ipc` (it was already).
+
+**A reader failing during hub recovery.**
+- Its own failure is counted against its own budget.
+- A pending re-authorization is dropped (`RS_REAUTH` becomes `RS_NONE`, unsent), so the late ACK for its old instance is `ACK_UNMATCHED`.
+- Its replacement is deferred until the new hub is ready, then authorized with a fresh instance.
+
+**EXHAUSTED or KILL_PENDING readers** do not block hub recovery. They are simply not re-authorized.
+
+**Claims reported separately.** `SYSTEM_STATE` (fallback log) and `STAT` report:
+- hub process readiness (its policy state);
+- each reader's policy state;
+- per-source `pipeline` and `sensor_valid`;
+- **storage**: `n/a` without `--capture-dir`; `ok` only after a STORE_RECOVER from the **current** hub instance; `failed` on STORE_FAIL or the hub's STORE_FAILED heartbeat bit; `unknown` while the hub is down.
+
+`SYSTEM_STATE` ends `complete` or `partial`. It is written immediately when anything is lost, and improvements are coalesced to at most one line per second. `RECOVERED` lines distinguish the levels:
+- `level=process` (hub or reader);
+- `level=pipeline after=hub_restart|reader_restart`;
+- `level=sensor after=…`;
+- `level=storage` (replacement hub reopened and recovered the store, with records kept).
+
+**Storage recovery.** Each hub process opens the store with recovery, then captures one window once both sources are active and verifies the readback. After a hub SIGKILL, the replacement reopened the same store, keeping the first hub's 70 records (`trace_kept=70`). It then wrote a new window (store seq 70-139) whose readback passed (`CAPRESULT verdict=PASS`, `CAPRB pass=reopen`).
+
+**Shutdown.**
+- `teardown` stops all three policies first, recording each pre-stop state for SUPERVISOR_STOP, so an EXHAUSTED hub is reported as such.
+- Replacement spawns refuse once stopping, and a hub waiting in backoff is never spawned.
+
+**Unchanged.**
+- The initial startup is still fail-fast [REVIEW].
+- The manual role entry points are unchanged.
+- The hub needs no changes: it already accepts a higher instance per source and treats its first authorization as valid.
+
+**Logging.** A restart storm in testing exceeded the old burst of 64 lines. SYSTEM_STATE and the extra hub-policy lines pushed it over, and lifecycle lines were suppressed, including SUPERVISOR_STOP in one hub-recovery run.
+- The supervisor's burst is now 256; the rate stays 10/s [REVIEW].
+- SYSTEM_STATE improvements are coalesced, as described above.
+- A real priority path for critical lines remains 5D work. Until then, evidence under an extreme failure rate can still be suppressed (counted in SUPPRESSED lines).
+
+**5B semantics that changed intentionally.**
+- A hub that never comes back used to leave readers deferred forever. Now the hub is restarted until its own budget is spent; readers stay deferred meanwhile, uncounted.
+- An unacknowledged replacement authorization used to be deferred without action. Now it is charged to the hub.
+- `e_hub_unavailable_defers` (now with `hub_exit` replacements) and `e_hub_unacknowledged_authorization` (formerly `e_replacement_unacknowledged_defers`) assert the new behaviour.
+
+**Tests** (`tests/test_supervisor.c`, SIMULATED). Red first: 100 failures in the 12 new or rewritten scenarios; every other scenario passed.
+- `e_hub_sigkill_recovers`:
+  - CRASH counted for the hub only; fresh instance 4 with `--input sim --supervised`;
+  - both readers re-authorized with fresh `auth_seq` values and matching ACKs, after the new hub's readiness;
+  - both pipelines and sensors recovered;
+  - reader pids, instances and spawn counts unchanged, no reader failure counted;
+  - a voided-claims SYSTEM_STATE logged, then a `complete` one;
+  - supervisor descriptor count unchanged;
+  - `restarts_hub=1`.
+- `e_hub_sigstop_hang_recovers`, `e_hub_control_eof_recovers`: the same recovery after HANG and after CONTROL_EOF.
+- `e_hub_storage_recovers`: `RECOVERED level=storage` with `records_kept>0`; storage `unknown` while the hub was down, then `ok`; two `CAPRESULT verdict=PASS`, the second store recovery with `trace_kept>0`.
+- `e_hub_replacement_startup_failure`: a silent replacement gives NO_HEARTBEAT, a policy kill, and the next instance 5. Readers survive, and nothing is re-authorized at a hub that is not ready.
+- `e_hub_kill_pending`: the seam swallows the HANG kill. KILL_PENDING follows, with no replacement hub for 2 s; recovery comes after the reap.
+- `e_hub_reauth_reconnect_and_stale_ack`: a proxy holds replacement AUTHORIZEs for 1.5 s.
+  - Distance is rejected NOT_READY (`reject_reason=8`), keeps retrying, then is re-authorized and recovers.
+  - Light, killed while its re-authorization was pending, causes `ACK_UNMATCHED source=1 inst=1`. Its replacement (instance 5) recovers.
+  - Counted: light 1, distance 0, hub 1.
+- `e_hub_and_reader_simultaneous`: hub and distance killed together. Each is counted once against its own budget. The distance replacement is authorized only after the new hub is ready; light is re-authorized.
+- `e_hub_recovers_with_reader_exhausted`: light exhausted, then the hub killed. The hub recovers (instance 8) and only distance is re-authorized. `SYSTEM_STATE … light=EXHAUSTED … partial` is logged, and SUPERVISOR_STOP reports `light_policy=EXHAUSTED`.
+- `e_hub_unavailable_defers`: replacement hubs exit. The hub is EXHAUSTED after 5 counted failures; the light replacement is deferred, counted once, never authorized; distance survives.
+- `e_hub_unacknowledged_authorization`: the hub never ACKs. Every missed deadline is a hub failure (5, then EXHAUSTED). Light is counted 1 and distance 0, and there is no light spawn without an ACK.
+- `e_shutdown_during_hub_recovery`: SIGTERM while the hub is in backoff. No replacement hub; readers exit 0; `hub_policy=BACKOFF`.
+
+**Known limits** (carried forward):
+- No priority path for critical log lines (5D).
+- A hub that keeps refusing burns its budget in about 10 s with default timings.
+- Reader reconnect latency after a hub restart is bounded by the reader's 2 s backoff cap. It is unmeasured on the Pi.
+- While the hub is down, readers keep sampling and their samples are dropped (counted at the reader). There is no buffering across a hub restart, by design (S3A semantics).
 
 ## 10. Open low-level review items
 

@@ -34,6 +34,15 @@
  *                     replacement AUTHORIZE for light (auth_seq >= 3) arrives it
  *                     first replays the hub's saved SOURCE_UP, FIRST_SAMPLE and
  *                     SOURCE_VALID events for the OLD light instance
+ *   hub_exit          (S4.5C) the hub exits 1 at once
+ *   hub_silent        (S4.5C) the hub stays alive and never heartbeats
+ *   hub_detach        (S4.5C) as light_detach, for the hub (a proxy around
+ *                     the REAL hub closes the supervisor's channel after
+ *                     OC_FAKE_DETACH_MS and stays alive)
+ *   hub_proxy_holdauth (S4.5C) a proxy relays the REAL hub but holds every
+ *                     AUTHORIZE with auth_seq >= 3 for OC_FAKE_HOLD_MS
+ *                     (default 1500) before forwarding it, so readers knock at
+ *                     an unauthorized hub first and late ACKs can be staged
  * Proxies rewrite the heartbeat pid to their own (the pid the supervisor
  * spawned) and renumber hub events so injected ones are in sequence.
  *
@@ -51,6 +60,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -102,10 +112,21 @@ static int relay(char **argv, uint8_t role, const char *mode)
     if (k == 0) {
         if (dup2(sv[1], 3) != 3)     /* dup2 clears CLOEXEC on fd 3 */
             _exit(126);
+        (void)prctl(PR_SET_PDEATHSIG, SIGKILL);   /* a SIGKILLed proxy takes its real child along */
         exec_real(argv);
     }
     close(sv[1]);
-    const bool detach = strcmp(mode, "light_detach") == 0;
+    const size_t ml = strlen(mode);
+    const bool detach = ml > 7 && strcmp(mode + ml - 7, "_detach") == 0;
+    const bool hold = strcmp(mode, "hub_proxy_holdauth") == 0;
+    const char *hm = getenv("OC_FAKE_HOLD_MS");
+    const uint64_t hold_ns = (uint64_t)(hm != NULL ? strtoull(hm, NULL, 10) : 1500u) * 1000000ull;
+    struct {
+        uint8_t b[OC_CTL_RECV_CAP];
+        size_t n;
+        uint64_t due;
+    } held[16];
+    unsigned nheld = 0;
     const bool noack = strcmp(mode, "hub_proxy_noack") == 0;
     const bool stale = strcmp(mode, "hub_proxy_stale") == 0;
     const char *d = getenv("OC_FAKE_DETACH_MS");
@@ -118,6 +139,13 @@ static int relay(char **argv, uint8_t role, const char *mode)
     for (;;) {
         if (detach && mono_ns() >= detach_at)
             break;
+        for (unsigned i = 0; i < nheld;) {   /* release held AUTHORIZEs that are due, in order */
+            if (mono_ns() < held[i].due)
+                break;
+            send_raw(sv[0], held[i].b, held[i].n);
+            memmove(&held[i], &held[i + 1], (nheld - i - 1) * sizeof held[0]);
+            nheld--;
+        }
         struct pollfd p[2] = {{.fd = 3, .events = POLLIN}, {.fd = sv[0], .events = POLLIN}};
         (void)poll(p, 2, 50);
         uint8_t b[OC_CTL_RECV_CAP];
@@ -164,6 +192,13 @@ static int relay(char **argv, uint8_t role, const char *mode)
                 m.u.auth.auth_seq >= 3) {
                 if (noack)
                     continue;            /* dropped: no ACK will ever come */
+                if (hold && nheld < 16) {
+                    memcpy(held[nheld].b, b, (size_t)n);
+                    held[nheld].n = (size_t)n;
+                    held[nheld].due = mono_ns() + hold_ns;
+                    nheld++;
+                    continue;            /* forwarded later */
+                }
                 if (stale && !replayed && m.u.auth.source == 1) {
                     replayed = true;     /* old-instance events AFTER the new AUTHORIZE */
                     for (int i = 0; i < 3; i++) {
@@ -242,7 +277,8 @@ int main(int argc, char **argv)
             return relay(argv, OC_CTL_ROLE_LIGHT, mode);
         exec_real(argv);
     }
-    if (strcmp(mode, "hub_proxy_noack") == 0 || strcmp(mode, "hub_proxy_stale") == 0) {
+    if (strcmp(mode, "hub_proxy_noack") == 0 || strcmp(mode, "hub_proxy_stale") == 0 ||
+        strcmp(mode, "hub_proxy_holdauth") == 0 || strcmp(mode, "hub_detach") == 0) {
         if (strcmp(role, "hub") == 0)
             return relay(argv, OC_CTL_ROLE_HUB, mode);
         exec_real(argv);
@@ -265,6 +301,11 @@ int main(int argc, char **argv)
     }
     if (strncmp(mode, "hub_", 4) != 0 || strcmp(role, "hub") != 0)
         exec_real(argv);
+    if (strcmp(mode, "hub_exit") == 0)
+        return 1;
+    if (strcmp(mode, "hub_silent") == 0)
+        for (;;)
+            pause();                     /* alive, silent, until SIGKILL */
 
     uint64_t session = strtoull(arg_after(argc, argv, "--session-id"), NULL, 16);
     uint32_t inst = (uint32_t)strtoul(arg_after(argc, argv, "--instance"), NULL, 10);

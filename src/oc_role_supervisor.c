@@ -26,6 +26,7 @@
 #include "oc_spawn.h"
 
 #define MS_NS 1000000ull
+#define OC_SUP_SYSSTATE_MS 1000u  /* SYSTEM_STATE coalescing interval */
 #define OC_SUP_DRAIN_ROUNDS 64u   /* x16 datagrams: more than a socket buffer of heartbeats */
 
 /* ======================= option parsing ======================= */
@@ -216,8 +217,13 @@ static void sup_usage(FILE *out)
 enum cid { C_HUB = 0, C_LIGHT, C_DIST, C_N };
 /* CS_KILLED: the recovery policy sent SIGKILL to the owned pid; awaiting the reap. */
 enum cstate { CS_IDLE = 0, CS_RUNNING, CS_EXITED, CS_KILL_PENDING, CS_KILLED };
-/* Reader replacement steps (S4.5B), between the policy's SPAWN and the spawn. */
-enum rstep { RS_NONE = 0, RS_AUTH_WAIT, RS_BLOCKED };
+/* Reader authorization steps: RS_AUTH_WAIT = a replacement waits for its ACK
+ * before it is spawned (S4.5B); RS_REAUTH = a surviving reader waits for its
+ * ACK from a replacement hub (S4.5C). */
+enum rstep { RS_NONE = 0, RS_AUTH_WAIT, RS_REAUTH };
+/* Storage availability claim (S4.5C): only a STORE_RECOVER from the CURRENT
+ * hub instance makes it ok. */
+enum storage { STG_NA = 0, STG_UNKNOWN, STG_OK, STG_FAILED };
 enum phase { PH_HUB = 0, PH_AUTH, PH_READERS, PH_RUNNING };
 
 struct schild {
@@ -240,13 +246,14 @@ struct schild {
     int wstatus;
     bool reaped;
     uint64_t eof_ns;                    /* control EOF seen while alive (grace for its exit status) */
-    /* S4.5B reader recovery (readers only; rec_on once the first instance is spawned) */
+    /* S4.5B/5C recovery (every child; rec_on once its first instance is spawned) */
     struct oc_rec rec;                  /* the policy: the source of truth for restart decisions */
     bool rec_on;
     enum rstep rs;
     uint64_t auth_wait_since;
-    bool deferred_logged, unack_logged; /* one RESTART_DEFERRED line per replacement attempt */
-    bool pipe_logged, sensor_logged;    /* one RECOVERED pipeline/sensor line per instance */
+    bool deferred_logged, unack_logged; /* one RESTART_DEFERRED line per attempt */
+    bool want_pipe_log, want_sensor_log;/* readers: log RECOVERED pipeline/sensor once regained */
+    const char *recovery_cause;         /* "reader_restart" or "hub_restart" */
     uint32_t restarts;                  /* replacement spawns attempted */
     uint64_t rx_bad_prev;               /* malformed/oversized/policy counts of earlier instances */
 };
@@ -279,6 +286,13 @@ struct sup {
     const char *origin_tok;
     uint64_t next_hb_log, next_stat;
     uint64_t ack_unmatched, stale_events;
+    enum storage storage;
+    bool spawned_now;                   /* a replacement was spawned in this loop iteration */
+    char sysstate[256];                 /* last SYSTEM_STATE line written */
+    uint64_t sysstate_ns;               /* when it was written (coalescing) */
+    bool sysstate_pending;              /* a newer state waits for the coalescing interval */
+    unsigned sysstate_mask;             /* claims/readiness bits of the last line written */
+    enum oc_rec_state pre_stop[C_N];    /* each policy's state just before teardown stopped it */
 };
 
 static uint64_t now_ns(struct sup *s)
@@ -422,6 +436,7 @@ static bool alive(const struct schild *c)
 static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m);
 static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, uint64_t now);
 static void sync_claims(struct sup *s, struct schild *c, uint64_t now);
+static void hub_auth_failure(struct sup *s, struct schild *r, const char *why, uint64_t now);
 
 struct msg_ctx {
     struct sup *s;
@@ -557,6 +572,8 @@ static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_he
         logev(s, "CHILD_STATE", c, nullptr, false, "state=%s (was %s)", state_tok(h->state),
               state_tok(c->last_state));
     c->last_state = h->state;
+    if (c->source == 0 && s->storage != STG_NA && (h->c[4] & OC_CTL_HUB_STORE_FAILED) != 0)
+        s->storage = STG_FAILED;
     if (c->rec_on) {
         /* Process readiness only: DEGRADED (e.g. a failed sensor) is still a working process.
          * Liveness is the heartbeat's GENERATION time (h->mono_ns, the child's CLOCK_MONOTONIC),
@@ -631,6 +648,8 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
         logev(s, "HELLO_REJECTED", c, nullptr, inj, "reject_reason=%llu", (unsigned long long)e->arg0);
         break;
     case OC_CTL_EV_STORE_FAIL:
+        if (c->source == 0 && s->storage != STG_NA)
+            s->storage = STG_FAILED;
         logev(s, "STORE_FAIL", c, nullptr, inj, "errno=%llu", (unsigned long long)e->arg0);
         if (s->ph == PH_RUNNING)
             mark_degraded(s, "store_fail", c);
@@ -639,6 +658,13 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
         logev(s, "STORE_RECOVER", c, nullptr, inj, "records_kept=%llu segments=%llu torn_bytes=%llu",
               (unsigned long long)e->arg0, (unsigned long long)(e->arg1 & 0xFFFFFFFFu),
               (unsigned long long)(e->arg1 >> 32));
+        if (c->source == 0 && s->storage != STG_NA) {
+            s->storage = STG_OK;          /* the current hub instance opened and recovered the store */
+            if (c->restarts > 0 && s->ph == PH_RUNNING)
+                logev(s, "RECOVERED", c, nullptr, inj,
+                      "level=storage (store reopened and recovered by the replacement hub; records_kept=%llu)",
+                      (unsigned long long)e->arg0);
+        }
         break;
     case OC_CTL_EV_FATAL:
         logev(s, "CHILD_FATAL", c, nullptr, inj, "exit_code=%llu errno=%llu", (unsigned long long)e->arg0,
@@ -678,14 +704,10 @@ static void on_ack(struct sup *s, const struct oc_ctl_authorize_ack *a)
     logev(s, "AUTH_REJECTED", reader_of(s, a->source), nullptr, false, "auth_seq=%u result=%u err=%u",
           a->auth_seq, a->result, a->err);
     struct schild *r = reader_of(s, a->source);
-    if (s->ph == PH_RUNNING && r->rs == RS_AUTH_WAIT) {
-        /* The hub refused a fresh instance: a hub-side fault, not a reader failure. The reader
-         * stays down (not counted) until the hub changes (slice 5C re-authorizes after a hub
-         * restart). */
-        r->rs = RS_BLOCKED;
-        p->auth_sent = false;
-        logev(s, "RESTART_DEFERRED", r, nullptr, false, "reason=authorization_rejected result=%u", a->result);
-        mark_degraded(s, "authorization_rejected", r);
+    if (s->ph == PH_RUNNING && (r->rs == RS_AUTH_WAIT || r->rs == RS_REAUTH)) {
+        /* The hub refused a current reader instance: the HUB's failure (its budget, never the
+         * reader's). The authorization is re-sent with a fresh auth_seq to the next hub. */
+        hub_auth_failure(s, r, "rejected", now_ns(s));
         return;
     }
     fail_startup(s, "authorization_rejected_%s", r->name);
@@ -714,19 +736,30 @@ static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m)
     }
 }
 
-/* ======================= reader recovery (S4.5B) ======================= */
+/* ======================= recovery: readers (S4.5B) and hub (S4.5C) ======================= */
 /* oc_recovery decides; this code only executes its actions and reports what
- * happened. Every policy input is fed exactly once per observation:
- *   reap (child_exited)        -> oc_rec_exited      (CRASH, or the awaited reap)
- *   control EOF + grace         -> oc_rec_control_eof (a live child closed fd 3)
- *   heartbeat (validated)       -> oc_rec_heartbeat   (process readiness, hang refresh)
- *   FATAL report / protocol err -> oc_rec_fatal
- *   time                        -> oc_rec_tick        (grace, ready timeout, hang, kill wait, backoff)
- * Actions: KILL is executed only for the reader's own unreaped spawn pid
- * (policy_kill); SPAWN starts at most one replacement attempt at a time
- * (begin_replacement), which authorizes a FRESH instance at the hub and spawns
- * only after the matching successful ACK. Repeated ticks while that attempt is
- * pending return SPAWN again and are absorbed here (rs != RS_NONE). */
+ * happened. Each child (hub, light, distance) has its OWN struct oc_rec, so its
+ * own backoff and failure budget. Every policy input is fed exactly once per
+ * observation:
+ *   reap (child_exited)          -> oc_rec_exited       (CRASH, or the awaited reap)
+ *   control EOF + grace           -> oc_rec_control_eof  (a live child closed fd 3)
+ *   heartbeat (validated)         -> oc_rec_heartbeat_at (generation time; readiness)
+ *   FATAL report / protocol error -> oc_rec_fatal
+ *   hub refuses / does not ACK    -> oc_rec_fatal on the HUB (never on a reader)
+ *   time                          -> oc_rec_tick
+ * Actions: KILL only for the child's own unreaped spawn pid (policy_kill).
+ * SPAWN: a hub replacement is spawned at once with a fresh instance; a reader
+ * replacement authorizes a fresh instance at the hub first and is spawned only
+ * after the matching ACK. Repeated ticks while an attempt is pending return
+ * SPAWN again and are absorbed (rs != RS_NONE).
+ *
+ * Hub failure (any counted reason): both sources' facts and claims are void,
+ * storage availability is unknown, and every reader that still has a live
+ * process keeps its pid and instance but needs re-authorization at the next hub
+ * (RS_REAUTH); a pending reader replacement (RS_AUTH_WAIT) is re-sent there.
+ * When the replacement hub is process-ready, each pending authorization is sent
+ * with a FRESH auth_seq and must be ACKed within --ack-timeout-ms; a refusal or
+ * a missed deadline is a counted failure of the HUB. */
 
 static enum cid cid_of(const struct sup *s, const struct schild *c)
 {
@@ -739,6 +772,11 @@ static bool hub_available(const struct sup *s)
     return h->st == CS_RUNNING && !h->reaped && h->ch.open && h->ready;
 }
 
+static bool rec_live(const struct schild *c)
+{
+    return c->rec_on && (c->rec.st == OC_REC_STARTING || c->rec.st == OC_REC_UP || c->rec.st == OC_REC_READY);
+}
+
 static void rec_log(struct sup *s, struct schild *c, const struct oc_rec_result *x)
 {
     if (!x->changed && !x->counted)
@@ -749,7 +787,7 @@ static void rec_log(struct sup *s, struct schild *c, const struct oc_rec_result 
           oc_rec_fails_in_window(&c->rec, c->rec.now_max), (unsigned long long)x->next_delay_ms, c->restarts);
 }
 
-/* SIGKILL for the policy: only the reader's own spawn pid, only while unreaped. */
+/* SIGKILL for the policy: only the child's own spawn pid, only while unreaped. */
 static void policy_kill(struct sup *s, struct schild *c, pid_t pid, enum oc_rec_reason why)
 {
     if (pid <= 0 || pid != c->sp.pid || c->reaped || !(c->st == CS_RUNNING || c->st == CS_KILLED)) {
@@ -768,12 +806,39 @@ static void policy_kill(struct sup *s, struct schild *c, pid_t pid, enum oc_rec_
 static void begin_replacement(struct sup *s, struct schild *c, uint64_t now);
 static void send_authorize(struct sup *s, unsigned source, uint64_t now);
 
+/* The hub failed (counted): everything that depended on it is void. */
+static void hub_failed(struct sup *s, uint64_t now)
+{
+    if (s->storage != STG_NA)
+        s->storage = STG_UNKNOWN;
+    for (unsigned k = OC_SOURCE_LIGHT; k <= OC_SOURCE_DISTANCE; k++) {
+        struct ssource *p = &s->src[k];
+        struct schild *r = reader_of(s, k);
+        p->up = p->pipeline = p->valid = false;
+        p->auth_ok = p->auth_sent = false;    /* a late ACK from the dead hub is unmatched */
+        if (r->rs == RS_NONE && rec_live(r))
+            r->rs = RS_REAUTH;                /* same pid and instance, new hub */
+        r->want_pipe_log = r->want_sensor_log = rec_live(r) || r->rs != RS_NONE;
+        r->recovery_cause = "hub_restart";
+        r->unack_logged = false;
+        sync_claims(s, r, now);
+    }
+}
+
 static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, uint64_t now)
 {
     rec_log(s, c, &x);
     if (x.counted) {
         c->ready = false;                 /* old readiness and sensor state are void */
-        s->src[c->source].up = s->src[c->source].pipeline = s->src[c->source].valid = false;
+        if (c->source != 0) {
+            s->src[c->source].up = s->src[c->source].pipeline = s->src[c->source].valid = false;
+            if (c->rs == RS_REAUTH) {     /* its pending re-authorization is void: a late ACK is unmatched */
+                c->rs = RS_NONE;
+                s->src[c->source].auth_sent = s->src[c->source].auth_ok = false;
+            }
+        } else {
+            hub_failed(s, now);
+        }
         if (x.reason != OC_REC_R_CRASH) {  /* CRASH was reported as child_exit */
             char why[24];
             snprintf(why, sizeof why, "%s", oc_rec_reason_name(x.reason));
@@ -794,8 +859,8 @@ static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, u
     }
     if (x.changed && x.to == OC_REC_EXHAUSTED) {
         logev(s, "RESTART_EXHAUSTED", c, nullptr, false,
-              "fails_in_window=%u budget=%u per %u ms; the reader stays down until the supervisor restarts",
-              x.fails_in_window, OC_REC_MAX_FAILS, OC_REC_WINDOW_MS);
+              "fails_in_window=%u budget=%u per %u ms; %s stays down until the supervisor restarts",
+              x.fails_in_window, OC_REC_MAX_FAILS, OC_REC_WINDOW_MS, c->name);
         mark_degraded(s, "restart_exhausted", c);
     }
     if (x.changed && x.to == OC_REC_READY && c->restarts > 0)
@@ -810,21 +875,22 @@ static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, u
  * heartbeat is applied once the reader is process-ready. */
 static void sync_claims(struct sup *s, struct schild *c, uint64_t now)
 {
-    if (!c->rec_on || !c->rec.have_instance || c->rec.instance != s->src[c->source].instance)
-        return;                           /* a replacement is being authorized: nothing to claim yet */
+    if (c->source == 0 || !c->rec_on || !c->rec.have_instance || c->rec.instance != s->src[c->source].instance)
+        return;                           /* hub, or a replacement is being authorized */
     const struct ssource *p = &s->src[c->source];
-    const bool had_p = c->rec.pipeline, had_v = c->rec.sensor_valid;
     (void)oc_rec_pipeline(&c->rec, now, p->instance, p->pipeline);
     (void)oc_rec_sensor(&c->rec, now, p->instance, p->valid);
-    if (c->restarts == 0 || s->ph != PH_RUNNING)
+    if (s->ph != PH_RUNNING)
         return;
-    if (!had_p && c->rec.pipeline && !c->pipe_logged) {
-        c->pipe_logged = true;
-        logev(s, "RECOVERED", c, s->origin_tok, false, "level=pipeline (hub SOURCE_UP + FIRST_SAMPLE)");
+    if (c->want_pipe_log && c->rec.pipeline) {
+        c->want_pipe_log = false;
+        logev(s, "RECOVERED", c, s->origin_tok, false, "level=pipeline after=%s (hub SOURCE_UP + FIRST_SAMPLE)",
+              c->recovery_cause);
     }
-    if (!had_v && c->rec.sensor_valid && !c->sensor_logged) {
-        c->sensor_logged = true;
-        logev(s, "RECOVERED", c, s->origin_tok, false, "level=sensor (hub SOURCE_VALID)");
+    if (c->want_sensor_log && c->rec.sensor_valid) {
+        c->want_sensor_log = false;
+        logev(s, "RECOVERED", c, s->origin_tok, false, "level=sensor after=%s (hub SOURCE_VALID)",
+              c->recovery_cause);
     }
 }
 
@@ -843,42 +909,20 @@ static void reset_instance(struct schild *c)
     c->last_hb_ns = 0;
     c->wstatus = 0;
     c->eof_ns = 0;
-    c->pipe_logged = c->sensor_logged = false;
 }
 
-/* The policy said SPAWN: authorize a fresh instance at the hub first. */
-static void begin_replacement(struct sup *s, struct schild *c, uint64_t now)
-{
-    if (s->stop_requested || s->stopping || s->ph != PH_RUNNING || c->rs != RS_NONE)
-        return;                           /* stopping, or an attempt is already pending */
-    if (!hub_available(s)) {
-        if (!c->deferred_logged) {
-            c->deferred_logged = true;
-            logev(s, "RESTART_DEFERRED", c, nullptr, false,
-                  "reason=hub_unavailable (not counted; retried when the hub is available)");
-        }
-        return;
-    }
-    struct ssource *p = &s->src[c->source];
-    const uint32_t old = c->instance;
-    c->sp.pid = -1;                       /* the old process is reaped: nothing below names it */
-    c->instance = p->instance = s->next_instance++;
-    p->up = p->pipeline = p->valid = false;
-    p->auth_seq = s->next_auth_seq++;
-    p->auth_sent = p->auth_ok = false;
-    c->rs = RS_AUTH_WAIT;
-    c->auth_wait_since = now;
-    c->deferred_logged = c->unack_logged = false;
-    logev(s, "RESTART_AUTHORIZE", c, nullptr, false, "replacement instance=%u old_instance=%u auth_seq=%u",
-          c->instance, old, p->auth_seq);
-    send_authorize(s, c->source, now);
-}
-
-/* The matching ACK arrived: spawn the replacement and report the result. */
+/* Spawn the replacement now (hub: at once; reader: after its ACK) and report. */
 static void spawn_replacement(struct sup *s, struct schild *c)
 {
+    const uint32_t inst = c->instance;
     reset_instance(c);
+    c->instance = inst;
     c->restarts++;
+    if (c->source != 0) {
+        c->want_pipe_log = c->want_sensor_log = true;
+        c->recovery_cause = "reader_restart";
+    }
+    s->spawned_now = true;                /* no further tick before the channels are serviced */
     int rc = spawn_child(s, cid_of(s, c));
     const uint64_t now = now_ns(s);
     if (rc == 0) {
@@ -898,11 +942,96 @@ static void spawn_replacement(struct sup *s, struct schild *c)
     rec_apply(s, c, oc_rec_spawn_failed(&c->rec, now, pending), now);
 }
 
-/* Once per loop iteration for each reader (RUNNING phase, not stopping).
+/* The policy said SPAWN. Hub: fresh instance, spawn now. Reader: fresh
+ * instance, authorize at the hub first (deferred while the hub is unavailable). */
+static void begin_replacement(struct sup *s, struct schild *c, uint64_t now)
+{
+    if (s->stop_requested || s->stopping || s->ph != PH_RUNNING || c->rs != RS_NONE)
+        return;                           /* stopping, or an attempt is already pending */
+    const uint32_t old = c->instance;
+    if (c->source == 0) {
+        c->sp.pid = -1;
+        c->instance = s->next_instance++;
+        logev(s, "RESTART_HUB", c, nullptr, false, "replacement instance=%u old_instance=%u", c->instance, old);
+        spawn_replacement(s, c);
+        return;
+    }
+    if (!hub_available(s)) {
+        if (!c->deferred_logged) {
+            c->deferred_logged = true;
+            logev(s, "RESTART_DEFERRED", c, nullptr, false,
+                  "reason=hub_unavailable (not counted; retried when the hub is available)");
+        }
+        return;
+    }
+    struct ssource *p = &s->src[c->source];
+    c->sp.pid = -1;                       /* the old process is reaped: nothing below names it */
+    c->instance = p->instance = s->next_instance++;
+    p->up = p->pipeline = p->valid = false;
+    p->auth_seq = s->next_auth_seq++;
+    p->auth_sent = p->auth_ok = false;
+    c->rs = RS_AUTH_WAIT;
+    c->auth_wait_since = now;
+    c->deferred_logged = c->unack_logged = false;
+    logev(s, "RESTART_AUTHORIZE", c, nullptr, false, "replacement instance=%u old_instance=%u auth_seq=%u",
+          c->instance, old, p->auth_seq);
+    send_authorize(s, c->source, now);
+}
+
+/* A refused or unacknowledged authorization is the HUB's failure. */
+static void hub_auth_failure(struct sup *s, struct schild *r, const char *why, uint64_t now)
+{
+    struct schild *h = &s->c[C_HUB];
+    logev(s, "HUB_AUTH_FAILURE", r, nullptr, false, "reason=%s auth_seq=%u hub_inst=%u (charged to the hub)", why,
+          s->src[r->source].auth_seq, h->instance);
+    s->src[r->source].auth_sent = false;  /* re-sent with a fresh auth_seq to the next hub */
+    if (h->rec_on && s->ph == PH_RUNNING && !s->stopping && !h->reaped)
+        rec_apply(s, h, oc_rec_fatal(&h->rec, now, h->instance), now);
+}
+
+/* Readers: pending authorization (replacement or re-authorization after a hub
+ * restart). Returns true if a replacement was spawned. */
+static bool auth_step(struct sup *s, struct schild *c, uint64_t now)
+{
+    struct ssource *p = &s->src[c->source];
+    if (p->auth_ok) {
+        if (c->rs == RS_AUTH_WAIT) {
+            c->rs = RS_NONE;
+            spawn_replacement(s, c);
+            return true;
+        }
+        c->rs = RS_NONE;                  /* RS_REAUTH: the surviving process may reconnect */
+        logev(s, "REAUTHORIZED", c, nullptr, false, "auth_seq=%u hub_inst=%u (same pid and instance)",
+              p->auth_seq, s->c[C_HUB].instance);
+        return false;
+    }
+    if (!hub_available(s))
+        return false;                     /* sent when the (replacement) hub is process-ready */
+    if (!p->auth_sent) {
+        p->auth_seq = s->next_auth_seq++; /* fresh auth_seq for this hub instance */
+        c->auth_wait_since = now;
+        c->unack_logged = false;
+        if (c->rs == RS_REAUTH)
+            logev(s, "REAUTHORIZE", c, nullptr, false, "instance=%u auth_seq=%u hub_inst=%u", c->instance,
+                  p->auth_seq, s->c[C_HUB].instance);
+        send_authorize(s, c->source, now);
+        return false;
+    }
+    if (now - p->auth_last_send_ns >= (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS)
+        send_authorize(s, c->source, now);   /* same auth_seq */
+    if (!c->unack_logged && now - c->auth_wait_since >= (uint64_t)s->o->ack_timeout_ms * MS_NS) {
+        c->unack_logged = true;
+        logev(s, "RESTART_DEFERRED", c, nullptr, false, "reason=authorization_unacknowledged after %u ms",
+              s->o->ack_timeout_ms);
+        hub_auth_failure(s, c, "unacknowledged", now);
+    }
+    return false;
+}
+
+/* Once per loop iteration for each child (RUNNING phase, not stopping).
  * Returns true if it spawned a replacement: the caller then services every
- * channel (poll timeout 0) before any further policy tick, so heartbeats that
- * queued during the bounded spawn wait are read before a hang is judged. */
-static bool reader_step(struct sup *s, struct schild *c, uint64_t now)
+ * channel (poll timeout 0) before any further policy tick. */
+static bool child_step(struct sup *s, struct schild *c, uint64_t now)
 {
     if (!c->rec_on || s->ph != PH_RUNNING || s->stop_requested || s->stopping)
         return false;
@@ -923,30 +1052,18 @@ static bool reader_step(struct sup *s, struct schild *c, uint64_t now)
             rec_apply(s, c, oc_rec_control_eof(&c->rec, now), now);
         }
     }
-    if (c->rs == RS_AUTH_WAIT) {
-        struct ssource *p = &s->src[c->source];
-        if (p->auth_ok) {
-            c->rs = RS_NONE;
-            spawn_replacement(s, c);
-            return true;                  /* no tick before the channels are serviced */
-        } else if (hub_available(s)) {
-            if (now - p->auth_last_send_ns >= (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS)
-                send_authorize(s, c->source, now);   /* same auth_seq */
-            if (!c->unack_logged && now - c->auth_wait_since >= (uint64_t)s->o->ack_timeout_ms * MS_NS) {
-                c->unack_logged = true;
-                logev(s, "RESTART_DEFERRED", c, nullptr, false,
-                      "reason=authorization_unacknowledged after %u ms (not counted; still re-sent every %u ms)",
-                      s->o->ack_timeout_ms, OC_SUP_AUTH_RESEND_MS);
-            }
-        }
-    }
+    s->spawned_now = false;
+    if (c->source != 0 && (c->rs == RS_AUTH_WAIT || c->rs == RS_REAUTH) && auth_step(s, c, now))
+        return true;
     rec_apply(s, c, oc_rec_tick(&c->rec, now), now);
+    if (s->spawned_now)
+        return true;                      /* a hub replacement was spawned by this tick */
     sync_claims(s, c, now);
     return false;
 }
 
-/* Earliest time reader_step must run again for `c`, or UINT64_MAX. */
-static uint64_t reader_deadline(const struct sup *s, const struct schild *c, uint64_t now)
+/* Earliest time child_step must run again for `c`, or UINT64_MAX. */
+static uint64_t child_deadline(const struct sup *s, const struct schild *c, uint64_t now)
 {
     if (!c->rec_on || s->ph != PH_RUNNING || s->stop_requested || s->stopping)
         return UINT64_MAX;
@@ -957,8 +1074,11 @@ static uint64_t reader_deadline(const struct sup *s, const struct schild *c, uin
         uint64_t g = c->eof_ns + (uint64_t)OC_SUP_EOF_GRACE_MS * MS_NS;
         d = g < d ? g : d;
     }
-    if (c->rs == RS_AUTH_WAIT && hub_available(s)) {
-        uint64_t r = s->src[c->source].auth_last_send_ns + (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS;
+    if ((c->rs == RS_AUTH_WAIT || c->rs == RS_REAUTH) && hub_available(s)) {
+        const struct ssource *p = &s->src[c->source];
+        if (!p->auth_sent || p->auth_ok)
+            return now;                   /* send / act now */
+        uint64_t r = p->auth_last_send_ns + (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS;
         d = r < d ? r : d;
         if (!c->unack_logged) {
             uint64_t u = c->auth_wait_since + (uint64_t)s->o->ack_timeout_ms * MS_NS;
@@ -968,9 +1088,10 @@ static uint64_t reader_deadline(const struct sup *s, const struct schild *c, uin
     return d;
 }
 
-/* The first instance of a reader is spawned by the startup sequence; the
- * policy adopts it here (start -> spawned). Its startup-phase failures end the
- * whole startup (fail-fast); the policy acts only from STARTUP_COMPLETE on. */
+/* The first instance of each child is spawned by the startup sequence; the
+ * policy adopts it here (start -> spawned). Startup-phase failures end the
+ * whole startup (fail-fast, [REVIEW]); the policy acts only from
+ * STARTUP_COMPLETE on. */
 static void rec_adopt_initial(struct sup *s, struct schild *c, uint64_t now)
 {
     const struct oc_rec_cfg cfg = {.heartbeat_ms = s->o->heartbeat_ms,
@@ -985,6 +1106,57 @@ static void rec_adopt_initial(struct sup *s, struct schild *c, uint64_t now)
     x = oc_rec_spawned(&c->rec, now, c->sp.pid, c->instance);
     rec_log(s, c, &x);
     c->rec_on = true;
+}
+
+static const char *storage_tok(enum storage st)
+{
+    switch (st) {
+    case STG_NA: return "n/a";
+    case STG_UNKNOWN: return "unknown";
+    case STG_OK: return "ok";
+    case STG_FAILED: return "failed";
+    }
+    return "?";
+}
+
+/* SYSTEM_STATE: the composite state (per-child policy state = process
+ * readiness, per-source pipeline and sensor claims, storage). Written when it
+ * changes. A LOSS (a claim or a child's process readiness going away) is
+ * written at once, so invalidation is always evidenced; improvements are
+ * written at most once per OC_SUP_SYSSTATE_MS and a burst of them (a restart
+ * storm) is coalesced into one trailing line with the latest state, so these
+ * summary lines cannot crowd lifecycle evidence out of the rate-limited log. */
+static void system_state(struct sup *s, uint64_t now)
+{
+    if (s->ph != PH_RUNNING || !s->log_open)
+        return;
+    const struct schild *h = &s->c[C_HUB], *l = &s->c[C_LIGHT], *d = &s->c[C_DIST];
+    char cur[sizeof s->sysstate];
+    snprintf(cur, sizeof cur,
+             "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s",
+             oc_rec_state_name(h->rec.st), oc_rec_state_name(l->rec.st), oc_rec_state_name(d->rec.st),
+             l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage));
+    if (strcmp(cur, s->sysstate) == 0) {
+        s->sysstate_pending = false;
+        return;
+    }
+    const unsigned mask = (unsigned)l->rec.pipeline | (unsigned)d->rec.pipeline << 1 |
+                          (unsigned)l->rec.sensor_valid << 2 | (unsigned)d->rec.sensor_valid << 3 |
+                          (unsigned)(s->storage == STG_OK) << 4 | (unsigned)(h->rec.st == OC_REC_READY) << 5 |
+                          (unsigned)(l->rec.st == OC_REC_READY) << 6 | (unsigned)(d->rec.st == OC_REC_READY) << 7;
+    const bool loss = (s->sysstate_mask & ~mask) != 0;
+    if (!loss && s->sysstate_ns != 0 && now - s->sysstate_ns < (uint64_t)OC_SUP_SYSSTATE_MS * MS_NS) {
+        s->sysstate_pending = true;       /* written at sysstate_ns + interval (see the poll deadline) */
+        return;
+    }
+    s->sysstate_pending = false;
+    s->sysstate_ns = now;
+    s->sysstate_mask = mask;
+    snprintf(s->sysstate, sizeof s->sysstate, "%s", cur);
+    const bool full = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
+                      l->rec.pipeline && d->rec.pipeline && l->rec.sensor_valid && d->rec.sensor_valid &&
+                      (s->storage == STG_OK || s->storage == STG_NA);
+    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false, "%s %s", cur, full ? "complete" : "partial");
 }
 
 /* ======================= startup state machine ======================= */
@@ -1099,11 +1271,11 @@ static void emit_stat(struct sup *s)
 {
     (void)oc_runlog_line(&s->out,
                          "STAT role=supervisor phase=%d degraded=%d hub=%s light=%s distance=%s "
-                         "pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d",
+                         "pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s",
                          (int)s->ph, s->degraded, state_tok(s->c[C_HUB].hb.state), state_tok(s->c[C_LIGHT].hb.state),
                          state_tok(s->c[C_DIST].hb.state), s->c[C_LIGHT].rec.pipeline,
                          s->c[C_DIST].rec.pipeline, s->c[C_LIGHT].rec.sensor_valid,
-                         s->c[C_DIST].rec.sensor_valid);
+                         s->c[C_DIST].rec.sensor_valid, storage_tok(s->storage));
 }
 
 static void handle_signals(struct sup *s)
@@ -1162,9 +1334,10 @@ static void sup_loop(struct sup *s)
         advance(s, now);
         if (s->startup_failed)
             break;
-        bool spawned = reader_step(s, &s->c[C_LIGHT], now);
-        if (!spawned)
-            spawned = reader_step(s, &s->c[C_DIST], now);
+        bool spawned = false;
+        for (int i = 0; i < C_N && !spawned; i++)   /* hub first: its failure voids the readers' claims */
+            spawned = child_step(s, &s->c[i], now);
+        system_state(s, now_ns(s));
         if (now >= s->next_hb_log) {
             hb_summary(s, now);
             s->next_hb_log = now + (uint64_t)s->o->hb_log_ms * MS_NS;
@@ -1180,8 +1353,12 @@ static void sup_loop(struct sup *s)
             dl = end;
         if (s->phase_deadline != 0 && s->phase_deadline < dl)
             dl = s->phase_deadline;
-        for (int i = C_LIGHT; i <= C_DIST; i++) {
-            uint64_t r = reader_deadline(s, &s->c[i], now);
+        if (s->sysstate_pending) {
+            uint64_t g = s->sysstate_ns + (uint64_t)OC_SUP_SYSSTATE_MS * MS_NS;
+            dl = g < dl ? g : dl;
+        }
+        for (int i = 0; i < C_N; i++) {
+            uint64_t r = child_deadline(s, &s->c[i], now);
             if (r < dl)
                 dl = r;
         }
@@ -1286,8 +1463,9 @@ static void teardown(struct sup *s, const char *why)
 {
     s->stopping = true;
     logev(s, "SUPERVISOR_STOPPING", nullptr, nullptr, false, "reason=%s", why);
-    for (int i = C_LIGHT; i <= C_DIST; i++) {
+    for (int i = 0; i < C_N; i++) {
         struct schild *c = &s->c[i];
+        s->pre_stop[i] = c->rec.st;       /* reported: e.g. EXHAUSTED, not the STOPPED it becomes */
         if (c->rec_on) {
             struct oc_rec_result x = oc_rec_stop(&c->rec, now_ns(s));   /* never returns an action */
             rec_log(s, c, &x);
@@ -1391,9 +1569,11 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     logev(s, "INSTANCES", nullptr, nullptr, false, "light=%u distance=%u hub=%u", s->c[C_LIGHT].instance,
           s->c[C_DIST].instance, s->c[C_HUB].instance);
 
+    s->storage = o->capture_dir != nullptr ? STG_UNKNOWN : STG_NA;
     if (spawn_child(s, C_HUB) != 0) {
         fail_startup(s, "spawn_hub_failed");
     } else {
+        rec_adopt_initial(s, &s->c[C_HUB], now_ns(s));
         s->ph = PH_HUB;
         s->phase_deadline = now_ns(s) + (uint64_t)o->startup_timeout_ms * MS_NS;
         sup_loop(s);
@@ -1427,23 +1607,26 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     logev(s, "SUPERVISOR_STOP", nullptr, nullptr, false,
           "exit=%d degraded=%d startup_complete=%d hub=%s light=%s distance=%s kill_pending=%u "
           "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu "
-          "restarts_light=%u restarts_distance=%u light_policy=%s distance_policy=%s",
+          "restarts_hub=%u restarts_light=%u restarts_distance=%u hub_policy=%s light_policy=%s "
+          "distance_policy=%s storage=%s",
           code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
           (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
-          (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events, s->c[C_LIGHT].restarts,
-          s->c[C_DIST].restarts, oc_rec_state_name(s->c[C_LIGHT].rec.st), oc_rec_state_name(s->c[C_DIST].rec.st));
+          (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events, s->c[C_HUB].restarts,
+          s->c[C_LIGHT].restarts, s->c[C_DIST].restarts, oc_rec_state_name(s->pre_stop[C_HUB]),
+          oc_rec_state_name(s->pre_stop[C_LIGHT]), oc_rec_state_name(s->pre_stop[C_DIST]),
+          storage_tok(s->storage));
     (void)oc_flog_close(&s->log);
     s->log_open = false;
     rc = oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS,
                             "SUMMARY role=supervisor exit=%d degraded=%d startup_complete=%d hub=%s light=%s "
                             "distance=%s kill_pending=%u id_rejects=%llu rx_bad=%llu hb_gaps=%llu "
                             "ack_unmatched=%llu log_file_lines=%llu log_suppressed=%llu log_lost=%llu "
-                            "restarts_light=%u restarts_distance=%u",
+                            "restarts_hub=%u restarts_light=%u restarts_distance=%u",
                             code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
                             (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
                             (unsigned long long)s->ack_unmatched, (unsigned long long)ls.file_lines,
                             (unsigned long long)ls.suppressed_total, (unsigned long long)ls.lost_lines,
-                            s->c[C_LIGHT].restarts, s->c[C_DIST].restarts);
+                            s->c[C_HUB].restarts, s->c[C_LIGHT].restarts, s->c[C_DIST].restarts);
     if (rc != 0 && code == OC_ROLE_EXIT_OK)
         code = OC_ROLE_EXIT_RUNTIME;
     if (s->runtime_failed)
