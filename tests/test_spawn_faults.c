@@ -15,7 +15,9 @@
 #include <stdbool.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/wait.h>
+#include <time.h>
 
 #include "oc_spawn.h"
 
@@ -33,6 +35,9 @@ static int fi_close_range_mark = -1; /* if >= 0, the (child-side) wrapper writes
 static int fi_read_errno;          /* nonzero: next read() fails with this errno (parent side) */
 static int fi_read_eintr;          /* number of read() calls to fail with EINTR first */
 static int fi_dup2_errno;          /* nonzero: dup2() fails with this errno (child side) */
+static int fi_stop_before_exec;    /* nonzero: the child stops itself (SIGSTOP) just before execv */
+static int fi_kill_noop;           /* nonzero: kill(pid, SIGKILL) is swallowed (a kernel-blocked child) */
+static int fi_stop_before_exit;    /* nonzero: the child stops itself after writing its failure report */
 
 pid_t __real_fork(void);
 pid_t __real_waitpid(pid_t pid, int *status, int options);
@@ -40,6 +45,32 @@ int __real_oc_fd_sys_close_range(unsigned int first, unsigned int last);
 ssize_t __real_read(int fd, void *buf, size_t n);
 ssize_t __real___read_chk(int fd, void *buf, size_t n, size_t buflen);
 int __real_dup2(int oldfd, int newfd);
+int __real_execv(const char *path, char *const argv[]);
+int __real_kill(pid_t pid, int sig);
+[[noreturn]] void __real__exit(int code);
+
+/* Child side: between the failure record and _exit (async-signal-safe). */
+[[noreturn]] void __wrap__exit(int code)
+{
+    if (fi_stop_before_exit)
+        raise(SIGSTOP);
+    __real__exit(code);
+}
+
+/* Child side, after fork: async-signal-safe only. */
+int __wrap_execv(const char *path, char *const argv[])
+{
+    if (fi_stop_before_exec)
+        raise(SIGSTOP);
+    return __real_execv(path, argv);
+}
+
+int __wrap_kill(pid_t pid, int sig)
+{
+    if (fi_kill_noop && sig == SIGKILL)
+        return 0;                  /* "sent", but the child does not die: like D state */
+    return __real_kill(pid, sig);
+}
 
 /* Returns true (with errno set) if an armed read fault fires. */
 static bool fi_read_fault(void)
@@ -120,6 +151,9 @@ static void fi_reset(void)
     fi_read_errno = 0;
     fi_read_eintr = 0;
     fi_dup2_errno = 0;
+    fi_stop_before_exec = 0;
+    fi_kill_noop = 0;
+    fi_stop_before_exit = 0;
 }
 
 /* ---- helpers ---- */
@@ -363,6 +397,179 @@ static void f_status_pipe_unreadable(void)
 }
 
 /* EINTR while reading the exec-status pipe is retried, not mistaken for EOF. */
+static uint64_t now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+/* oc_spawn_timed behaves exactly like oc_spawn when exec happens in time. */
+static void f_timed_normal_paths(void)
+{
+    fi_reset();
+    int fds0 = tu_fd_count();
+    char *av[] = {"spawn_helper", "exit", "0", NULL};
+    struct oc_spawn_child c = {.pid = -1, .ctl_fd = -1};
+    struct oc_spawn_result res;
+    int rc = oc_spawn_timed(SPAWN_HELPER, av, 5000, &c, &res);
+    CHECK(rc == 0 && res.stage == OC_SPAWN_STAGE_OK && c.pid > 0 && c.ctl_fd >= 0);
+    if (rc == 0) {
+        int st = -1;
+        CHECK(oc_spawn_wait(c.pid, &st, false) == c.pid && WIFEXITED(st));
+        (void)oc_spawn_close_ctl(&c);
+    }
+    char *bad[] = {"missing", NULL};
+    rc = oc_spawn_timed("/nonexistent/oc-spawn-timed", bad, 5000, &c, &res);
+    CHECK(rc == -ENOENT && res.stage == OC_SPAWN_STAGE_EXEC && c.pid == -1 && c.ctl_fd == -1);
+    rc = oc_spawn_timed(SPAWN_HELPER, av, 0, &c, &res);
+    CHECK(rc == -EINVAL && res.stage == OC_SPAWN_STAGE_ARGS && c.pid == -1);
+    rc = oc_spawn_timed(SPAWN_HELPER, av, -5, &c, &res);
+    CHECK(rc == -EINVAL && res.stage == OC_SPAWN_STAGE_ARGS);
+    CHECK(no_children_left());
+    CHECK(tu_fd_count() == fds0);
+}
+
+/* A child that never reaches exec (stopped before it): the timed spawn
+ * returns after the deadline instead of blocking forever, with the child
+ * killed and reaped and nothing leaked. A plain oc_spawn would block here. */
+static void f_timed_child_stopped_before_exec(void)
+{
+    fi_reset();
+    int fds0 = tu_fd_count();
+    char *av[] = {"spawn_helper", "exit", "0", NULL};
+    struct oc_spawn_child c = {.pid = -1, .ctl_fd = -1};
+    struct oc_spawn_result res;
+    fi_stop_before_exec = 1;
+    uint64_t t0 = now_ms();
+    int rc = oc_spawn_timed(SPAWN_HELPER, av, 300, &c, &res);
+    uint64_t dt = now_ms() - t0;
+    fi_reset();
+    CHECK(rc == -ETIMEDOUT && res.stage == OC_SPAWN_STAGE_TIMEOUT && res.err == ETIMEDOUT);
+    CHECK(res.status != -1 && WIFSIGNALED(res.status) && WTERMSIG(res.status) == SIGKILL);
+    CHECK(c.pid == -1 && c.ctl_fd == -1);
+    CHECK(dt >= 300 && dt < 300 + OC_SPAWN_KILL_WAIT_MS + 1000);
+    fprintf(stderr, "  timed out after %llu ms (deadline 300 ms)\n", (unsigned long long)dt);
+    CHECK(no_children_left());
+    CHECK(tu_fd_count() == fds0);
+    CHECK(strcmp(oc_spawn_stage_name(OC_SPAWN_STAGE_TIMEOUT), "TIMEOUT") == 0);
+}
+
+/* A child that cannot be killed in time (SIGKILL swallowed, as for a process
+ * blocked in the kernel): bounded return with the pid handed to the caller
+ * (KILL_PENDING); the caller reaps it. */
+static void f_timed_kill_pending(void)
+{
+    fi_reset();
+    int fds0 = tu_fd_count();
+    char *av[] = {"spawn_helper", "exit", "0", NULL};
+    struct oc_spawn_child c = {.pid = -1, .ctl_fd = -1};
+    struct oc_spawn_result res;
+    fi_stop_before_exec = 1;
+    fi_kill_noop = 1;
+    uint64_t t0 = now_ms();
+    int rc = oc_spawn_timed(SPAWN_HELPER, av, 200, &c, &res);
+    uint64_t dt = now_ms() - t0;
+    fi_reset();
+    CHECK(rc == -ETIMEDOUT && res.stage == OC_SPAWN_STAGE_TIMEOUT && res.status == -1);
+    CHECK(c.pid > 0 && c.ctl_fd == -1);
+    CHECK(dt >= 200 + OC_SPAWN_KILL_WAIT_MS && dt < 200 + OC_SPAWN_KILL_WAIT_MS + 1000);
+    CHECK(tu_fd_count() == fds0);               /* pipe and socketpair already closed */
+    if (c.pid > 0) {
+        int st = -1;
+        CHECK(oc_spawn_wait(c.pid, &st, true) == 0);           /* still there: pending */
+        CHECK(__real_kill(c.pid, SIGKILL) == 0);
+        CHECK(oc_spawn_wait(c.pid, &st, false) == c.pid && WIFSIGNALED(st));
+    }
+    CHECK(no_children_left());
+}
+
+/* Signals interrupting the wait neither extend nor cut short the deadline. */
+static volatile sig_atomic_t g_alarms;
+static void on_alarm(int sig)
+{
+    (void)sig;
+    g_alarms++;
+}
+
+static void f_timed_deadline_survives_eintr(void)
+{
+    fi_reset();
+    struct sigaction sa = {.sa_handler = on_alarm}, old;
+    sigemptyset(&sa.sa_mask);                      /* no SA_RESTART: poll gets EINTR */
+    if (sigaction(SIGALRM, &sa, &old) != 0) {
+        CHECK(!"sigaction");
+        return;
+    }
+    struct itimerval it = {.it_interval = {0, 40000}, .it_value = {0, 40000}}, off = {0};
+    g_alarms = 0;
+    if (setitimer(ITIMER_REAL, &it, NULL) != 0) {
+        CHECK(!"setitimer");
+        sigaction(SIGALRM, &old, NULL);
+        return;
+    }
+    char *av[] = {"spawn_helper", "exit", "0", NULL};
+    struct oc_spawn_child c = {.pid = -1, .ctl_fd = -1};
+    struct oc_spawn_result res;
+    fi_stop_before_exec = 1;
+    uint64_t t0 = now_ms();
+    int rc = oc_spawn_timed(SPAWN_HELPER, av, 400, &c, &res);
+    uint64_t dt = now_ms() - t0;
+    fi_reset();
+    setitimer(ITIMER_REAL, &off, NULL);
+    sigaction(SIGALRM, &old, NULL);
+    CHECK(rc == -ETIMEDOUT && res.stage == OC_SPAWN_STAGE_TIMEOUT);
+    CHECK(g_alarms >= 5);
+    CHECK(dt >= 400 && dt < 400 + OC_SPAWN_KILL_WAIT_MS + 1000);
+    fprintf(stderr, "  %d interruptions, returned after %llu ms (deadline 400 ms)\n", (int)g_alarms,
+            (unsigned long long)dt);
+    CHECK(no_children_left());
+}
+
+/* Focused check after slice 4: a child that reports an exec failure and then
+ * stops before _exit (or is blocked in the kernel there) must not hold the
+ * timed spawn in waitpid. Bounded: the child is killed and reaped; if it
+ * cannot be confirmed dead, its pid is handed to the caller. */
+static void f_timed_stop_after_failure_report(void)
+{
+    fi_reset();
+    int fds0 = tu_fd_count();
+    char *bad[] = {"missing", NULL};
+    struct oc_spawn_child c = {.pid = -1, .ctl_fd = -1};
+    struct oc_spawn_result res;
+    fi_stop_before_exit = 1;
+    uint64_t t0 = now_ms();
+    int rc = oc_spawn_timed("/nonexistent/oc-spawn-stop-exit", bad, 300, &c, &res);
+    uint64_t dt = now_ms() - t0;
+    fi_reset();
+    CHECK(rc == -ENOENT && res.stage == OC_SPAWN_STAGE_EXEC);    /* the real failure is kept */
+    CHECK(res.status != -1 && WIFSIGNALED(res.status) && WTERMSIG(res.status) == SIGKILL);
+    CHECK(c.pid == -1 && c.ctl_fd == -1);
+    CHECK(dt < 300 + OC_SPAWN_KILL_WAIT_MS + 1000);
+    fprintf(stderr, "  stopped-after-report child: returned after %llu ms\n", (unsigned long long)dt);
+    CHECK(no_children_left());
+    CHECK(tu_fd_count() == fds0);
+
+    /* ... and when SIGKILL cannot take effect: pid handed over, never lost. */
+    fi_stop_before_exit = 1;
+    fi_kill_noop = 1;
+    t0 = now_ms();
+    rc = oc_spawn_timed("/nonexistent/oc-spawn-stop-exit", bad, 300, &c, &res);
+    dt = now_ms() - t0;
+    fi_reset();
+    CHECK(rc == -ENOENT && res.stage == OC_SPAWN_STAGE_EXEC && res.status == -1);
+    CHECK(c.pid > 0 && c.ctl_fd == -1);
+    CHECK(dt < 300 + OC_SPAWN_KILL_WAIT_MS + 1000);
+    if (c.pid > 0) {
+        int st = -1;
+        CHECK(oc_spawn_wait(c.pid, &st, true) == 0);              /* pending, still ours */
+        CHECK(__real_kill(c.pid, SIGKILL) == 0);
+        CHECK(oc_spawn_wait(c.pid, &st, false) == c.pid);
+    }
+    CHECK(no_children_left());
+    CHECK(tu_fd_count() == fds0);
+}
+
 static void f_status_pipe_eintr(void)
 {
     fi_reset();
@@ -491,6 +698,11 @@ int main(void)
     RUN(f_status_pipe_eintr);
     RUN(f_child_setup_failure);
     RUN(f_fallback_with_tight_rlimit);
+    RUN(f_timed_normal_paths);
+    RUN(f_timed_child_stopped_before_exec);
+    RUN(f_timed_kill_pending);
+    RUN(f_timed_deadline_survives_eintr);
+    RUN(f_timed_stop_after_failure_report);
     CHECK(no_children_left());
     return tu_finish("test_spawn_faults");
 }

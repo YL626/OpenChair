@@ -71,7 +71,8 @@
  *    write end; if it does not exec, oc_spawn never sees EOF and blocks.
  *  - The parent blocks in oc_spawn until the child execs or fails. That is
  *    bounded by exec time unless the child is stopped from outside (SIGSTOP)
- *    before exec; this call has no timeout.
+ *    or blocked in the kernel before exec; oc_spawn has no timeout. A caller
+ *    that must stay responsive (the supervisor) uses oc_spawn_timed.
  *  - The parent's stdio (0/1/2) is inherited unchanged.
  *  - Nothing else in the process may reap this API's children: not SIGCHLD
  *    set to SIG_IGN (the kernel auto-reaps; oc_spawn_wait returns -ECHILD and
@@ -100,8 +101,10 @@ enum oc_spawn_stage {
     OC_SPAWN_STAGE_FORK,         /* fork() failed; no child exists */
     OC_SPAWN_STAGE_CHILD_SETUP,  /* child: fd 3 placement or descriptor sweep failed */
     OC_SPAWN_STAGE_EXEC,         /* child: execv() failed (ENOENT, EACCES, ENOEXEC, ...) */
-    OC_SPAWN_STAGE_REPORT        /* parent: exec-status pipe unreadable or a short record;
+    OC_SPAWN_STAGE_REPORT,       /* parent: exec-status pipe unreadable or a short record;
                                     the child was SIGKILLed and reaped */
+    OC_SPAWN_STAGE_TIMEOUT       /* oc_spawn_timed: no exec within the deadline; the child
+                                    was SIGKILLed (see oc_spawn_timed for who reaps it) */
 };
 
 struct oc_spawn_child {
@@ -119,6 +122,32 @@ struct oc_spawn_result {
  * above. Returns 0 (exec succeeded) or a negative errno. `res` may be NULL. */
 int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
              struct oc_spawn_result *res);
+
+/* The bounded variant (S4 slice 4): as oc_spawn, but every wait in the parent
+ * is deadline-aware (CLOCK_MONOTONIC, re-evaluated after EINTR):
+ *   - the exec-status pipe is waited for at most `timeout_ms` (>= 1); if exec
+ *     has not happened by then the child is sent SIGKILL (stage TIMEOUT,
+ *     -ETIMEDOUT);
+ *   - EVERY reap of a failed child (TIMEOUT, CHILD_SETUP, EXEC, REPORT) is
+ *     bounded: wait for its exit (pidfd, or a 10 ms check without pidfd) until
+ *     the spawn deadline (at least 100 ms after a failure record arrives), then
+ *     SIGKILL and at most OC_SPAWN_KILL_WAIT_MS more. A child that reported a
+ *     failure and then stopped or blocked before _exit cannot hold the caller.
+ * PID OWNERSHIP: when a child was created but its termination could not be
+ * confirmed within those bounds (it is blocked in the kernel, where SIGKILL
+ * takes effect only when the call returns), the call still returns its
+ * failure code and stage with status -1, and EXCEPTIONALLY sets out->pid to
+ * that pid (out->ctl_fd = -1). The caller then owns the pid and MUST reap it
+ * later (KILL_PENDING; never replace it before waitpid confirms termination).
+ * Otherwise *out is {pid = -1, ctl_fd = -1} on failure, as for oc_spawn.
+ * Time spent WAITING in this call is at most timeout_ms + 100 +
+ * OC_SPAWN_KILL_WAIT_MS ms. That is not an unconditional latency bound: the
+ * fork, pipe and socket system calls themselves can block in the kernel
+ * (memory pressure, a blocked filesystem), which no user-space deadline can
+ * prevent. */
+#define OC_SPAWN_KILL_WAIT_MS 1000
+int oc_spawn_timed(const char *path, char *const argv[], int timeout_ms, struct oc_spawn_child *out,
+                   struct oc_spawn_result *res);
 
 /* waitpid(pid, status, nohang ? WNOHANG : 0), retried on EINTR. Returns the
  * reaped pid, 0 (nohang and the child has not changed state), or a negative

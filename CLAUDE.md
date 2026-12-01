@@ -498,7 +498,9 @@ live-hardware soak cannot be satisfied by simulated input alone.
 
 The Makefile builds natively on Linux/WSL2 with GCC. The single executable,
 
-openchair, runs the --role processes (hub, light, distance) but is not yet
+openchair, runs the --role processes (hub, light, distance, and since S4 the
+
+supervisor that launches them; no restart policy yet) but is not yet
 
 the assembled application. Passing targets verify host logic with
 
@@ -839,11 +841,11 @@ forcing a diagnosis.
 
 - final rechargeable power board / battery capacity / final physical power switch
 
-- supervisor control-channel message format (the reader-to-hub data plane
+- supervisor control-channel message format: defined and implemented
 
-  is AF_UNIX SOCK_SEQPACKET and implemented; the fd-3 control channel is
+  (IMPLEMENTATION_NOTES §9f, S4 slices 3-4; issue #16) but byte layouts
 
-  designed in DESIGN.md but its messages are not yet defined — issue #16)
+  still await partner review [REVIEW]
 
 - restart bounds and the supervisor's own restarter (DESIGN.md [REVIEW])
 

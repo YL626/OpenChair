@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -13,6 +14,7 @@
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Lowest descriptor number the exec-status pipe may occupy in the child while
@@ -217,13 +219,113 @@ static int reap_status(pid_t pid)
     return oc_spawn_wait(pid, &st, false) == pid ? st : -1;
 }
 
-int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
-             struct oc_spawn_result *res)
+static uint64_t mono_ms(void)
+{
+    struct timespec ts;
+    /* CLOCK_MONOTONIC cannot fail with a valid clock id and pointer. */
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+/* Waits until fd is readable (or hung up) or the absolute CLOCK_MONOTONIC
+ * deadline passes; EINTR re-evaluates against the same deadline. Returns 1
+ * readable, 0 deadline passed, or a negative errno. */
+static int wait_readable_until(int fd, uint64_t deadline_ms)
+{
+    for (;;) {
+        uint64_t now = mono_ms();
+        if (now >= deadline_ms)
+            return 0;
+        uint64_t left = deadline_ms - now;
+        struct pollfd p = {.fd = fd, .events = POLLIN};
+        int pr = poll(&p, 1, left > 60000 ? 60000 : (int)left);
+        if (pr > 0)
+            return 1;
+        if (pr < 0 && errno != EINTR)
+            return -errno;
+    }
+}
+
+/* Reaps pid by deadline_ms (CLOCK_MONOTONIC); if it has not exited by then,
+ * SIGKILL (unless already sent) and wait OC_SPAWN_KILL_WAIT_MS more. Waits on a
+ * pidfd when available (poll wakes at exit), otherwise checks every 10 ms.
+ * Returns true with *st (or -1 if the child is no longer ours) once reaped;
+ * false if termination could not be confirmed: the caller must then hand the
+ * pid over (KILL_PENDING), never forget it. Never blocks past the bound. */
+static bool reap_bounded(pid_t pid, uint64_t deadline_ms, bool killed, int *st)
+{
+    int pfd = -1;
+#ifdef SYS_pidfd_open
+    pfd = (int)syscall(SYS_pidfd_open, pid, 0);       /* CLOEXEC by default; -1: fall back */
+#endif
+    bool done = false;
+    *st = -1;
+    for (;;) {
+        int w = 0;
+        pid_t r = waitpid(pid, &w, WNOHANG);
+        if (r == pid) {
+            *st = w;
+            done = true;
+            break;
+        }
+        if (r < 0 && errno != EINTR) {
+            done = true;                                /* ECHILD: not ours any more */
+            break;
+        }
+        uint64_t now = mono_ms();
+        if (now >= deadline_ms) {
+            if (killed)
+                break;                                  /* termination not confirmed */
+            (void)kill(pid, SIGKILL);
+            killed = true;
+            deadline_ms = now + OC_SPAWN_KILL_WAIT_MS;
+            continue;
+        }
+        uint64_t left = deadline_ms - now;
+        if (pfd >= 0) {
+            struct pollfd p = {.fd = pfd, .events = POLLIN};
+            (void)poll(&p, 1, left > 60000 ? 60000 : (int)left);
+        } else {
+            (void)poll(NULL, 0, left > 10 ? 10 : (int)left);
+        }
+    }
+    if (pfd >= 0)
+        close_keep_errno(pfd);
+    return done;
+}
+
+/* Timed mode: finish a failure whose child must be reaped, without blocking
+ * past the bound; an unconfirmed termination hands the pid to the caller. */
+static int finish_reaped(struct oc_spawn_result *res, enum oc_spawn_stage stage, int err, pid_t pid,
+                         uint64_t deadline_ms, bool killed, struct oc_spawn_child *out)
+{
+    int st = -1;
+    if (!reap_bounded(pid, deadline_ms, killed, &st))
+        out->pid = pid;                                 /* KILL_PENDING: the caller must reap it */
+    return finish(res, stage, err, st);
+}
+
+/* The exec deadline passed: SIGKILL, release our descriptors, and reap within
+ * OC_SPAWN_KILL_WAIT_MS (or hand the pid over). */
+static int timed_out(pid_t pid, int ep_rd, int ctl_fd, struct oc_spawn_child *out,
+                     struct oc_spawn_result *res)
+{
+    (void)kill(pid, SIGKILL);
+    close_keep_errno(ctl_fd);
+    close_keep_errno(ep_rd);
+    return finish_reaped(res, OC_SPAWN_STAGE_TIMEOUT, ETIMEDOUT, pid, mono_ms() + OC_SPAWN_KILL_WAIT_MS, true,
+                         out);
+}
+
+/* timeout_ms < 0: wait for the exec-status pipe without a deadline (oc_spawn). */
+static int spawn_impl(const char *path, char *const argv[], int timeout_ms,
+                      struct oc_spawn_child *out, struct oc_spawn_result *res)
 {
     if (out != NULL)
         *out = (struct oc_spawn_child){.pid = -1, .ctl_fd = -1};
-    if (out == NULL || path == NULL || argv == NULL || argv[0] == NULL)
+    if (out == NULL || path == NULL || argv == NULL || argv[0] == NULL || timeout_ms == 0)
         return finish(res, OC_SPAWN_STAGE_ARGS, EINVAL, -1);
+    const uint64_t deadline = timeout_ms > 0 ? mono_ms() + (uint64_t)timeout_ms : 0;
 
     /* The child must start with 0, 1 and 2 open; and if one were closed, the
      * socketpair could land on it and be closed again by exec. */
@@ -282,6 +384,15 @@ int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
     size_t got = 0;
     int read_err = 0;
     while (got < sizeof rep) {
+        if (timeout_ms > 0) {
+            int w = wait_readable_until(ep[0], deadline);
+            if (w == 0)
+                return timed_out(pid, ep[0], sv[1], out, res);
+            if (w < 0) {
+                read_err = -w;
+                break;
+            }
+        }
         ssize_t n = read(ep[0], (char *)&rep + got, sizeof rep - got);
         if (n < 0) {
             if (errno == EINTR)
@@ -305,7 +416,13 @@ int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
     close_keep_errno(sv[1]);
     if (got == sizeof rep && rep.err > 0 &&
         (rep.stage == OC_SPAWN_STAGE_CHILD_SETUP || rep.stage == OC_SPAWN_STAGE_EXEC)) {
-        /* The child has written its report and is calling _exit. */
+        /* The child has written its report and is calling _exit. In timed mode
+         * it must not be able to hold us here (stopped or kernel-blocked before
+         * _exit): reap by the spawn deadline (at least 100 ms from now). */
+        if (timeout_ms > 0) {
+            uint64_t now = mono_ms(), dl = deadline > now + 100 ? deadline : now + 100;
+            return finish_reaped(res, (enum oc_spawn_stage)rep.stage, rep.err, pid, dl, false, out);
+        }
         return finish(res, (enum oc_spawn_stage)rep.stage, rep.err, reap_status(pid));
     }
 
@@ -315,7 +432,27 @@ int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
      * (SIGCHLD = SIG_IGN, or a handler calling waitpid(-1)), which this API
      * does not support (see oc_spawn.h). */
     (void)kill(pid, SIGKILL);
+    if (timeout_ms > 0)
+        return finish_reaped(res, OC_SPAWN_STAGE_REPORT, read_err != 0 ? read_err : EIO, pid,
+                             mono_ms() + OC_SPAWN_KILL_WAIT_MS, true, out);
     return finish(res, OC_SPAWN_STAGE_REPORT, read_err != 0 ? read_err : EIO, reap_status(pid));
+}
+
+int oc_spawn(const char *path, char *const argv[], struct oc_spawn_child *out,
+             struct oc_spawn_result *res)
+{
+    return spawn_impl(path, argv, -1, out, res);
+}
+
+int oc_spawn_timed(const char *path, char *const argv[], int timeout_ms, struct oc_spawn_child *out,
+                   struct oc_spawn_result *res)
+{
+    if (timeout_ms <= 0) {
+        if (out != NULL)
+            *out = (struct oc_spawn_child){.pid = -1, .ctl_fd = -1};
+        return finish(res, OC_SPAWN_STAGE_ARGS, EINVAL, -1);
+    }
+    return spawn_impl(path, argv, timeout_ms, out, res);
 }
 
 pid_t oc_spawn_wait(pid_t pid, int *status, bool nohang)
@@ -356,6 +493,7 @@ const char *oc_spawn_stage_name(enum oc_spawn_stage s)
     case OC_SPAWN_STAGE_CHILD_SETUP: return "CHILD_SETUP";
     case OC_SPAWN_STAGE_EXEC: return "EXEC";
     case OC_SPAWN_STAGE_REPORT: return "REPORT";
+    case OC_SPAWN_STAGE_TIMEOUT: return "TIMEOUT";
     }
     return "?";
 }

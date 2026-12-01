@@ -1,0 +1,219 @@
+/* ctl_fake_child: a misbehaving child for supervisor failure-path tests
+ * (S4 slice 4C). The supervisor execs it (--test-child-exe) with the normal
+ * child argv. OC_FAKE_MODE selects one misbehaviour for one role; every other
+ * role is the REAL openchair (execv of OC_FAKE_REAL with the same argv, fd 3
+ * inherited), so the rest of the system is genuine. SIMULATED only.
+ *
+ * Modes:
+ *   hub_no_ack        hub heartbeats READY but never answers AUTHORIZE
+ *   hub_bad_seq_ack   hub answers APPLIED with a different auth_seq
+ *   hub_reject        hub answers STALE
+ *   hub_wrong_session hub heartbeats carry another session (never ready)
+ *   hub_wrong_pid     hub heartbeats carry another pid (never ready)
+ *   hub_noise         hub sends malformed/oversized/zero-length datagrams, a
+ *                     stale-instance event and an unsolicited ACK, then execs
+ *                     the real hub (startup must still succeed)
+ *   light_exit        the light reader exits 1 at once
+ *   hub_exit_late     hub heartbeats READY and ACKs correctly (so both readers
+ *                     are spawned) but has no socket, then exits 5 after 1 s
+ *   hub_stubborn      like hub_no_ack, but ignores control EOF and SIGTERM:
+ *                     teardown must fall back to SIGKILL
+ *   light_detach      a proxy runs the REAL light reader behind its own
+ *                     socketpair and relays control traffic (heartbeat pid
+ *                     rewritten to the proxy's, the pid the supervisor
+ *                     spawned); after OC_FAKE_DETACH_MS (default 3000) it
+ *                     closes the supervisor's channel and stays alive */
+#define _GNU_SOURCE
+
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <poll.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "oc_ctl_chan.h"
+
+static const char *arg_after(int argc, char **argv, const char *k)
+{
+    for (int i = 0; i + 1 < argc; i++)
+        if (strcmp(argv[i], k) == 0)
+            return argv[i + 1];
+    return NULL;
+}
+
+static uint64_t mono_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+static void exec_real(char **argv)
+{
+    const char *real = getenv("OC_FAKE_REAL");
+    if (real == NULL) {
+        fputs("ctl_fake_child: OC_FAKE_REAL not set\n", stderr);
+        _exit(126);
+    }
+    execv(real, argv);
+    perror("ctl_fake_child: execv");
+    _exit(127);
+}
+
+static void send_raw(int fd, const void *b, size_t n)
+{
+    (void)send(fd, b, n, MSG_NOSIGNAL);
+}
+
+/* light_detach: relay between the supervisor (fd 3) and a real reader. */
+static int detach_proxy(char **argv)
+{
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) != 0)
+        return 3;
+    pid_t k = fork();
+    if (k == 0) {
+        if (dup2(sv[1], 3) != 3)     /* dup2 clears CLOEXEC on fd 3 */
+            _exit(126);
+        exec_real(argv);
+    }
+    close(sv[1]);
+    const char *d = getenv("OC_FAKE_DETACH_MS");
+    uint64_t detach = mono_ns() + (uint64_t)(d != NULL ? atoi(d) : 3000) * 1000000ull;
+    const struct oc_ctl_channel up = {OC_CTL_ROLE_LIGHT, OC_CTL_TO_SUPERVISOR};
+    while (mono_ns() < detach) {
+        struct pollfd p[2] = {{.fd = 3, .events = POLLIN}, {.fd = sv[0], .events = POLLIN}};
+        (void)poll(p, 2, 50);
+        uint8_t b[OC_CTL_RECV_CAP];
+        if (p[1].revents & POLLIN) {
+            ssize_t n = recv(sv[0], b, sizeof b, MSG_DONTWAIT);
+            struct oc_ctl_msg m;
+            if (n > 0 && oc_ctl_decode(b, (size_t)n, &up, &m) == 0 && m.type == OC_CTL_HEARTBEAT) {
+                m.u.hb.pid = (uint32_t)getpid();
+                size_t len = 0;
+                if (oc_ctl_encode(&m, &up, b, sizeof b, &len) == 0)
+                    n = (ssize_t)len;
+            }
+            if (n > 0)
+                send_raw(3, b, (size_t)n);
+        }
+        if (p[0].revents & POLLIN) {
+            ssize_t n = recv(3, b, sizeof b, MSG_DONTWAIT);
+            if (n > 0)
+                send_raw(sv[0], b, (size_t)n);
+        }
+    }
+    close(3);                        /* the supervisor sees control EOF from a LIVE process */
+    close(sv[0]);                    /* the real reader sees EOF and exits */
+    (void)waitpid(k, NULL, 0);
+    for (;;)
+        pause();                     /* stays alive until SIGKILL */
+}
+
+int main(int argc, char **argv)
+{
+    const char *mode = getenv("OC_FAKE_MODE");
+    const char *role = arg_after(argc, argv, "--role");
+    if (mode == NULL || role == NULL)
+        exec_real(argv);
+    if (strcmp(mode, "light_detach") == 0) {
+        if (strcmp(role, "light") == 0)
+            return detach_proxy(argv);
+        exec_real(argv);
+    }
+    if (strcmp(mode, "light_exit") == 0) {
+        if (strcmp(role, "light") == 0)
+            return 1;
+        exec_real(argv);
+    }
+    if (strncmp(mode, "hub_", 4) != 0 || strcmp(role, "hub") != 0)
+        exec_real(argv);
+
+    uint64_t session = strtoull(arg_after(argc, argv, "--session-id"), NULL, 16);
+    uint32_t inst = (uint32_t)strtoul(arg_after(argc, argv, "--instance"), NULL, 10);
+    const char *hbs = arg_after(argc, argv, "--heartbeat-ms");
+    uint64_t period = (uint64_t)(hbs != NULL ? atoi(hbs) : 1000) * 1000000ull;
+
+    if (strcmp(mode, "hub_noise") == 0) {
+        uint8_t junk[200] = {OC_CTL_VERSION, 0x99, 24, 0};
+        send_raw(3, junk, 28);                 /* unknown type */
+        send_raw(3, junk, 0);                  /* zero-length */
+        junk[1] = OC_CTL_HEARTBEAT;
+        send_raw(3, junk, sizeof junk);        /* oversized */
+        struct oc_ctl_chan ch;
+        oc_ctl_chan_init(&ch);
+        if (oc_ctl_chan_attach(&ch, 3, OC_CTL_ROLE_HUB, false) == 0) {
+            struct oc_ctl_msg m = {.type = OC_CTL_EVENT};
+            m.u.ev = (struct oc_ctl_event){.role = OC_CTL_ROLE_HUB, .code = OC_CTL_EV_SOURCE_UP,
+                                           .instance = inst, .session_id = session, .ev_seq = 0,
+                                           .mono_ns = mono_ns(), .arg0 = 1, .arg1 = 999};
+            (void)oc_ctl_chan_send(&ch, &m);   /* stale instance */
+            struct oc_ctl_msg a = {.type = OC_CTL_AUTHORIZE_ACK};
+            a.u.ack = (struct oc_ctl_authorize_ack){.source = 1, .result = OC_CTL_AUTH_APPLIED,
+                                                    .instance = 1, .session_id = session,
+                                                    .auth_seq = 777};
+            (void)oc_ctl_chan_send(&ch, &a);   /* unsolicited */
+        }
+        /* fd 3 must survive exec: undo the CLOEXEC that attach set. */
+        (void)fcntl(3, F_SETFD, 0);
+        exec_real(argv);
+    }
+
+    const bool stubborn = strcmp(mode, "hub_stubborn") == 0;
+    if (stubborn)
+        signal(SIGTERM, SIG_IGN);
+    struct oc_ctl_chan ch;
+    oc_ctl_chan_init(&ch);
+    if (oc_ctl_chan_attach(&ch, 3, OC_CTL_ROLE_HUB, false) != 0)
+        return 3;
+    uint32_t hb_seq = 0;
+    uint64_t next = mono_ns(), start = next;
+    for (;;) {
+        uint64_t now = mono_ns();
+        if (strcmp(mode, "hub_exit_late") == 0 && now - start > 1000000000ull)
+            return 5;
+        if (now >= next) {
+            struct oc_ctl_msg m = {.type = OC_CTL_HEARTBEAT};
+            m.u.hb = (struct oc_ctl_heartbeat){
+                .role = OC_CTL_ROLE_HUB, .state = OC_CTL_STATE_READY, .instance = inst,
+                .session_id = strcmp(mode, "hub_wrong_session") == 0 ? session ^ 1 : session,
+                .hb_seq = hb_seq++,
+                .pid = (uint32_t)getpid() + (strcmp(mode, "hub_wrong_pid") == 0 ? 1u : 0u),
+                .mono_ns = now, .rss_kib = 1};
+            (void)oc_ctl_chan_send(&ch, &m);
+            next = now + period;
+        }
+        struct pollfd p = {.fd = ch.fd, .events = POLLIN};
+        (void)poll(&p, 1, 50);
+        struct oc_ctl_msg in;
+        int rc;
+        while ((rc = oc_ctl_chan_recv(&ch, &in)) != -EAGAIN) {
+            if (rc == -EPIPE || rc == -ENOTCONN || rc == -EPROTONOSUPPORT) {
+                if (!stubborn)
+                    return 0;                   /* control EOF: exit like a real child */
+                oc_ctl_chan_close(&ch);
+                for (;;)
+                    pause();                    /* stays until SIGKILL */
+            }
+            if (rc != 0 || in.type != OC_CTL_AUTHORIZE)
+                continue;
+            if (strcmp(mode, "hub_no_ack") == 0 || stubborn)
+                continue;
+            struct oc_ctl_msg a = {.type = OC_CTL_AUTHORIZE_ACK};
+            a.u.ack = (struct oc_ctl_authorize_ack){
+                .source = in.u.auth.source, .instance = in.u.auth.instance,
+                .session_id = in.u.auth.session_id,
+                .auth_seq = in.u.auth.auth_seq + (strcmp(mode, "hub_bad_seq_ack") == 0 ? 1000u : 0u),
+                .result = strcmp(mode, "hub_reject") == 0 ? OC_CTL_AUTH_STALE : OC_CTL_AUTH_APPLIED};
+            (void)oc_ctl_chan_send(&ch, &a);
+        }
+    }
+}

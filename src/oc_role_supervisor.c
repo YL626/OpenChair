@@ -1,0 +1,1095 @@
+#define _GNU_SOURCE
+
+#include "oc_role_supervisor.h"
+
+#include <errno.h>
+#include <limits.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/random.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "oc_clock.h"
+#include "oc_ctl_chan.h"
+#include "oc_fallback_log.h"
+#include "oc_hub.h"
+#include "oc_ipc_msg.h"
+#include "oc_runlog.h"
+#include "oc_sample.h"
+#include "oc_spawn.h"
+
+#define MS_NS 1000000ull
+
+/* ======================= option parsing ======================= */
+
+static int sfail(char *err, size_t cap, const char *what, const char *detail)
+{
+    if (err != nullptr && cap > 0)
+        snprintf(err, cap, "%s%s%s", what, detail ? ": " : "", detail ? detail : "");
+    return -EINVAL;
+}
+
+static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
+{
+    if (s == nullptr || s[0] < '0' || s[0] > '9')
+        return false;
+    errno = 0;
+    char *end = nullptr;
+    unsigned long long v = strtoull(s, &end, 10);
+    if (errno != 0 || *end != '\0' || v < lo || v > hi)
+        return false;
+    *out = v;
+    return true;
+}
+
+enum sopt {
+    S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
+    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_COUNT
+};
+
+static const struct {
+    const char *name;
+    bool arg;
+    enum sopt id;
+    uint64_t lo, hi;
+} SOPTS[] = {
+    {"--input", true, S_INPUT, 0, 0},
+    {"--simulate", false, S_SIMULATE, 0, 0},
+    {"--runtime-dir", true, S_RUNTIME, 0, 0},
+    {"--log-dir", true, S_LOG, 0, 0},
+    {"--capture-dir", true, S_CAP_DIR, 0, 0},
+    {"--capture-ms", true, S_CAP_MS, 1, 600000},
+    {"--capture-arm-timeout-ms", true, S_CAP_ARM, 1, 600000},
+    {"--i2c-dev", true, S_I2C, 0, 0},
+    {"--test-child-exe", true, S_EXE, 0, 0},
+    {"--lifetime-ms", true, S_LIFETIME, 0, 86400000ull},
+    {"--stat-ms", true, S_STAT, 0, 60000},
+    {"--heartbeat-ms", true, S_HB, 100, 60000},
+    {"--startup-timeout-ms", true, S_STARTUP, 100, 600000},
+    {"--ack-timeout-ms", true, S_ACK, 100, 600000},
+    {"--spawn-timeout-ms", true, S_SPAWN, 100, 600000},
+    {"--teardown-ms", true, S_TEARDOWN, 100, 600000},
+    {"--hb-log-ms", true, S_HBLOG, 1000, 3600000},
+};
+
+int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
+{
+    if (err != nullptr && errcap > 0)
+        err[0] = '\0';
+    if (o == nullptr || argv == nullptr || argc < 3 || strcmp(argv[1], "--role") != 0 ||
+        strcmp(argv[2], "supervisor") != 0)
+        return sfail(err, errcap, "expected --role supervisor", nullptr);
+    *o = (struct oc_sup_opts){.heartbeat_ms = 1000,
+                              .startup_timeout_ms = OC_SUP_STARTUP_TIMEOUT_MS,
+                              .ack_timeout_ms = OC_SUP_ACK_TIMEOUT_MS,
+                              .spawn_timeout_ms = OC_SUP_SPAWN_TIMEOUT_MS,
+                              .teardown_ms = OC_SUP_TEARDOWN_MS,
+                              .hb_log_ms = OC_SUP_HB_LOG_MS,
+                              .stat_ms = 0};
+    bool seen[S_COUNT] = {false};
+    for (int i = 3; i < argc; i++) {
+        int k = -1;
+        for (size_t j = 0; j < sizeof SOPTS / sizeof SOPTS[0]; j++)
+            if (strcmp(argv[i], SOPTS[j].name) == 0)
+                k = (int)j;
+        if (k < 0)
+            return sfail(err, errcap, "unknown option", argv[i]);
+        enum sopt id = SOPTS[k].id;
+        if (seen[id])
+            return sfail(err, errcap, "duplicate option", argv[i]);
+        seen[id] = true;
+        const char *v = nullptr;
+        if (SOPTS[k].arg) {
+            if (i + 1 >= argc)
+                return sfail(err, errcap, "missing value for", argv[i]);
+            v = argv[++i];
+        }
+        uint64_t n = 0;
+        switch (id) {
+        case S_INPUT:
+            if (strcmp(v, "sim") == 0)
+                o->input = o->input == OC_INPUT_LIVE ? OC_INPUT_NONE : OC_INPUT_SIM;
+            else if (strcmp(v, "live") == 0)
+                o->input = o->input == OC_INPUT_SIM ? OC_INPUT_NONE : OC_INPUT_LIVE;
+            else
+                return sfail(err, errcap, "--input must be sim or live", v);
+            if (o->input == OC_INPUT_NONE)
+                return sfail(err, errcap, "--input conflicts with --simulate", v);
+            break;
+        case S_SIMULATE:
+            if (o->input == OC_INPUT_LIVE)
+                return sfail(err, errcap, "--simulate conflicts with --input live", nullptr);
+            o->input = OC_INPUT_SIM;
+            break;
+        case S_RUNTIME:
+        case S_LOG:
+        case S_CAP_DIR:
+        case S_I2C:
+        case S_EXE:
+            if (v[0] != '/')
+                return sfail(err, errcap, "path must be absolute", argv[i - 1]);
+            if (id == S_RUNTIME)
+                o->runtime_dir = v;
+            else if (id == S_LOG)
+                o->log_dir = v;
+            else if (id == S_CAP_DIR)
+                o->capture_dir = v;
+            else if (id == S_I2C)
+                o->i2c_dev = v;
+            else
+                o->child_exe = v;
+            break;
+        default:
+            if (!u64_arg(v, SOPTS[k].lo, SOPTS[k].hi, &n))
+                return sfail(err, errcap, "value out of range for", argv[i - 1]);
+            switch (id) {
+            case S_CAP_MS: o->capture_ms = (uint32_t)n; break;
+            case S_CAP_ARM: o->capture_arm_timeout_ms = (uint32_t)n; break;
+            case S_LIFETIME: o->lifetime_ms = n; break;
+            case S_STAT: o->stat_ms = (uint32_t)n; break;
+            case S_HB: o->heartbeat_ms = (uint32_t)n; break;
+            case S_STARTUP: o->startup_timeout_ms = (uint32_t)n; break;
+            case S_ACK: o->ack_timeout_ms = (uint32_t)n; break;
+            case S_SPAWN: o->spawn_timeout_ms = (uint32_t)n; break;
+            case S_TEARDOWN: o->teardown_ms = (uint32_t)n; break;
+            case S_HBLOG: o->hb_log_ms = (uint32_t)n; break;
+            default: break;
+            }
+        }
+    }
+    if (o->input == OC_INPUT_NONE)
+        return sfail(err, errcap, "--input sim|live (or --simulate) is required", nullptr);
+    if (o->runtime_dir == nullptr)
+        return sfail(err, errcap, "--runtime-dir is required", nullptr);
+    if (o->log_dir == nullptr)
+        return sfail(err, errcap, "--log-dir is required (fallback log directory)", nullptr);
+    if (o->i2c_dev != nullptr && o->input != OC_INPUT_LIVE)
+        return sfail(err, errcap, "--i2c-dev requires --input live", nullptr);
+    if ((seen[S_CAP_MS] || seen[S_CAP_ARM]) && o->capture_dir == nullptr)
+        return sfail(err, errcap, "capture options require --capture-dir", nullptr);
+    if (oc_role_paths_overlap(o->log_dir, o->runtime_dir))
+        return sfail(err, errcap, "--log-dir must be separate from --runtime-dir", o->log_dir);
+    if (o->capture_dir != nullptr && oc_role_paths_overlap(o->capture_dir, o->runtime_dir))
+        return sfail(err, errcap, "--capture-dir must be separate from --runtime-dir", o->capture_dir);
+    return 0;
+}
+
+static void sup_usage(FILE *out)
+{
+    fputs("usage: openchair --role supervisor (--input sim|live | --simulate)\n"
+          "                 --runtime-dir DIR --log-dir DIR\n"
+          "                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]]\n"
+          "                 [--i2c-dev PATH] [--lifetime-ms N] [--stat-ms N] [--heartbeat-ms N]\n"
+          "                 [--startup-timeout-ms N] [--ack-timeout-ms N] [--spawn-timeout-ms N]\n"
+          "                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]\n"
+          "Starts and supervises the hub and both readers (S4 slice 4: no automatic restart).\n",
+          out);
+}
+
+/* ======================= supervisor state ======================= */
+
+enum cid { C_HUB = 0, C_LIGHT, C_DIST, C_N };
+enum cstate { CS_IDLE = 0, CS_RUNNING, CS_EXITED, CS_KILL_PENDING };
+enum phase { PH_HUB = 0, PH_AUTH, PH_READERS, PH_RUNNING };
+
+struct schild {
+    const char *name;
+    uint8_t role;                       /* enum oc_ctl_role */
+    uint8_t source;                     /* readers: enum oc_source; hub: 0 */
+    enum cstate st;
+    struct oc_spawn_child sp;
+    struct oc_ctl_chan ch;
+    uint32_t instance;
+    bool spawned;
+    bool ready;                         /* process readiness observed */
+    bool have_hb;
+    uint32_t next_hb_seq, next_ev_seq;
+    bool have_ev;
+    uint64_t hb_count, hb_gaps, hb_stale, ev_gaps, ev_stale, id_rejects;
+    uint8_t last_state;
+    struct oc_ctl_heartbeat hb;
+    uint64_t last_hb_ns;
+    int wstatus;
+    bool reaped;
+    uint64_t eof_ns;                    /* control EOF seen while alive (startup grace for its exit) */
+};
+
+struct ssource {
+    uint32_t instance;
+    uint32_t auth_seq;
+    bool auth_sent, auth_ok;
+    uint64_t auth_last_send_ns;
+    bool up, pipeline, valid;
+};
+
+struct sup {
+    const struct oc_sup_opts *o;
+    struct oc_clock clk;
+    struct oc_flog log;
+    bool log_open;
+    struct oc_runlog out;
+    int sfd;
+    uint64_t session;
+    uint32_t next_instance, next_auth_seq;
+    struct schild c[C_N];
+    struct ssource src[OC_SOURCE_DISTANCE + 1];
+    enum phase ph;
+    uint64_t phase_deadline;
+    bool startup_failed, stop_requested, stopping, degraded, runtime_failed;
+    const char *stop_reason;
+    char fail_reason[96];
+    char exe[PATH_MAX];
+    const char *origin_tok;
+    uint64_t next_hb_log, next_stat;
+    uint64_t ack_unmatched, stale_events;
+};
+
+static uint64_t now_ns(struct sup *s)
+{
+    uint64_t t = 0;
+    (void)s->clk.now_ns(s->clk.ctx, &t);   /* CLOCK_MONOTONIC */
+    return t;
+}
+
+static struct schild *reader_of(struct sup *s, unsigned source)
+{
+    return source == OC_SOURCE_LIGHT ? &s->c[C_LIGHT] : &s->c[C_DIST];
+}
+
+/* One fallback-log line. `c` (may be NULL) supplies inst/pid. */
+static void logev(struct sup *s, const char *ev, const struct schild *c, const char *origin, bool injected,
+                  const char *fmt, ...)
+{
+    if (!s->log_open)
+        return;
+    char msg[400];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    struct oc_flog_event e = {.ev = ev, .comp = c != nullptr ? c->name : "supervisor",
+                              .kind = "SYSTEM", .origin = origin != nullptr ? origin : "NONE",
+                              .has_instance = c != nullptr,   /* allocated before spawn */
+                              .instance = c != nullptr ? c->instance : 0,
+                              .pid = c != nullptr ? c->sp.pid : getpid(), .injected = injected,
+                              .msg = msg};
+    (void)oc_flog_event(&s->log, &e);
+}
+
+static void status_text(int st, char *buf, size_t cap)
+{
+    if (st == -1)
+        snprintf(buf, cap, "unknown");
+    else if (WIFEXITED(st))
+        snprintf(buf, cap, "exit:%d", WEXITSTATUS(st));
+    else if (WIFSIGNALED(st))
+        snprintf(buf, cap, "signal:%d", WTERMSIG(st));
+    else
+        snprintf(buf, cap, "raw:%d", st);
+}
+
+static void fail_startup(struct sup *s, const char *fmt, ...)
+{
+    if (s->startup_failed || s->ph == PH_RUNNING)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s->fail_reason, sizeof s->fail_reason, fmt, ap);
+    va_end(ap);
+    s->startup_failed = true;
+    logev(s, "STARTUP_FAILED", nullptr, nullptr, false, "reason=%s phase=%d", s->fail_reason, (int)s->ph);
+}
+
+static void mark_degraded(struct sup *s, const char *why, const struct schild *c)
+{
+    if (s->stopping)
+        return;
+    /* Every cause is evidence (rate-limited by the log), not only the first. */
+    logev(s, "DEGRADED", c, nullptr, false, "reason=%s first=%d restart=not-implemented(slice-5)", why,
+          !s->degraded);
+    s->degraded = true;
+}
+
+/* ======================= children ======================= */
+
+static int spawn_child(struct sup *s, enum cid id)
+{
+    struct schild *c = &s->c[id];
+    char sess[20], inst[12], hb[12];
+    snprintf(sess, sizeof sess, "%llx", (unsigned long long)s->session);
+    snprintf(inst, sizeof inst, "%u", c->instance);
+    snprintf(hb, sizeof hb, "%u", s->o->heartbeat_ms);
+    const char *role = id == C_HUB ? "hub" : id == C_LIGHT ? "light" : "distance";
+    const char *av[32] = {"openchair", "--role", role, "--input",
+                          s->o->input == OC_INPUT_LIVE ? "live" : "sim", "--supervised",
+                          "--runtime-dir", s->o->runtime_dir, "--session-id", sess, "--instance", inst,
+                          "--heartbeat-ms", hb, "--stat-ms", "0"};
+    int n = 16;
+    char cms[12], carm[12];
+    if (id == C_HUB && s->o->capture_dir != nullptr) {
+        av[n++] = "--capture-dir";
+        av[n++] = s->o->capture_dir;
+        if (s->o->capture_ms != 0) {
+            snprintf(cms, sizeof cms, "%u", s->o->capture_ms);
+            av[n++] = "--capture-ms";
+            av[n++] = cms;
+        }
+        if (s->o->capture_arm_timeout_ms != 0) {
+            snprintf(carm, sizeof carm, "%u", s->o->capture_arm_timeout_ms);
+            av[n++] = "--capture-arm-timeout-ms";
+            av[n++] = carm;
+        }
+    }
+    if (id != C_HUB && s->o->i2c_dev != nullptr) {
+        av[n++] = "--i2c-dev";
+        av[n++] = s->o->i2c_dev;
+    }
+    av[n] = nullptr;
+
+    struct oc_spawn_result res;
+    int rc = oc_spawn_timed(s->exe, (char *const *)av, (int)s->o->spawn_timeout_ms, &c->sp, &res);
+    c->spawned = true;
+    if (rc != 0) {
+        if (c->sp.pid > 0) {
+            /* Any failure whose child could not be confirmed dead hands its pid to us. */
+            c->st = CS_KILL_PENDING;      /* SIGKILLed but not yet dead: reap later, never replace */
+            logev(s, "KILL_PENDING", c, nullptr, false, "spawn failed rc=%d; child not confirmed dead after SIGKILL",
+                  rc);
+        } else {
+            c->sp.pid = -1;
+        }
+        logev(s, "SPAWN_FAILED", c, nullptr, false, "stage=%s errno=%d", oc_spawn_stage_name(res.stage),
+              res.err);
+        return rc;
+    }
+    rc = oc_ctl_chan_attach(&c->ch, c->sp.ctl_fd, c->role, true);
+    if (rc != 0) {
+        (void)oc_spawn_close_ctl(&c->sp);
+        (void)kill(c->sp.pid, SIGKILL);
+        c->st = CS_KILL_PENDING;
+        logev(s, "SPAWN_FAILED", c, nullptr, false, "control channel attach failed rc=%d", rc);
+        return rc;
+    }
+    c->sp.ctl_fd = -1;                    /* owned by the channel now */
+    c->st = CS_RUNNING;
+    logev(s, "SPAWN", c, nullptr, false, "role=%s exec=ok (spawn success is not readiness)", role);
+    return 0;
+}
+
+static bool alive(const struct schild *c)
+{
+    return c->sp.pid > 0 && !c->reaped && (c->st == CS_RUNNING || c->st == CS_KILL_PENDING);
+}
+
+static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m);
+
+struct msg_ctx {
+    struct sup *s;
+    struct schild *c;
+};
+
+/* Reads what is queued on a child's channel; on EOF/fatal closes it. */
+static void service_child(struct sup *s, struct schild *c, unsigned rounds)
+{
+    struct msg_ctx mc = {.s = s, .c = c};
+    for (unsigned r = 0; r < rounds && c->ch.open; r++) {
+        int rc = oc_ctl_chan_service(&c->ch, 16, on_ctl_msg, &mc);
+        if (rc == OC_CTL_CHAN_IDLE)
+            return;
+        if (rc == OC_CTL_CHAN_MORE)
+            continue;
+        if (rc == OC_CTL_CHAN_FATAL) {
+            logev(s, "CONTROL_PROTOCOL_ERROR", c, nullptr, false, "wrong control protocol version");
+            oc_ctl_chan_close(&c->ch);     /* the child sees EOF and exits */
+            if (s->ph != PH_RUNNING)
+                fail_startup(s, "%s_protocol_error", c->name);
+            else
+                mark_degraded(s, "control_protocol_error", c);
+        } else {
+            logev(s, "CONTROL_EOF", c, nullptr, false, "rc=%d reset=%d", rc, c->ch.reset);
+            oc_ctl_chan_close(&c->ch);
+            /* A dying child's channel reaches EOF just before it can be reaped:
+             * give its exit status OC_SUP_EOF_GRACE_MS to arrive (see sup_loop). */
+            c->eof_ns = now_ns(s);
+        }
+        return;
+    }
+}
+
+static void child_exited(struct sup *s, struct schild *c, int st)
+{
+    c->reaped = true;
+    c->wstatus = st;
+    if (c->ch.open)
+        service_child(s, c, 8);           /* its last datagrams (e.g. FATAL) before EOF */
+    oc_ctl_chan_close(&c->ch);
+    const bool was_pending = c->st == CS_KILL_PENDING;
+    c->st = CS_EXITED;
+    char t[32];
+    status_text(st, t, sizeof t);
+    logev(s, "CHILD_EXIT", c, nullptr, false, "status=%s ready=%d%s", t, c->ready,
+          was_pending ? " (was KILL_PENDING)" : "");
+    if (s->stopping)
+        return;
+    if (s->ph != PH_RUNNING)
+        fail_startup(s, "%s_exited_during_startup", c->name);
+    else
+        mark_degraded(s, "child_exit", c);
+    if (c->source != 0) {
+        s->src[c->source].up = s->src[c->source].pipeline = s->src[c->source].valid = false;
+    }
+}
+
+static void reap_all(struct sup *s)
+{
+    for (int i = 0; i < C_N; i++) {
+        struct schild *c = &s->c[i];
+        if (!alive(c))
+            continue;
+        int st = -1;
+        pid_t r = oc_spawn_wait(c->sp.pid, &st, true);
+        if (r == c->sp.pid)
+            child_exited(s, c, st);
+        else if (r < 0 && r != -EINTR) {
+            logev(s, "REAP_ERROR", c, nullptr, false, "waitpid rc=%d", (int)r);
+            c->reaped = true;              /* -ECHILD: not ours any more; never signal it again */
+            c->st = CS_EXITED;
+        }
+    }
+}
+
+/* ======================= messages ======================= */
+
+static bool current_instance(struct sup *s, unsigned source, uint64_t inst, const char *what)
+{
+    if (source < OC_SOURCE_LIGHT || source > OC_SOURCE_DISTANCE)
+        return false;
+    if (inst == s->src[source].instance)
+        return true;
+    s->stale_events++;
+    logev(s, "STALE_INSTANCE_EVENT", &s->c[C_HUB], nullptr, false, "event=%s source=%u inst=%llu current=%u",
+          what, source, (unsigned long long)inst, s->src[source].instance);
+    return false;
+}
+
+static const char *state_tok(uint8_t st)
+{
+    switch (st) {
+    case OC_CTL_STATE_STARTING: return "STARTING";
+    case OC_CTL_STATE_READY: return "READY";
+    case OC_CTL_STATE_DEGRADED: return "DEGRADED";
+    case OC_CTL_STATE_STOPPING: return "STOPPING";
+    }
+    return "?";
+}
+
+static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_heartbeat *h)
+{
+    if (c->have_hb && (int32_t)(h->hb_seq - c->next_hb_seq) < 0) {
+        c->hb_stale++;                    /* repeated or older: ignored */
+        return;
+    }
+    if (c->have_hb && h->hb_seq != c->next_hb_seq)
+        c->hb_gaps += h->hb_seq - c->next_hb_seq;
+    c->have_hb = true;
+    c->next_hb_seq = h->hb_seq + 1;
+    c->hb_count++;
+    c->hb = *h;
+    c->last_hb_ns = now_ns(s);
+    const bool working = h->state == OC_CTL_STATE_READY || h->state == OC_CTL_STATE_DEGRADED;
+    if (!c->ready && working) {
+        c->ready = true;
+        logev(s, "CHILD_READY", c, nullptr, false, "process readiness: heartbeat state=%s hb_seq=%u",
+              state_tok(h->state), h->hb_seq);
+    }
+    if (c->ready && h->state != c->last_state && c->last_state != 0)
+        logev(s, "CHILD_STATE", c, nullptr, false, "state=%s (was %s)", state_tok(h->state),
+              state_tok(c->last_state));
+    c->last_state = h->state;
+}
+
+static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event *e)
+{
+    if (c->have_ev && (int32_t)(e->ev_seq - c->next_ev_seq) < 0) {
+        c->ev_stale++;                        /* repeated or older: ignored (as for heartbeats) */
+        return;
+    }
+    if (c->have_ev && e->ev_seq != c->next_ev_seq)
+        c->ev_gaps += (uint32_t)(e->ev_seq - c->next_ev_seq);
+    c->have_ev = true;
+    c->next_ev_seq = e->ev_seq + 1;
+    const bool inj = (e->flags & OC_CTL_EVF_INJECTED) != 0;
+    const unsigned src = (unsigned)(e->arg0 & 0xFFu);
+    const unsigned x = (unsigned)((e->arg0 >> 8) & 0xFFu);
+    switch (e->code) {
+    case OC_CTL_EV_READY:
+        logev(s, "CHILD_EVENT_READY", c, nullptr, inj, "the child reports it can do its job");
+        break;
+    case OC_CTL_EV_SOURCE_UP:
+        if (current_instance(s, (unsigned)e->arg0, e->arg1, "SOURCE_UP")) {
+            s->src[e->arg0].up = true;
+            logev(s, "SOURCE_UP", reader_of(s, (unsigned)e->arg0), nullptr, inj, "hub accepted HELLO");
+        }
+        break;
+    case OC_CTL_EV_FIRST_SAMPLE:
+        if (current_instance(s, src, e->arg1, "FIRST_SAMPLE")) {
+            s->src[src].pipeline = true;
+            logev(s, "PIPELINE_UP", reader_of(s, src), s->origin_tok, inj,
+                  "data-pipeline recovery: first sample at the hub status=%u%s", x,
+                  x == OC_ST_OK ? "" : " (communication only, not a valid reading)");
+        }
+        break;
+    case OC_CTL_EV_SOURCE_VALID:
+        if (current_instance(s, (unsigned)e->arg0, e->arg1, "SOURCE_VALID")) {
+            if (!s->src[e->arg0].valid)
+                logev(s, "SENSOR_VALID", reader_of(s, (unsigned)e->arg0), s->origin_tok, inj,
+                      "sensor recovery: OK sample accepted by the hub");
+            s->src[e->arg0].valid = true;
+        }
+        break;
+    case OC_CTL_EV_SOURCE_DOWN:
+        if (current_instance(s, src, e->arg1, "SOURCE_DOWN")) {
+            s->src[src].up = s->src[src].pipeline = s->src[src].valid = false;
+            logev(s, "SOURCE_DOWN", reader_of(s, src), nullptr, inj, "hub close reason=%u", x);
+            if (s->ph == PH_RUNNING)
+                mark_degraded(s, "source_down", reader_of(s, src));
+        }
+        break;
+    case OC_CTL_EV_SENSOR_FAIL:
+        if (c->source != 0)
+            s->src[c->source].valid = false;   /* sensor recovery ends until the next SOURCE_VALID */
+        logev(s, "SENSOR_FAIL", c, s->origin_tok, inj, "status=%llu consecutive=%llu",
+              (unsigned long long)e->arg0, (unsigned long long)e->arg1);
+        if (s->ph == PH_RUNNING)
+            mark_degraded(s, "sensor_fail", c);
+        break;
+    case OC_CTL_EV_SENSOR_OK:
+        logev(s, "SENSOR_OK", c, s->origin_tok, inj, "reader reads OK again after %llu failures",
+              (unsigned long long)e->arg0);
+        break;
+    case OC_CTL_EV_HELLO_REJECTED:
+        logev(s, "HELLO_REJECTED", c, nullptr, inj, "reject_reason=%llu", (unsigned long long)e->arg0);
+        break;
+    case OC_CTL_EV_STORE_FAIL:
+        logev(s, "STORE_FAIL", c, nullptr, inj, "errno=%llu", (unsigned long long)e->arg0);
+        if (s->ph == PH_RUNNING)
+            mark_degraded(s, "store_fail", c);
+        break;
+    case OC_CTL_EV_STORE_RECOVER:
+        logev(s, "STORE_RECOVER", c, nullptr, inj, "records_kept=%llu segments=%llu torn_bytes=%llu",
+              (unsigned long long)e->arg0, (unsigned long long)(e->arg1 & 0xFFFFFFFFu),
+              (unsigned long long)(e->arg1 >> 32));
+        break;
+    case OC_CTL_EV_FATAL:
+        logev(s, "CHILD_FATAL", c, nullptr, inj, "exit_code=%llu errno=%llu", (unsigned long long)e->arg0,
+              (unsigned long long)e->arg1);
+        break;
+    default:
+        break;
+    }
+}
+
+static void on_ack(struct sup *s, const struct oc_ctl_authorize_ack *a)
+{
+    struct ssource *p = a->source >= OC_SOURCE_LIGHT && a->source <= OC_SOURCE_DISTANCE ? &s->src[a->source]
+                                                                                          : nullptr;
+    if (p == nullptr || !p->auth_sent || p->auth_ok || a->instance != p->instance || a->auth_seq != p->auth_seq) {
+        s->ack_unmatched++;
+        logev(s, "ACK_UNMATCHED", &s->c[C_HUB], nullptr, false, "source=%u inst=%u auth_seq=%u result=%u",
+              a->source, a->instance, a->auth_seq, a->result);
+        return;
+    }
+    if (a->result == OC_CTL_AUTH_APPLIED || a->result == OC_CTL_AUTH_ALREADY) {
+        p->auth_ok = true;
+        logev(s, "AUTH_ACK", reader_of(s, a->source), nullptr, false, "auth_seq=%u result=%s", a->auth_seq,
+              a->result == OC_CTL_AUTH_APPLIED ? "APPLIED" : "ALREADY");
+        return;
+    }
+    logev(s, "AUTH_REJECTED", reader_of(s, a->source), nullptr, false, "auth_seq=%u result=%u err=%u",
+          a->auth_seq, a->result, a->err);
+    fail_startup(s, "authorization_rejected_%s", reader_of(s, a->source)->name);
+}
+
+static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m)
+{
+    struct msg_ctx *mc = ctx;
+    struct sup *s = mc->s;
+    struct schild *c = mc->c;
+    if (c->st != CS_RUNNING)
+        return;                           /* state check: nothing from a child we no longer run */
+    enum oc_ctl_identity id = oc_ctl_identity_check(m, s->session, c->instance, (uint32_t)c->sp.pid);
+    if (id != OC_CTL_ID_OK) {
+        c->id_rejects++;
+        if (c->id_rejects <= 3)
+            logev(s, "ID_MISMATCH", c, nullptr, false, "type=%s identity=%d (ignored)",
+                  oc_ctl_type_name(m->type), (int)id);
+        return;
+    }
+    switch (m->type) {
+    case OC_CTL_HEARTBEAT: on_heartbeat(s, c, &m->u.hb); break;
+    case OC_CTL_EVENT: on_event(s, c, &m->u.ev); break;
+    case OC_CTL_AUTHORIZE_ACK: on_ack(s, &m->u.ack); break;   /* decode allowed it only from the hub */
+    default: break;
+    }
+}
+
+/* ======================= startup state machine ======================= */
+
+static void send_authorize(struct sup *s, unsigned source, uint64_t now)
+{
+    struct ssource *p = &s->src[source];
+    struct oc_ctl_msg m = {.type = OC_CTL_AUTHORIZE};
+    m.u.auth = (struct oc_ctl_authorize){.source = (uint8_t)source,
+                                         .origin = oc_role_input_origin(s->o->input),
+                                         .instance = p->instance, .session_id = s->session,
+                                         .auth_seq = p->auth_seq};
+    int rc = oc_ctl_chan_send(&s->c[C_HUB].ch, &m);
+    p->auth_last_send_ns = now;
+    if (!p->auth_sent)
+        logev(s, "AUTHORIZE", reader_of(s, source), nullptr, false, "auth_seq=%u send=%d", p->auth_seq, rc);
+    p->auth_sent = true;                  /* -EAGAIN: re-sent with the same auth_seq */
+}
+
+static void advance(struct sup *s, uint64_t now)
+{
+    if (s->startup_failed || s->stop_requested)
+        return;
+    switch (s->ph) {
+    case PH_HUB:
+        if (!s->c[C_HUB].ready)
+            return;
+        for (unsigned src = OC_SOURCE_LIGHT; src <= OC_SOURCE_DISTANCE; src++) {
+            s->src[src].auth_seq = s->next_auth_seq++;
+            send_authorize(s, src, now);
+        }
+        s->ph = PH_AUTH;
+        s->phase_deadline = now + (uint64_t)s->o->ack_timeout_ms * MS_NS;
+        return;
+    case PH_AUTH:
+        for (unsigned src = OC_SOURCE_LIGHT; src <= OC_SOURCE_DISTANCE; src++) {
+            struct ssource *p = &s->src[src];
+            struct schild *r = reader_of(s, src);
+            if (!p->auth_ok) {
+                if (now - p->auth_last_send_ns >= (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS)
+                    send_authorize(s, src, now);
+                continue;
+            }
+            if (!r->spawned && spawn_child(s, src == OC_SOURCE_LIGHT ? C_LIGHT : C_DIST) != 0) {
+                fail_startup(s, "spawn_%s_failed", r->name);
+                return;
+            }
+        }
+        if (s->c[C_LIGHT].spawned && s->c[C_DIST].spawned) {
+            s->ph = PH_READERS;
+            s->phase_deadline = now + (uint64_t)s->o->startup_timeout_ms * MS_NS;
+        }
+        return;
+    case PH_READERS:
+        if (s->c[C_LIGHT].ready && s->c[C_DIST].ready && s->src[OC_SOURCE_LIGHT].pipeline &&
+            s->src[OC_SOURCE_DISTANCE].pipeline) {
+            s->ph = PH_RUNNING;
+            s->phase_deadline = 0;
+            const bool valid = s->src[OC_SOURCE_LIGHT].valid && s->src[OC_SOURCE_DISTANCE].valid;
+            logev(s, "STARTUP_COMPLETE", nullptr, s->origin_tok, false,
+                  "hub_inst=%u light_inst=%u distance_inst=%u sensors_valid=%d", s->c[C_HUB].instance,
+                  s->c[C_LIGHT].instance, s->c[C_DIST].instance, valid);
+            int rc = oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS,
+                                        "STARTUP_COMPLETE role=supervisor pid=%d session=%llx origin=%s "
+                                        "hub_inst=%u light_inst=%u distance_inst=%u hub_pid=%d "
+                                        "light_pid=%d distance_pid=%d",
+                                        (int)getpid(), (unsigned long long)s->session, s->origin_tok,
+                                        s->c[C_HUB].instance, s->c[C_LIGHT].instance, s->c[C_DIST].instance,
+                                        (int)s->c[C_HUB].sp.pid, (int)s->c[C_LIGHT].sp.pid,
+                                        (int)s->c[C_DIST].sp.pid);
+            if (rc != 0)
+                fprintf(stderr, "openchair: supervisor: STARTUP_COMPLETE not delivered (%d)\n", rc);
+        }
+        return;
+    case PH_RUNNING:
+        return;
+    }
+}
+
+static void check_deadline(struct sup *s, uint64_t now)
+{
+    if (s->startup_failed || s->ph == PH_RUNNING || s->phase_deadline == 0 || now < s->phase_deadline)
+        return;
+    static const char *const WHY[] = {"hub_not_ready", "authorization_timeout", "readers_not_ready", "-"};
+    fail_startup(s, "%s", WHY[s->ph]);
+}
+
+/* ======================= periodic output ======================= */
+
+static void hb_summary(struct sup *s, uint64_t now)
+{
+    for (int i = 0; i < C_N; i++) {
+        struct schild *c = &s->c[i];
+        if (c->st != CS_RUNNING || !c->have_hb)
+            continue;
+        const struct oc_ctl_heartbeat *h = &c->hb;
+        logev(s, "HB_SUMMARY", c, nullptr, false,
+              "state=%s hb=%llu gaps=%llu stale=%llu age_ms=%llu rss_kib=%u c0=%llu c1=%llu c2=%llu c3=%llu "
+              "c4=%llu id_rejects=%llu rx_malformed=%llu",
+              state_tok(h->state), (unsigned long long)c->hb_count, (unsigned long long)c->hb_gaps,
+              (unsigned long long)c->hb_stale, (unsigned long long)((now - c->last_hb_ns) / MS_NS), h->rss_kib,
+              (unsigned long long)h->c[0], (unsigned long long)h->c[1], (unsigned long long)h->c[2],
+              (unsigned long long)h->c[3], (unsigned long long)h->c[4], (unsigned long long)c->id_rejects,
+              (unsigned long long)c->ch.st.rx_malformed);
+    }
+}
+
+static void emit_stat(struct sup *s)
+{
+    (void)oc_runlog_line(&s->out,
+                         "STAT role=supervisor phase=%d degraded=%d hub=%s light=%s distance=%s "
+                         "pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d",
+                         (int)s->ph, s->degraded, state_tok(s->c[C_HUB].hb.state), state_tok(s->c[C_LIGHT].hb.state),
+                         state_tok(s->c[C_DIST].hb.state), s->src[OC_SOURCE_LIGHT].pipeline,
+                         s->src[OC_SOURCE_DISTANCE].pipeline, s->src[OC_SOURCE_LIGHT].valid,
+                         s->src[OC_SOURCE_DISTANCE].valid);
+}
+
+static void handle_signals(struct sup *s)
+{
+    int sigs[16];
+    int n = oc_signalfd_drain(s->sfd, sigs, 16);
+    for (int i = 0; i < n; i++) {
+        if ((sigs[i] == SIGTERM || sigs[i] == SIGINT) && !s->stop_requested) {
+            s->stop_requested = true;
+            s->stop_reason = sigs[i] == SIGTERM ? "SIGTERM" : "SIGINT";
+        }
+    }
+    reap_all(s);                          /* SIGCHLD (coalesced) or not: cheap and nonblocking */
+}
+
+static int timeout_ms(uint64_t now, uint64_t dl)
+{
+    if (dl <= now)
+        return 0;
+    uint64_t ms = (dl - now + MS_NS - 1) / MS_NS;
+    return ms > 1000 ? 1000 : (int)ms;
+}
+
+/* ======================= main loop ======================= */
+
+static void sup_loop(struct sup *s)
+{
+    const uint64_t t0 = now_ns(s);
+    const uint64_t end = s->o->lifetime_ms != 0 ? t0 + s->o->lifetime_ms * MS_NS : 0;
+    s->next_hb_log = t0 + (uint64_t)s->o->hb_log_ms * MS_NS;
+    s->next_stat = s->o->stat_ms != 0 ? t0 + (uint64_t)s->o->stat_ms * MS_NS : UINT64_MAX;
+    while (!s->startup_failed && !s->stop_requested) {
+        uint64_t now = now_ns(s);
+        if (end != 0 && now >= end) {
+            s->stop_requested = true;
+            s->stop_reason = "lifetime";
+            break;
+        }
+        check_deadline(s, now);
+        for (int i = 0; i < C_N; i++) {
+            struct schild *c = &s->c[i];
+            if (c->eof_ns == 0)
+                continue;
+            if (!alive(c)) {
+                c->eof_ns = 0;                 /* its exit was reaped: CHILD_EXIT said it all */
+            } else if (s->ph == PH_RUNNING) {
+                /* A live child that closed its control channel is no longer supervised:
+                 * report once, then nothing is pending (no deadline, no spinning). */
+                c->eof_ns = 0;
+                mark_degraded(s, "control_eof", c);
+            } else if (now - c->eof_ns >= (uint64_t)OC_SUP_EOF_GRACE_MS * MS_NS) {
+                c->eof_ns = 0;
+                fail_startup(s, "%s_control_eof", c->name);   /* closed fd 3 but did not exit */
+            }
+        }
+        advance(s, now);
+        if (s->startup_failed)
+            break;
+        if (now >= s->next_hb_log) {
+            hb_summary(s, now);
+            s->next_hb_log = now + (uint64_t)s->o->hb_log_ms * MS_NS;
+        }
+        if (now >= s->next_stat) {
+            emit_stat(s);
+            s->next_stat = now + (uint64_t)s->o->stat_ms * MS_NS;
+        }
+        uint64_t dl = s->next_hb_log;
+        if (s->next_stat < dl)
+            dl = s->next_stat;
+        if (end != 0 && end < dl)
+            dl = end;
+        if (s->phase_deadline != 0 && s->phase_deadline < dl)
+            dl = s->phase_deadline;
+        for (int i = 0; i < C_N; i++)
+            if (s->c[i].eof_ns != 0 && alive(&s->c[i]) && s->ph != PH_RUNNING) {
+                uint64_t g = s->c[i].eof_ns + (uint64_t)OC_SUP_EOF_GRACE_MS * MS_NS;
+                if (g < dl)
+                    dl = g;
+            }
+        if (s->ph == PH_AUTH)
+            for (unsigned src = OC_SOURCE_LIGHT; src <= OC_SOURCE_DISTANCE; src++)
+                if (!s->src[src].auth_ok) {
+                    uint64_t r = s->src[src].auth_last_send_ns + (uint64_t)OC_SUP_AUTH_RESEND_MS * MS_NS;
+                    if (r < dl)
+                        dl = r;
+                }
+
+        struct pollfd p[1 + C_N];
+        int who[1 + C_N];
+        nfds_t np = 0;
+        p[np++] = (struct pollfd){.fd = s->sfd, .events = POLLIN};
+        for (int i = 0; i < C_N; i++) {
+            if (s->c[i].st == CS_RUNNING && s->c[i].ch.open) {
+                who[np] = i;
+                p[np++] = (struct pollfd){.fd = s->c[i].ch.fd, .events = POLLIN};
+            }
+        }
+        int pr = poll(p, np, timeout_ms(now, dl));
+        if (pr < 0) {
+            if (errno == EINTR)
+                continue;
+            fail_startup(s, "poll_failed");
+            s->runtime_failed = true;          /* exit 4 even after startup completed */
+            s->stop_requested = true;
+            s->stop_reason = "poll_failed";
+            break;
+        }
+        if (p[0].revents != 0)
+            handle_signals(s);
+        for (nfds_t j = 1; j < np; j++)
+            if (p[j].revents != 0 && s->c[who[j]].ch.open)
+                service_child(s, &s->c[who[j]], 1);
+        reap_all(s);
+    }
+}
+
+/* ======================= teardown ======================= */
+
+static void wait_reaped(struct sup *s, const enum cid *ids, int n, uint64_t deadline)
+{
+    for (;;) {
+        bool any = false;
+        for (int i = 0; i < n; i++)
+            any |= alive(&s->c[ids[i]]);
+        uint64_t now = now_ns(s);
+        if (!any || now >= deadline)
+            return;
+        struct pollfd p = {.fd = s->sfd, .events = POLLIN};
+        int pr = poll(&p, 1, timeout_ms(now, deadline));
+        if (pr > 0)
+            handle_signals(s);
+        else
+            reap_all(s);
+    }
+}
+
+static void stop_group(struct sup *s, const enum cid *ids, int n)
+{
+    for (int i = 0; i < n; i++) {
+        struct schild *c = &s->c[ids[i]];
+        if (c->ch.open) {
+            service_child(s, c, 4);
+            oc_ctl_chan_close(&c->ch);    /* the child observes control EOF and exits */
+            if (alive(c))
+                logev(s, "CHILD_STOP_REQUESTED", c, nullptr, false, "control channel closed");
+        }
+    }
+    wait_reaped(s, ids, n, now_ns(s) + (uint64_t)s->o->teardown_ms * MS_NS);
+    bool killed = false;
+    for (int i = 0; i < n; i++) {
+        struct schild *c = &s->c[ids[i]];
+        if (alive(c)) {
+            (void)kill(c->sp.pid, SIGKILL);
+            killed = true;
+            logev(s, "CHILD_KILLED", c, nullptr, false, "did not exit within %u ms of control EOF; SIGKILL",
+                  s->o->teardown_ms);
+        }
+    }
+    if (killed)
+        wait_reaped(s, ids, n, now_ns(s) + (uint64_t)OC_SPAWN_KILL_WAIT_MS * MS_NS);
+    for (int i = 0; i < n; i++) {
+        struct schild *c = &s->c[ids[i]];
+        if (alive(c)) {
+            c->st = CS_KILL_PENDING;
+            logev(s, "KILL_PENDING", c, nullptr, false,
+                  "still not exited after SIGKILL (blocked in the kernel?); left unreaped at exit");
+        }
+    }
+}
+
+static void teardown(struct sup *s, const char *why)
+{
+    s->stopping = true;
+    logev(s, "SUPERVISOR_STOPPING", nullptr, nullptr, false, "reason=%s", why);
+    const enum cid readers[] = {C_LIGHT, C_DIST};
+    const enum cid hub[] = {C_HUB};
+    stop_group(s, readers, 2);            /* readers first: the hub reads their BYEs */
+    stop_group(s, hub, 1);
+}
+
+/* ======================= entry ======================= */
+
+static int draw_session(uint64_t *out)
+{
+    for (int i = 0; i < 8; i++) {
+        uint64_t v = 0;
+        ssize_t n = getrandom(&v, sizeof v, 0);
+        if (n == (ssize_t)sizeof v && v != 0) {
+            *out = v;
+            return 0;
+        }
+        if (n < 0 && errno != EINTR)
+            return -errno;
+    }
+    return -EIO;
+}
+
+int oc_supervisor_run(const struct oc_sup_opts *o)
+{
+    static struct sup sup;                /* one per process; large */
+    struct sup *s = &sup;
+    memset(s, 0, sizeof *s);
+    s->o = o;
+    s->sfd = -1;
+    oc_clock_system(&s->clk);
+    s->origin_tok = oc_role_origin_name(oc_role_input_origin(o->input));
+    static const char *const NAMES[C_N] = {"hub", "light", "distance"};
+    for (int i = 0; i < C_N; i++) {
+        s->c[i].name = NAMES[i];
+        s->c[i].sp = (struct oc_spawn_child){.pid = -1, .ctl_fd = -1};
+        oc_ctl_chan_init(&s->c[i].ch);
+    }
+    s->c[C_HUB].role = OC_CTL_ROLE_HUB;
+    s->c[C_LIGHT].role = OC_CTL_ROLE_LIGHT;
+    s->c[C_LIGHT].source = OC_SOURCE_LIGHT;
+    s->c[C_DIST].role = OC_CTL_ROLE_DISTANCE;
+    s->c[C_DIST].source = OC_SOURCE_DISTANCE;
+
+    if (oc_runlog_init(&s->out, STDOUT_FILENO) != 0) {
+        fputs("openchair: supervisor: stdout unusable\n", stderr);
+        return OC_ROLE_EXIT_RUNTIME;
+    }
+    /* Nothing but us may reap our children (oc_spawn.h). */
+    struct sigaction dfl = {.sa_handler = SIG_DFL};
+    sigemptyset(&dfl.sa_mask);
+    (void)sigaction(SIGCHLD, &dfl, nullptr);
+    int sigs[3] = {SIGTERM, SIGINT, SIGCHLD};
+    s->sfd = oc_signalfd_open(sigs, 3);   /* also blocks SIGPIPE for our own writes */
+    if (s->sfd < 0) {
+        fprintf(stderr, "openchair: supervisor: signalfd failed (%d)\n", s->sfd);
+        oc_runlog_restore(&s->out);
+        return OC_ROLE_EXIT_RUNTIME;
+    }
+    int rc = draw_session(&s->session);
+    if (rc != 0) {
+        fprintf(stderr, "openchair: supervisor: no random session id (%d)\n", rc);
+        close(s->sfd);
+        oc_runlog_restore(&s->out);
+        return OC_ROLE_EXIT_RUNTIME;
+    }
+    struct oc_flog_cfg lc = {.dir = o->log_dir, .burst = OC_SUP_LOG_BURST, .session_id = s->session,
+                             .stderr_fd = STDERR_FILENO};
+    rc = oc_flog_open(&s->log, &lc);
+    if (rc != 0) {
+        fprintf(stderr, "openchair: supervisor: fallback log in %s unusable (%d)\n", o->log_dir, rc);
+        close(s->sfd);
+        oc_runlog_restore(&s->out);
+        return OC_ROLE_EXIT_CONFIG;
+    }
+    s->log_open = true;
+    if (o->child_exe != nullptr) {
+        snprintf(s->exe, sizeof s->exe, "%s", o->child_exe);
+    } else {
+        ssize_t n = readlink("/proc/self/exe", s->exe, sizeof s->exe - 1);
+        if (n <= 0) {
+            snprintf(s->exe, sizeof s->exe, "/proc/self/exe");
+        } else {
+            s->exe[n] = '\0';
+        }
+    }
+    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false, "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u",
+          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms);
+
+    /* Reader identities first, then the hub's. */
+    s->next_instance = 1;
+    s->next_auth_seq = 1;
+    s->c[C_LIGHT].instance = s->src[OC_SOURCE_LIGHT].instance = s->next_instance++;
+    s->c[C_DIST].instance = s->src[OC_SOURCE_DISTANCE].instance = s->next_instance++;
+    s->c[C_HUB].instance = s->next_instance++;
+    logev(s, "INSTANCES", nullptr, nullptr, false, "light=%u distance=%u hub=%u", s->c[C_LIGHT].instance,
+          s->c[C_DIST].instance, s->c[C_HUB].instance);
+
+    if (spawn_child(s, C_HUB) != 0) {
+        fail_startup(s, "spawn_hub_failed");
+    } else {
+        s->ph = PH_HUB;
+        s->phase_deadline = now_ns(s) + (uint64_t)o->startup_timeout_ms * MS_NS;
+        sup_loop(s);
+    }
+    reap_all(s);
+
+    int code = OC_ROLE_EXIT_OK;
+    if (s->startup_failed) {
+        code = OC_ROLE_EXIT_RUNTIME;
+        (void)oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS, "STARTUP_FAILED role=supervisor reason=%s",
+                                 s->fail_reason);
+        teardown(s, s->fail_reason);
+    } else {
+        teardown(s, s->stop_reason != nullptr ? s->stop_reason : "stop");
+    }
+
+    struct oc_flog_stats ls;
+    oc_flog_stats(&s->log, &ls);
+    char st[C_N][32];
+    for (int i = 0; i < C_N; i++)
+        status_text(s->c[i].reaped ? s->c[i].wstatus : -1, st[i], sizeof st[i]);
+    unsigned pending = 0;
+    uint64_t idrej = 0, malformed = 0, gaps = 0;
+    for (int i = 0; i < C_N; i++) {
+        pending += s->c[i].st == CS_KILL_PENDING;
+        idrej += s->c[i].id_rejects;
+        malformed += s->c[i].ch.st.rx_malformed + s->c[i].ch.st.rx_oversized + s->c[i].ch.st.rx_policy;
+        gaps += s->c[i].hb_gaps;
+    }
+    logev(s, "SUPERVISOR_STOP", nullptr, nullptr, false,
+          "exit=%d degraded=%d startup_complete=%d hub=%s light=%s distance=%s kill_pending=%u "
+          "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu",
+          code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
+          (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
+          (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events);
+    (void)oc_flog_close(&s->log);
+    s->log_open = false;
+    rc = oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS,
+                            "SUMMARY role=supervisor exit=%d degraded=%d startup_complete=%d hub=%s light=%s "
+                            "distance=%s kill_pending=%u id_rejects=%llu rx_bad=%llu hb_gaps=%llu "
+                            "ack_unmatched=%llu log_file_lines=%llu log_suppressed=%llu log_lost=%llu",
+                            code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
+                            (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
+                            (unsigned long long)s->ack_unmatched, (unsigned long long)ls.file_lines,
+                            (unsigned long long)ls.suppressed_total, (unsigned long long)ls.lost_lines);
+    if (rc != 0 && code == OC_ROLE_EXIT_OK)
+        code = OC_ROLE_EXIT_RUNTIME;
+    if (s->runtime_failed)
+        code = OC_ROLE_EXIT_RUNTIME;
+    close(s->sfd);
+    oc_runlog_restore(&s->out);
+    return code;
+}
+
+int oc_role_supervisor_main(int argc, char **argv)
+{
+    struct oc_sup_opts o;
+    char err[160];
+    if (oc_sup_parse(argc, argv, &o, err, sizeof err) != 0) {
+        fprintf(stderr, "openchair: --role supervisor: %s\n", err);
+        sup_usage(stderr);
+        return OC_ROLE_EXIT_USAGE;
+    }
+    return oc_supervisor_run(&o);
+}

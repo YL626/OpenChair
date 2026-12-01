@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). Not implemented: the supervisor process itself and the control-channel transport and child loops, storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role without restart policy (S4 slice 4, section 9g; host-tested, SIMULATED). Not implemented: automatic restart and hang handling (slices 5/6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -353,6 +353,172 @@ Three mutants first failed to compile and were rewritten (not counted as detecte
   - It must also emit FIRST_SAMPLE from `first_on_connection`, and use `oc_hub_source_status` to answer ALREADY vs APPLIED. Comparing the origin needs the hub's configured origin.
 - Data plane: two confirmed loss paths when a reader exits (section 10, items DP-1 and DP-2). They are separate regression work and are not fixed in the codec slice.
 - Policy for repeated non-fatal decode errors on a control channel (slice 4/5).
+
+## 9g. S4 slice 4: supervisor integration (host-tested, SIMULATED; no restart policy yet)
+
+**Scope.** `openchair --role supervisor` starts the hub and both readers, authorizes the readers over the control channel, watches the children and logs lifecycle evidence. Not in this slice (5/6): automatic restart, hang detection and termination from missed heartbeats, restart-storm bounds, SHUTDOWN with grace, parent-death signals. A child that dies after startup is logged, the system is marked DEGRADED, and nothing is restarted.
+
+**Architecture (four internal checkpoints).**
+- **4A, transport (`oc_ctl_chan`).** One nonblocking `SOCK_SEQPACKET` control channel:
+  - receives with `recvmsg(MSG_DONTWAIT|MSG_TRUNC)`, no ancillary buffer, decoded by `oc_ctl_decode_received`;
+  - EOF only when `POLLHUP` and `SIOCINQ == 0`; `ECONNRESET` is recorded and reading continues;
+  - budgeted draining: every datagram counts against the budget, and after EOF/FATAL no further system call is made;
+  - sends with `MSG_DONTWAIT|MSG_NOSIGNAL`; a full buffer drops the message and counts it.
+- **4B, child side (`oc_role_ctl`, `--supervised`).** Used by the hub and both readers.
+  - The role attaches fd 3; anything other than an AF_UNIX SEQPACKET socket is exit 3.
+  - It sends a HEARTBEAT every `--heartbeat-ms` (default 1000) from its first loop iteration, with state, RSS from `/proc/self/statm` (opened once) and five role counters.
+  - It sends events as they happen.
+  - It stops on control EOF or on SHUTDOWN for its own instance (identity checked); a version error is FATAL and exit 4.
+  - **Hub specifics:**
+    - authorization comes only from AUTHORIZE: no `--unsupervised-test`, no `--light-instance`/`--distance-instance`;
+    - session mismatch → SESSION_MISMATCH; origin ≠ configured → ORIGIN_MISMATCH; same instance already authorized → ALREADY; otherwise `oc_hub_authorize` → APPLIED / STALE / ERROR. The ACK echoes the request.
+  - **Hub heartbeat:**
+    - c0/c1: accepted samples per source, from the sample callback, over all instances;
+    - c2: sequence gaps summed over instances, excluding a first sample's unobserved prefix;
+    - c3: malformed + oversized + violations;
+    - c4: ACTIVE bits plus STORE_FAILED.
+  - **Hub events:**
+    - SOURCE_UP/DOWN carry the reader instance, and DOWN carries the close reason;
+    - FIRST_SAMPLE on the first sample of each connection;
+    - SOURCE_VALID on the first OK sample of a connection or after non-OK samples;
+    - STORE_RECOVER / STORE_FAIL from the capture store;
+    - READY and FATAL.
+  - **Reader events:** READY (first HELLO_ACK), SENSOR_FAIL/SENSOR_OK on status transitions, HELLO_REJECTED, FATAL.
+  - The manual roles are unchanged without `--supervised`.
+- **4C, supervisor (`oc_role_supervisor`).** The startup sequence, deadlines, validation, logging and teardown below. `oc_spawn_timed` bounds every spawn.
+- **4D, end to end.** `tests/test_supervisor.c` runs the supervised SIMULATED pipeline into the real hub and the real `oc_store` (capture read-back PASS), plus the failure paths.
+
+**Startup sequence** (each step has a `CLOCK_MONOTONIC` deadline):
+1. Draw a nonzero `getrandom` session id. Allocate instances light=1, distance=2, then hub=3: reader identities exist before anything is authorized.
+2. Spawn the hub with `oc_spawn_timed` (`--spawn-timeout-ms`, default 2000). SPAWN is logged as "exec=ok (spawn success is not readiness)".
+3. Wait for hub process readiness: a heartbeat with state READY or DEGRADED passing the identity check (session, instance, spawn pid), within `--startup-timeout-ms` (default 10000).
+4. Send AUTHORIZE for each reader with fresh `auth_seq` values.
+   - An unacknowledged AUTHORIZE is re-sent every 500 ms with the same `auth_seq`; deadline `--ack-timeout-ms` (default 2000).
+   - An ACK counts only if it matches the pending request exactly (source, instance, `auth_seq`) and passes decode and identity; anything else is ACK_UNMATCHED and ignored.
+   - APPLIED or ALREADY authorizes; any other result is STARTUP_FAILED.
+5. Spawn each reader only after its own matching successful ACK.
+6. Wait for both readers' process readiness and both sources' data-pipeline recovery (SOURCE_UP, then FIRST_SAMPLE for the current instance), within `--startup-timeout-ms` from the last reader spawn. Then STARTUP_COMPLETE.
+   - SENSOR_VALID (from SOURCE_VALID) is logged but not required, so a LIVE session without working sensors does not pretend to be valid.
+
+**Startup failure** (any missed deadline, child exit, spawn failure, rejected authorization or protocol error):
+- STARTUP_FAILED with a reason; every child launched so far is torn down and reaped; exit 4.
+- Control EOF from a still-running child during startup gets a 200 ms grace (`OC_SUP_EOF_GRACE_MS`), so its exit status, not just the EOF, is the reported reason.
+- After startup, control EOF from a child that stays alive is reported once as DEGRADED `reason=control_eof` (the child is no longer supervised; it is killed at teardown). No deadline is left pending. A fresh-context review found that an earlier version kept an expired grace deadline in the poll timeout and spun at 100% CPU (reproduced: 200 ticks in 2 s). Fixed and covered by a regression test.
+
+**Validation before applying a message.**
+- Decode: framing, version, direction, role.
+- Identity: session, the child's current instance, its spawn pid.
+- State: nothing is applied from a child that is not RUNNING.
+- Hub events naming another reader instance are STALE_INSTANCE_EVENT and change nothing.
+- Heartbeats with a repeated or older `hb_seq` are ignored; gaps are counted.
+
+**Readiness vs recovery** (section 9f): process readiness = heartbeat READY/DEGRADED; data-pipeline recovery = PIPELINE_UP (FIRST_SAMPLE, any status, which establishes communication only); sensor recovery = SENSOR_VALID (an OK sample accepted by the hub). The supervisor keeps the three separate and logs each.
+
+**Backpressure, delivery and reconciliation.**
+- All control I/O is nonblocking.
+- A child that cannot send drops the heartbeat or event but still consumes its sequence number, so the supervisor counts the gap (`hb_gaps`, `ev_gaps` in HB_SUMMARY/SUMMARY).
+- Level state (child state, hub status bits) is repeated in every heartbeat, so it is never lost for longer than one period. The slice-4 supervisor records it (HB_SUMMARY, CHILD_STATE) but does **not** yet derive pipeline state from the hub's ACTIVE bits. A lost FIRST_SAMPLE can only make startup fail by deadline (`readers_not_ready`), never pass falsely. A lost SOURCE_DOWN leaves `pipeline`/`valid` stale until that child's CHILD_EXIT or another event. Reconciling from the bits is slice-5 work.
+- The supervisor re-sends an unacknowledged AUTHORIZE with the same `auth_seq`.
+- Nothing is queued in user space on either side.
+
+**Logging policy.**
+- **Fallback log lifecycle lines** (synced per line): SUPERVISOR_START, INSTANCES, SPAWN/SPAWN_FAILED, CHILD_READY, AUTHORIZE, AUTH_ACK/AUTH_REJECTED/ACK_UNMATCHED, SOURCE_UP, PIPELINE_UP, SENSOR_VALID, SENSOR_FAIL/OK, SOURCE_DOWN, STORE_RECOVER/STORE_FAIL, CHILD_EXIT (pid, `exit:N`/`signal:N`), DEGRADED (every cause), CONTROL_EOF, ID_MISMATCH (first 3 per child), STARTUP_COMPLETE/FAILED, SUPERVISOR_STOPPING, CHILD_STOP_REQUESTED, CHILD_KILLED, KILL_PENDING, SUPERVISOR_STOP.
+- **Routine heartbeats are not written one by one:** one HB_SUMMARY line per child every `--hb-log-ms` (default 60000).
+- **Rate limit:** 10 events/s with a burst of 64 (`OC_SUP_LOG_BURST`), so a normal startup (about 25 lifecycle lines) is never suppressed; suppressed events remain counted (SUPPRESSED lines, `log_suppressed=` in SUMMARY).
+- **SIGPIPE:** the supervisor blocks SIGPIPE for its own writes (signalfd setup) and sends with `MSG_NOSIGNAL`; the log protects its own stderr writes (section 9e). SIGCHLD is reset to SIG_DFL so nothing reaps behind `oc_spawn`'s back.
+
+**Teardown** (SIGTERM/SIGINT, `--lifetime-ms`, startup failure):
+1. Readers first: close their control channels (they observe EOF and send BYE), reap within `--teardown-ms` (default 3000).
+2. Then the hub the same way, so it reads the readers' BYEs first (hub log `SOURCE_DOWN ... reason=BYE`).
+3. SIGKILL whatever remains and wait `OC_SPAWN_KILL_WAIT_MS`.
+4. A child still alive after that (blocked in the kernel) is logged KILL_PENDING and left unreaped when the supervisor exits; init adopts it. This is the documented kernel-blocked exception.
+
+**`oc_spawn` blocking (carried forward from section 9d, resolved here).**
+- **The problem:** `oc_spawn` reads the exec-status pipe with no timeout, so a child stopped or blocked in the kernel before exec would stall the supervisor loop indefinitely.
+- **The remedy:** `oc_spawn_timed(path, argv, timeout_ms, ...)` waits with `poll` against one monotonic deadline (EINTR re-evaluated). On timeout it SIGKILLs the child and waits up to `OC_SPAWN_KILL_WAIT_MS` (1000 ms) for the status pipe to close, then reaps it (stage TIMEOUT, status set).
+- **If the child does not die in time,** it returns `-ETIMEDOUT` with the pid handed to the caller (KILL_PENDING; the supervisor never replaces such a child before `waitpid` confirms it).
+- **Bound on waiting:** at most spawn_timeout + 100 + 1000 ms per spawn. `oc_spawn` itself is unchanged; it is the same code with no deadline.
+- **Focused check after slice-4 approval.** The remaining blocking `waitpid` paths were inspected:
+  - after a failure record;
+  - on the REPORT path;
+  - after the status pipe closed.
+  A child that wrote its exec-failure record and was then stopped (or blocked in the kernel) before `_exit` held the timed spawn indefinitely; reproduced with a `--wrap=_exit` seam (the test hung until `timeout` killed it).
+  Every reap in timed mode is now deadline-aware:
+  1. wait on a `pidfd` (or a 10 ms check without one) until the spawn deadline (at least 100 ms after the record);
+  2. SIGKILL;
+  3. at most 1000 ms more.
+  If termination still cannot be confirmed, the original failure code is returned with the pid handed to the caller (KILL_PENDING). The supervisor now treats any spawn failure that returns a pid as KILL_PENDING.
+  Regression test: the stopped-after-report child returns in 301 ms (deadline 300) and is reaped; with SIGKILL swallowed, the pid is handed over and reaped by the test.
+- **Tests** (`--wrap=execv` stops the child before exec, `--wrap=kill` swallows SIGKILL): timeout honoured within ±0 ms in the run; 10 EINTRs neither extend nor shorten the deadline; KILL_PENDING hand-over; no descriptor or child left.
+
+**What is bounded and what is not.**
+- **Bounded waits:** startup phases, ACK wait, spawn, teardown, each `oc_runlog` critical line (500 ms).
+- **No unconditional latency bound is claimed.**
+  - The fallback log's per-line `fdatasync` is synchronous and unmeasured on the Pi's SD card **[MEASURE]**.
+  - System calls such as `fork` can block in the kernel.
+  - A child blocked in the kernel is KILL_PENDING (tracked, not waited for).
+
+**Tests.**
+- **`tests/test_ctl_chan.c`:** attach checks; both directions and the policy on each end; malformed, truncated (real length recorded), short and zero-length datagrams; a fatal version error with no further system calls; POLLHUP with data still queued; ECONNRESET draining; SIOCINQ failure; budgeted draining (24 datagrams exactly at three budgets; no recvmsg after EOF in 100 calls); backpressure (278 heartbeats queued before `-EAGAIN`, then counted drops, never blocking); EINTR/EIO; SCM_RIGHTS discarded.
+- **`tests/test_ctl_child.c`** (the test acts as the supervisor, with real `--supervised` processes; every message identity-checked):
+  - a reader with no hub: heartbeats every 200 ms, STARTING, `c1 + c2 == c0`, RSS > 0; exit 0 about 51 ms after control EOF while in reconnect backoff;
+  - every AUTHORIZE outcome with echoed fields, and SHUTDOWN for another instance ignored, for its own obeyed;
+  - the pipeline: SOURCE_UP / FIRST_SAMPLE / SOURCE_VALID per source with instances, per-source counts (light > distance), status bits, STORE_RECOVER, a reader leaving → SOURCE_DOWN(BYE) with its bit cleared and its count frozen;
+  - a reader before authorization → HELLO_REJECTED(NOT_READY) then connects;
+  - SENSOR_FAIL/SENSOR_OK with `--fault-every`;
+  - malformed input survived; a version error → FATAL event then exit 4;
+  - fd 3 not a socket or closed → exit 3.
+- **`tests/test_supervisor.c`:**
+  - **the supervised pipeline:**
+    - order: instances → hub spawn → hub ready → each AUTH_ACK before its reader's SPAWN → PIPELINE_UP → STARTUP_COMPLETE;
+    - one nonzero session in every line; children's command lines carry `--supervised` and never `--unsupervised-test` or instance flags; hub READY says `authz=SUPERVISOR`;
+    - CAPRESULT PASS with both sources stored and read back after reopen;
+    - 0 CPU ticks over 3 s of idle supervision; HB_SUMMARY lines only;
+    - SIGTERM teardown in about 50 ms, every child `exit:0` via control EOF, readers before the hub;
+  - **a reader killed after startup:** CHILD_EXIT `signal:9`, DEGRADED `reason=child_exit`, SOURCE_DOWN, no respawn, the supervisor's descriptor count down by one, exit 0 with `degraded=1`;
+  - **startup failures, each bounded and with everything reaped:**
+    - hub never ACKs (authorization_timeout, 851 ms with an 800 ms deadline);
+    - ACK with the wrong `auth_seq` (ACK_UNMATCHED, then timeout);
+    - ACK rejected (immediate);
+    - hub heartbeats with a wrong session or pid (hub_not_ready);
+    - a reader exits at once (two readers spawned, all reaped);
+    - the hub dies after the readers are spawned;
+    - child executable missing (`SPAWN_FAILED stage=EXEC errno=2`);
+  - **SIGTERM during startup;**
+  - **a hub that ignores control EOF and SIGTERM:** CHILD_KILLED after `--teardown-ms` 500, `hub=signal:9`, teardown 501 ms;
+  - **a running child that closes its control channel but stays alive** (fake proxy around the real reader): DEGRADED `reason=control_eof` exactly once, 0 CPU ticks over 2 s, CHILD_KILLED at teardown. With the bug restored the test fails (200 ticks, no DEGRADED line);
+  - **noise from the hub** (malformed, oversized, zero-length, a stale-instance event, an unsolicited ACK): counted and ignored, startup succeeds;
+  - **LIVE wiring on a host without sensors:** the readers exit 3 and STARTUP_FAILED is reported honestly. **No hardware was read; this is not hardware verification.**
+- **Targets:** `test-ctl` / `asan-ctl` / `memcheck-ctl` (codec + transport), `test-ctl-child` / `asan-ctl-child`, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (Valgrind traces the supervisor and every child it execs; 39 processes, 0 errors). All are part of `make test` / `make asan`.
+
+**Mutation checks (development machine).** 82 mutants:
+- **Transport:** 19, all detected.
+- **`oc_spawn_timed`:** 7, all detected.
+- **Child side** (`oc_role_ctl`, hub, reader): 8 + 13 + 8, 28 detected. One equivalent: clearing the hub's test authorizations in supervised mode, which the parser already forbids.
+- **Supervisor:** 17, 16 detected. One equivalent: the SIGCHLD-handler reap, duplicated by the per-iteration reap.
+- **Codec additions in slice 3 follow-up:** 4, all detected (section 9f).
+- **Rewritten:** five mutants first failed to compile and were rewritten (not counted until they built).
+- **Added assertions:** survivors that were real gaps got new assertions: the real oversized length; DEGRADED for every cause; the SIGKILL fallback; reader-first teardown.
+
+**Review (fresh context, Sonnet).**
+- **Confirmed and fixed:**
+  - MAJOR busy-spin after a running child's control EOF.
+  - MINOR: no DEGRADED for that case.
+  - MINOR: the reconciliation claim (docs corrected).
+  - NIT: a poll failure in RUNNING exited 0 (now 4).
+  - NIT: an older `ev_seq` inflated `ev_gaps` (now counted as stale).
+- **Plausible, carried forward:** lifecycle lines suppressed by a flapping sensor; `oc_spawn_timed`'s final `waitpid` after the status pipe closed is blocking. It is normally immediate, but a child entering uninterruptible sleep between closing its descriptors and becoming a zombie would hold it. This is documented, not bounded.
+
+**Fail-first record.** 4A, the timed spawn and 4B tests were run red first (183, 5 and initial failures respectively). The 4C/4D tests were written after the supervisor code; their first run had 6 failures, which exposed an imprecise startup-failure reason (fixed: the EOF grace above) and one test bug. The supervisor mutants are the red evidence for those tests.
+
+**Raspberry Pi.** Not run on the Pi. **Required:** `make test-spawn`, `make test-flog`, `make test-ctl`, `make test-ctl-child`, `make test-supervisor` on the Pi, and a measurement of the fallback log's `fdatasync` latency there before the supervisor's synchronous logging is accepted.
+
+**Carried forward.**
+- Restart policy, hang detection, KILL_PENDING handling during restart, and re-authorizing a restarted hub: slice 5.
+- SHUTDOWN with grace, parent death (`PR_SET_PDEATHSIG`), stronger shutdown tests: slice 6.
+- Data-plane DP-1/DP-2 (section 10): separate regression work.
+- A lifecycle-priority path in the fallback log, so a critical event is never suppressed. Today only the burst of 64 protects startup; in the running phase a flapping sensor (SENSOR_FAIL/OK) shares the token bucket with CHILD_EXIT and DEGRADED. Suppressed events are counted, but such a line could be suppressed (review finding, plausible).
+- Policy for repeated non-fatal decode errors and identity mismatches from a child (counted and logged today, never acted on).
 
 ## 10. Open low-level review items
 
