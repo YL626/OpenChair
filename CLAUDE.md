@@ -208,13 +208,11 @@ At least two mechanisms from CS370 Section 3.2 must be implemented by us,
 
 explicitly justified, and quantitatively measured.
 
-Current provisional selection: Mechanisms E + D.
+Selected: Mechanisms E + D, agreed by Alan and Kacper. The mechanism
 
-This direction was selected by the architecture lead and is pending
+mapping, justification and comparison experiments are recorded in
 
-Kacper's confirmation. Final confirmation and mechanism mapping will be
-
-recorded in DESIGN.md.
+DESIGN.md §2.
 
 ### Mechanism E — multi-process architecture
 
@@ -238,9 +236,7 @@ Requirements:
 
 - no orphaned file descriptors across restart
 
-### Second mechanism — D (provisional, pending Kacper's confirmation)
-
-D — custom storage layer
+### Mechanism D — custom storage layer
 
 - append-only log and/or ring buffer
 
@@ -252,9 +248,9 @@ D — custom storage layer
 
 Mechanism B (interrupt-driven input versus polling) was previously
 
-considered as the alternative. It is not part of the current
+considered as the alternative. It is not part of the implementation
 
-implementation plan unless the team changes the selection.
+plan unless the team changes the selection.
 
 Do not silently choose or replace a graded mechanism.
 
@@ -500,13 +496,17 @@ live-hardware soak cannot be satisfied by simulated input alone.
 
 ## Build and test commands
 
-The Makefile builds natively on Linux/WSL2 with GCC. The only program is a
+The Makefile builds natively on Linux/WSL2 with GCC. The single executable,
 
-scaffold CLI, not the application; passing targets verify the toolchain
+openchair, runs the --role processes (hub, light, distance) but is not yet
 
-and scaffold only, never hardware behavior.
+the assembled application. Passing targets verify host logic with
 
-Build (builds the scaffold application into build/plain/):
+SIMULATED or fake-I2C input only, never hardware behavior. README.md lists
+
+the per-module targets (test-multiproc, test-live, test-capture, ...).
+
+Build (builds openchair into build/plain/):
 
     make
 
@@ -622,27 +622,33 @@ Report distributions where required, not only averages.
 
 ## Ownership
 
-TODO once partner roles are finalized.
+Agreed ownership is recorded in DESIGN.md §7. Summary:
 
-Kacper M:
+Alan D (YL626):
 
-- first-author ownership:
+- ALS-PT19/ADS1115 light reader
 
-  - ...
+- sensor fusion, optical decoding, controller lookup
 
-Alan D:
+- Mechanism E: supervisor, IPC and control channels, restart policy,
 
-- first-author ownership:
+  fallback log, hub process loop
 
-  - ...
+Kacper M (kacperm37):
+
+- VL6180X distance reader
+
+- Mechanism D: oc_store implementation, layout, recovery, tests
 
 Shared:
 
-- integration
+- hardware integration, UI, evaluation, final integration
 
-- supervisor/interface where appropriate
+- architecture/design review
 
-- architecture review
+- the oc_sample and storage-interface contracts (each partner reviews
+
+  the side they consume)
 
 Ownership means first authorship and demo-day answerability,
 
@@ -829,20 +835,21 @@ forcing a diagnosis.
 
 ## Current unresolved decisions
 
-- confirmation of provisional mechanism pair E + D (pending Kacper; B was
-  previously considered and is not in the current plan)
-
 - final ALS-PT19 / ADS1115 sampling rate, gain, calibration, and optical-shroud geometry
 
 - final rechargeable power board / battery capacity / final physical power switch
 
-- final IPC mechanism
+- supervisor control-channel message format (the reader-to-hub data plane
+
+  is AF_UNIX SOCK_SEQPACKET and implemented; the fd-3 control channel is
+
+  designed in DESIGN.md but its messages are not yet defined — issue #16)
+
+- restart bounds and the supervisor's own restarter (DESIGN.md [REVIEW])
 
 - exact supported wheelchair/controller families for first release
 
 - confidence/rejection criteria
-
-- final process ownership between partners
 
 - final button-action mapping beyond the required UP / DOWN / ENTER controls
 

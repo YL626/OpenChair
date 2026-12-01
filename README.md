@@ -4,7 +4,7 @@ OpenChair is a handheld Raspberry Pi-based diagnostic reader for powered wheelch
 
 The software will decode supported, verified controller-specific patterns and show an understandable explanation. Unknown or unreliable readings must not produce an invented diagnosis; the device will instead offer retry or manual code entry. The product is designed to operate fully offline.
 
-> **Status: early development.** No sensor support, diagnostic logic, supervisor or real application exists yet. The repository contains project documentation, a working native Linux/WSL2 C23 build and test system, host-tested IPC/hub/reader modules, a CLI whose `--role` testing processes run a SIMULATED three-process demonstration (see below), and the `oc_store` storage library (Mechanism D) with its host-side tests. Everything is tested with synthetic or SIMULATED input only; `oc_store` is not yet integrated into the hub. Nothing has been run on the Raspberry Pi or with live sensors.
+> **Status: development (M3).** What exists: a native Linux/WSL2 C23 build and test system; the `oc_sample` codec and `AF_UNIX SOCK_SEQPACKET` IPC; the hub's receiver and per-source state machine; light (ADS1115) and distance (VL6180X) reader processes with SIMULATED and LIVE input backends; the `oc_store` storage library (Mechanism D), used by the hub's bounded capture mode; and two live bring-up probes. What does not exist yet: the supervisor (Mechanism E's process manager, issue #16), optical analysis and decoding, the UI, and the assembled application. All of it is tested on a host with synthetic, SIMULATED or fake-I2C input only. **No reading from a real sensor has been recorded in this repository.** Passing host tests is not hardware evidence.
 
 ## Target hardware
 
@@ -31,9 +31,10 @@ The software will decode supported, verified controller-specific patterns and sh
 |-----------|--------|
 | M0 | Repository setup verification is complete, subject to closing the remaining documentation and collaboration items. |
 | M1 | Project/problem memo received professor approval (5/5). The local memo has since been updated to reflect the current design. |
-| M2 | Detailed design and live hardware verification remain to be completed or verified. |
+| M2 | Design document written (`DESIGN.md`). Live hardware verification (issues #10–#13) remains to be completed. |
+| M3 | In progress. Both reader processes and the hub-to-`oc_store` capture path are host-tested (SIMULATED / fake-I2C only). LIVE capture evidence on the Pi is still required. |
 
-Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent storage) are provisionally selected, pending Kacper's confirmation and final mapping in `DESIGN.md`.
+Mechanisms **E** (multi-process isolation and supervision) and **D** (custom crash-consistent storage) are agreed by both partners; the mapping is in `DESIGN.md` §2.
 
 ## Repository structure
 
@@ -41,34 +42,33 @@ Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent stora
 .
 ├── CLAUDE.md             # team and development rules
 ├── PROBLEM.md            # problem memo
-├── DESIGN.md             # design document (currently empty)
+├── DESIGN.md             # design document (architecture, mechanisms, failure table, evaluation)
 ├── Makefile              # native Linux/WSL2 build and test targets (see below)
 ├── README.md
 ├── .gitignore
-├── src/                  # C23 systems implementation
-│   ├── main.c            # scaffold CLI (--version, --help); not the application
-│   ├── version.c         # scaffold version string
-│   ├── crc32.c           # CRC-32/IEEE
-│   ├── oc_store.c        # oc_store storage library (Mechanism D)
-│   └── oc_store_format.{c,h}  # oc_store on-disk byte layout (private)
-├── include/              # public/shared C headers
-│   ├── openchair_version.h
-│   ├── oc_crc32.h
-│   └── oc_store.h        # oc_store API [REVIEW]
+├── src/ + include/       # C23 systems core (headers in include/, one .c per module in src/)
+│   ├── main.c            # CLI entry: --version, --help, --role dispatch
+│   ├── oc_role*.c        # role option parsing and the hub / reader process loops
+│   ├── oc_sample.c       # oc_sample wire codec and message envelope
+│   ├── oc_ipc*.c         # SOCK_SEQPACKET transport, control-message codec, HELLO policy
+│   ├── oc_hub*.c         # hub receiver, per-source state machine, sequence accounting
+│   ├── oc_capture*.c     # M3 capture mode: hub samples into oc_store, read-back verification
+│   ├── oc_store*.c       # oc_store storage library (Mechanism D)
+│   ├── oc_ads1115.c, oc_light.c        # ADS1115 driver and light-reader adapter
+│   ├── oc_vl6180x.c, oc_distance.c     # VL6180X driver and distance-reader adapter
+│   ├── oc_i2c_linux.c, oc_reader_backend.c, oc_sim_source.c  # LIVE / SIMULATED input
+│   └── crc32.c, oc_backoff.c, oc_clock.c, oc_runlog.c, version.c  # shared helpers
 ├── docs/
-│   ├── IMPLEMENTATION_NOTES.md
-│   ├── oc_store.md       # storage format, sync policy, recovery, open decisions
-│   └── oc_store_tests.md # storage test map
+│   ├── IMPLEMENTATION_NOTES.md  # low-level detail behind DESIGN.md
+│   ├── oc_store.md, oc_store_tests.md  # storage format, recovery, test map
+│   ├── vl6180x.md        # distance reader and its live bring-up procedure
+│   └── light_probe.md    # light probe and its live bring-up procedure
 ├── tools/
 │   ├── distance_probe.c  # live VL6180X bring-up probe (make probe)
 │   └── light_probe.c     # live ADS1115/ALS-PT19 bring-up probe (make probe-light)
-├── tests/                # automated tests
-│   ├── test_smoke.c      # smoke test of the scaffold CLI
-│   ├── test_store.c      # oc_store functional tests
-│   ├── test_store_faults.c  # oc_store write/sync fault injection
-│   ├── test_store_kill.c    # oc_store fork + SIGKILL crash trials
-│   ├── test_util.h       # shared test helpers
+├── tests/                # unit tests, fault injection, multiprocess suites, fakes
 │   └── fixtures/         # simulated/replayed sensor data (empty)
+├── transcripts/          # raw Claude Code transcripts (milestone artifacts)
 ├── YL626/
 │   ├── PROMPTLOG.md
 │   └── REFLECTION.md
@@ -79,7 +79,7 @@ Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent stora
 
 ## Build and test
 
-The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The only program is a scaffold CLI (`openchair --version` / `--help`) whose purpose is to give the toolchain something real to build and test. It reads no sensors and produces no diagnoses.
+The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The single executable, `openchair`, offers `--version` / `--help` and the `--role` processes described below. It is not yet the application: there is no supervisor, analysis or UI, and it produces no diagnoses.
 
 | Target | Behavior |
 |--------|----------|
@@ -130,7 +130,7 @@ openchair --role help        # full option list, including the testing controls
 `openchair --role hub ... --capture-dir DIR [--capture-ms N]` persists the samples the hub accepts from both readers (a source that is silent for longer than `--capture-fresh-ms` inside the window fails the capture) into `oc_store`'s trace stream during a bounded window (default 60 s, hard maximum 600 s), then syncs, reads them back, closes, reopens and reads back again, and prints `CAPRESULT`/`CAPSRC`/`CAPRB`/`CAPSTORE`/`CAPLAT` lines (`PASS` or `FAIL` with named flags). `STORE_RECOVER` reports what recovery found when the store was opened.
 
 - `DIR` holds **persistent evidence** and must be an existing directory *separate from* `--runtime-dir` (the socket directory, which test cleanup deletes). The hub refuses overlapping paths, including via symlinks.
-- Everything here is **SIMULATED**. It exercises the same hub-to-`oc_store` path a LIVE capture will use, but it is **not M3 evidence**: M3 requires both real sensors on the Raspberry Pi. The VL6180X reader is not yet merged and the ADS1115 path is unverified on hardware.
+- Everything here is **SIMULATED**. It exercises the same hub-to-`oc_store` path a LIVE capture will use, but it is **not M3 evidence**: M3 requires both real sensors on the Raspberry Pi. Both readers exist and accept `--input live` (M3-B), but neither the ADS1115 nor the VL6180X path has been verified on hardware.
 - A storage failure does not stop sensing; every accepted-but-unstored sample is counted and the capture FAILS. The supervisor's fallback log does not exist yet; failures are reported on the structured stdout lines and stderr.
 - Testing controls (hub, only with `--unsupervised-test`): `--capture-segment-bytes`, `--capture-trace-segments`, `--test-fsize-limit` (real `RLIMIT_FSIZE`).
 
