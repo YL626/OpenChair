@@ -57,8 +57,22 @@
  *                   (sequence gaps, both sources, summed over instances),
  *                   c3 datagrams rejected (malformed, oversized, wrong type
  *                   for the state), c4 status bits: OC_CTL_HUB_LIGHT_ACTIVE (1),
- *                   OC_CTL_HUB_DISTANCE_ACTIVE (2), OC_CTL_HUB_STORE_FAILED (4);
- *                   every other bit 0. Rule: c4 <= 7.
+ *                   OC_CTL_HUB_DISTANCE_ACTIVE (2), OC_CTL_HUB_STORE_FAILED (4),
+ *                   OC_CTL_HUB_STORE_OK (8, S4.5D [REVIEW]: this hub instance
+ *                   opened and recovered the store and it has not failed),
+ *                   OC_CTL_HUB_LIGHT_VALID (16) / OC_CTL_HUB_DISTANCE_VALID
+ *                   (32) (S4.5D [REVIEW]: the latest sample the hub accepted
+ *                   for that source on its current connection had status OK,
+ *                   passed the hub's origin and age checks, and arrived within
+ *                   OC_HUB_ROLE_VALID_FRESH_NS); every other bit 0. Rule:
+ *                   c4 <= 63, and STORE_FAILED and STORE_OK are never both set.
+ *                   COMPATIBILITY: a decoder built before S4.5D rejects c4 > 7,
+ *                   so it would treat every newer hub heartbeat as malformed
+ *                   (the hub would be judged hung). This is acceptable only
+ *                   because every role in a session is the same executable;
+ *                   separately built or upgraded components need a protocol
+ *                   version bump (OC_CTL_VERSION) first. [REVIEW: Kacper] Every role in a session
+ *                   is the same executable, so no mixed-version peers exist.
  * c3 counts what the hub's receiver discarded (oc_hub_stats malformed +
  * oversized + violations, including connections that never sent HELLO); it
  * does NOT include samples refused for a duplicate or regressed seq or an
@@ -275,6 +289,9 @@
 #define OC_CTL_HUB_LIGHT_ACTIVE 1u
 #define OC_CTL_HUB_DISTANCE_ACTIVE 2u
 #define OC_CTL_HUB_STORE_FAILED 4u
+#define OC_CTL_HUB_STORE_OK 8u        /* S4.5D: the store is open and has not failed [REVIEW] */
+#define OC_CTL_HUB_LIGHT_VALID 16u    /* S4.5D: latest accepted LIGHT sample OK, checked, fresh [REVIEW] */
+#define OC_CTL_HUB_DISTANCE_VALID 32u /* S4.5D: latest accepted DISTANCE sample OK, checked, fresh [REVIEW] */
 
 /* EVENT flags. */
 #define OC_CTL_EVF_INJECTED 1u

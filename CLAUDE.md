@@ -728,6 +728,26 @@ For algorithmic or multi-file work, present a plan before implementation.
 
 For hardware bugs, reason from actual measurements.
 
+### Verification strategy (standing convention, adopted at S4 slice 5D)
+
+- Per slice or checkpoint: targeted fail-first tests for new behaviour,
+  the relevant regression suites (`make test`), ASan/UBSan (`make asan`)
+  and the module-level Valgrind targets the change touches.
+- The full multiprocess Valgrind run (`make memcheck-supervisor`, over an
+  hour) is batched at integration milestones (next: Slice 7), not
+  repeated every slice; run it earlier only when a change is
+  memory-relevant to the multiprocess paths.
+- A comprehensive mutation campaign and a fresh-context review run once
+  per slice group. After fixes, re-check only the affected mutants or
+  findings with targeted tests; do not repeat whole campaigns or reviews
+  unless a new significant defect warrants it.
+- Report exactly what ran on the final code: a check that ran on earlier
+  code, or that failed, is never reported as a pass. Distinguish
+  equivalent mutants from mutants that could not be verified
+  deterministically.
+- Record completed and deferred checks in the slice's
+  IMPLEMENTATION_NOTES section.
+
 
 
 ## Git / collaboration

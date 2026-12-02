@@ -413,31 +413,51 @@ static void maybe_reopen(struct oc_flog *l, bool mono_ok, uint64_t now)
 
 /* --------------------------------------------------------- suppression */
 
-/* Token bucket. Returns true if the event may be emitted. A failed clock
- * admits the event and leaves the bucket unchanged. */
-static bool admit(struct oc_flog *l, bool mono_ok, uint64_t now)
+/* Refills one bucket up to `now` (exact integer arithmetic, capped at burst). */
+static void refill(uint64_t *tokens, uint64_t *last, bool *have, uint32_t rate, uint32_t burst, uint64_t now)
+{
+    const uint64_t cap = (uint64_t)burst * TOKEN;   /* <= 1e6 * 1e9 = 1e15 */
+    if (!*have) {
+        *have = true;
+    } else if (now > *last) {
+        uint64_t dt = now - *last;
+        /* Time to refill an empty bucket completely. For any shorter dt,
+         * dt * rate < cap <= 1e15, so the product cannot overflow. */
+        uint64_t full_ns = cap / rate + 1u;
+        if (dt >= full_ns) {
+            *tokens = cap;
+        } else {
+            uint64_t add = dt * rate;
+            *tokens = (cap - *tokens < add) ? cap : *tokens + add;
+        }
+    }
+    *last = now > *last ? now : *last;
+}
+
+/* Token buckets. Returns true if the event may be emitted. A routine event
+ * takes a routine token. A critical event takes a critical token, or, if its
+ * own bucket is empty, borrows a routine token; a routine event never takes a
+ * critical token, so a routine flood cannot starve lifecycle evidence. A failed
+ * clock admits the event and leaves the buckets unchanged. */
+static bool admit(struct oc_flog *l, bool mono_ok, uint64_t now, bool critical)
 {
     if (!mono_ok)
         return true;
-    const uint64_t cap = (uint64_t)l->burst * TOKEN;   /* <= 1e6 * 1e9 = 1e15 */
-    if (!l->have_refill) {
-        l->have_refill = true;
-    } else if (now > l->last_refill_ns) {
-        uint64_t dt = now - l->last_refill_ns;
-        /* Time to refill an empty bucket completely. For any shorter dt,
-         * dt * rate < cap <= 1e15, so the product cannot overflow. */
-        uint64_t full_ns = cap / l->rate_per_s + 1u;
-        if (dt >= full_ns) {
-            l->tokens = cap;
-        } else {
-            uint64_t add = dt * l->rate_per_s;
-            l->tokens = (cap - l->tokens < add) ? cap : l->tokens + add;
-        }
-    }
-    l->last_refill_ns = now > l->last_refill_ns ? now : l->last_refill_ns;
-    if (l->tokens < TOKEN) {
+    refill(&l->tokens, &l->last_refill_ns, &l->have_refill, l->rate_per_s, l->burst, now);
+    refill(&l->crit_tokens, &l->crit_last_refill_ns, &l->crit_have_refill, l->crit_rate_per_s, l->crit_burst,
+           now);
+    uint64_t *bucket = nullptr;
+    if (critical && l->crit_tokens >= TOKEN)
+        bucket = &l->crit_tokens;
+    else if (l->tokens >= TOKEN)
+        bucket = &l->tokens;
+    if (bucket == nullptr) {
         l->st.suppressed_total++;
         l->st.suppressed_pending++;
+        if (critical) {
+            l->st.suppressed_critical_total++;
+            l->st.suppressed_critical_pending++;
+        }
         if (!l->sup_first_valid) {
             l->sup_first_ns = now;
             l->sup_first_valid = true;
@@ -445,7 +465,7 @@ static bool admit(struct oc_flog *l, bool mono_ok, uint64_t now)
         l->sup_last_ns = now;
         return false;
     }
-    l->tokens -= TOKEN;
+    *bucket -= TOKEN;
     return true;
 }
 
@@ -456,13 +476,15 @@ static void flush_suppressed(struct oc_flog *l)
     char msg[192];
     snprintf(msg, sizeof msg,
              "count=%" PRIu64 " first_mono=%" PRIu64 ".%09" PRIu64 " last_mono=%" PRIu64
-             ".%09" PRIu64 " total=%" PRIu64,
+             ".%09" PRIu64 " total=%" PRIu64 " critical=%" PRIu64 " critical_total=%" PRIu64,
              l->st.suppressed_pending, l->sup_first_ns / NS_PER_S, l->sup_first_ns % NS_PER_S,
-             l->sup_last_ns / NS_PER_S, l->sup_last_ns % NS_PER_S, l->st.suppressed_total);
+             l->sup_last_ns / NS_PER_S, l->sup_last_ns % NS_PER_S, l->st.suppressed_total,
+             l->st.suppressed_critical_pending, l->st.suppressed_critical_total);
     ensure_room(l);
     if (put_system_line(l, "SUPPRESSED", msg) == OC_FLOG_LOST)
         return;   /* keep it pending: the next SUPPRESSED line still accounts for it */
     l->st.suppressed_pending = 0;
+    l->st.suppressed_critical_pending = 0;
     l->sup_first_valid = false;
 }
 
@@ -486,7 +508,8 @@ int oc_flog_open(struct oc_flog *l, const struct oc_flog_cfg *cfg)
     }
     if (name[0] == '\0' || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
         return -EINVAL;
-    if (cfg->rate_per_s > OC_FLOG_MAX_RATE || cfg->burst > OC_FLOG_MAX_BURST)
+    if (cfg->rate_per_s > OC_FLOG_MAX_RATE || cfg->burst > OC_FLOG_MAX_BURST ||
+        cfg->critical_rate_per_s > OC_FLOG_MAX_RATE || cfg->critical_burst > OC_FLOG_MAX_BURST)
         return -EINVAL;
     if (strlen(name) + 3 > OC_FLOG_NAME_MAX)   /* room for ".N" and NUL */
         return -ENAMETOOLONG;
@@ -507,6 +530,8 @@ int oc_flog_open(struct oc_flog *l, const struct oc_flog_cfg *cfg)
     l->max_files = files;
     l->rate_per_s = cfg->rate_per_s ? cfg->rate_per_s : OC_FLOG_DEFAULT_RATE;
     l->burst = cfg->burst ? cfg->burst : OC_FLOG_DEFAULT_BURST;
+    l->crit_rate_per_s = cfg->critical_rate_per_s ? cfg->critical_rate_per_s : OC_FLOG_DEFAULT_CRIT_RATE;
+    l->crit_burst = cfg->critical_burst ? cfg->critical_burst : OC_FLOG_DEFAULT_CRIT_BURST;
     l->retry_ms = cfg->retry_ms ? cfg->retry_ms : OC_FLOG_DEFAULT_RETRY_MS;
     l->retry_cap_ms = cfg->retry_cap_ms ? cfg->retry_cap_ms : OC_FLOG_DEFAULT_RETRY_CAP_MS;
     if (l->retry_cap_ms < l->retry_ms)
@@ -521,10 +546,11 @@ int oc_flog_open(struct oc_flog *l, const struct oc_flog_cfg *cfg)
         l->clock.wall_ns = sys_wall;
     l->dir_fd = dfd;
     l->tokens = (uint64_t)l->burst * TOKEN;
+    l->crit_tokens = (uint64_t)l->crit_burst * TOKEN;
     uint64_t now;
     if (now_mono(l, &now)) {
-        l->last_refill_ns = now;
-        l->have_refill = true;
+        l->last_refill_ns = l->crit_last_refill_ns = now;
+        l->have_refill = l->crit_have_refill = true;
     }
     l->magic = FLOG_MAGIC;
     l->st.state = OC_FLOG_STATE_FAILED;   /* until the file is open */
@@ -559,7 +585,7 @@ int oc_flog_event(struct oc_flog *l, const struct oc_flog_event *ev)
     }
     uint64_t now = 0;
     bool mono_ok = now_mono(l, &now);
-    if (!admit(l, mono_ok, now))
+    if (!admit(l, mono_ok, now, ev->critical))
         return OC_FLOG_SUPPRESSED;
     maybe_reopen(l, mono_ok, now);
     flush_suppressed(l);
@@ -590,9 +616,10 @@ int oc_flog_close(struct oc_flog *l)
     snprintf(msg, sizeof msg,
              "file_lines=%" PRIu64 " stderr_lines=%" PRIu64 " lost_lines=%" PRIu64
              " suppressed_total=%" PRIu64 " file_fail=%" PRIu64 " stderr_fail=%" PRIu64
-             " rotations=%" PRIu64 " reopens=%" PRIu64 " invalid=%" PRIu64,
+             " rotations=%" PRIu64 " reopens=%" PRIu64 " invalid=%" PRIu64 " suppressed_critical=%" PRIu64,
              l->st.file_lines, l->st.stderr_lines, l->st.lost_lines, l->st.suppressed_total,
-             l->st.file_fail, l->st.stderr_fail, l->st.rotations, l->st.reopens, l->st.invalid);
+             l->st.file_fail, l->st.stderr_fail, l->st.rotations, l->st.reopens, l->st.invalid,
+             l->st.suppressed_critical_total);
     ensure_room(l);
     int r = put_system_line(l, "LOG_CLOSE", msg);
     int rc = r == OC_FLOG_FILE ? 0 : -(l->st.last_errno != 0 ? l->st.last_errno : EIO);

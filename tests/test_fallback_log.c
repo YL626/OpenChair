@@ -533,6 +533,79 @@ out:
     tu_rmrf(dir);
 }
 
+/* S4.5D: the critical class has its own bucket. A routine flood cannot take
+ * its tokens; a critical event may borrow a routine token when its own bucket
+ * is empty; both are bounded; SUPPRESSED reports the critical share. */
+static int emit_c(struct oc_flog *l, const char *ev, bool critical)
+{
+    struct oc_flog_event e = {.ev = ev, .comp = "t", .msg = "x", .critical = critical};
+    return oc_flog_event(l, &e);
+}
+
+static void t_critical_class(void)
+{
+    char dir[PATH_MAX] = "";
+    struct oc_flog l = {0};
+    REQUIRE(tu_mkdtemp(dir, sizeof dir) == 0);
+    struct fclock c = clk0();
+    struct oc_flog_cfg cfg = base_cfg(dir, &c);            /* routine: 10/s, burst 10 */
+    cfg.critical_rate_per_s = 1;
+    cfg.critical_burst = 5;
+    REQUIRE(oc_flog_open(&l, &cfg) == 0);
+    int file = 0, sup = 0;
+    for (int i = 0; i < 50; i++) {                         /* routine flood */
+        c.mono += 1000;
+        int r = emit_c(&l, "ROUTINE", false);
+        file += r == OC_FLOG_FILE;
+        sup += r == OC_FLOG_SUPPRESSED;
+    }
+    CHECK(file == 10 && sup == 40);
+    file = 0;
+    for (int i = 0; i < 5; i++) {                          /* critical: own bucket, untouched */
+        c.mono += 1000;
+        file += emit_c(&l, "CRITICAL", true) == OC_FLOG_FILE;
+    }
+    CHECK(file == 5);
+    c.mono += 1000;
+    CHECK(emit_c(&l, "CRITICAL_6", true) == OC_FLOG_SUPPRESSED);   /* both buckets empty */
+    struct oc_flog_stats st;
+    oc_flog_stats(&l, &st);
+    CHECK(st.suppressed_total == 41 && st.suppressed_critical_total == 1);
+    /* the first admitted critical event flushed the 40 routine ones */
+    CHECK(st.suppressed_pending == 1 && st.suppressed_critical_pending == 1);
+    /* +1 s: routine refills 10, critical 1. Critical uses its own token first,
+     * then borrows routine tokens; routine events never take critical ones. */
+    c.mono += 1000000000ull;
+    CHECK(emit_c(&l, "CRIT_A", true) == OC_FLOG_FILE);     /* own token (also flushes SUPPRESSED) */
+    CHECK(emit_c(&l, "CRIT_B", true) == OC_FLOG_FILE);     /* borrowed */
+    oc_flog_stats(&l, &st);
+    CHECK(st.suppressed_pending == 0 && st.suppressed_critical_pending == 0);
+    file = 0;
+    for (int i = 0; i < 20; i++)
+        file += emit_c(&l, "ROUTINE2", false) == OC_FLOG_FILE;
+    CHECK(file == 9);                                      /* 10 - 1 borrowed */
+    CHECK(emit_c(&l, "CRIT_C", true) == OC_FLOG_SUPPRESSED);
+    int n = read_lines(dir, "fallback.log", NULL);
+    int k = 0;
+    long sl[2] = {-1, -1};
+    for (int i = 0; i < n && k < 2; i++)
+        if (strstr(g_lines[i], " ev=SUPPRESSED ") != NULL)
+            sl[k++] = i;
+    REQUIRE(k == 2);
+    fprintf(stderr, "  %s\n  %s\n", g_lines[sl[0]], g_lines[sl[1]]);
+    CHECK(strstr(g_lines[sl[0]], "count=40 ") != NULL && strstr(g_lines[sl[0]], " total=40 critical=0 critical_total=0") != NULL);
+    CHECK(strstr(g_lines[sl[1]], "count=1 ") != NULL && strstr(g_lines[sl[1]], " total=41 critical=1 critical_total=1") != NULL);
+    CHECK(strstr(g_lines[sl[0] + 1], " ev=CRITICAL ") != NULL && strstr(g_lines[sl[1] + 1], " ev=CRIT_A ") != NULL);
+    CHECK(oc_flog_close(&l) == 0);
+    n = read_lines(dir, "fallback.log", NULL);
+    CHECK(strstr(g_lines[n - 2], " ev=SUPPRESSED ") != NULL &&
+          strstr(g_lines[n - 2], "count=12 ") != NULL && strstr(g_lines[n - 2], "total=53 critical=1 critical_total=2") != NULL);
+    CHECK(strstr(g_lines[n - 1], " ev=LOG_CLOSE ") != NULL && strstr(g_lines[n - 1], "suppressed_critical=2") != NULL);
+out:
+    (void)oc_flog_close(&l);
+    tu_rmrf(dir);
+}
+
 static void t_clock_failure(void)
 {
     char dir[PATH_MAX] = "";
@@ -1054,6 +1127,7 @@ static void t_defaults(void)
     REQUIRE(oc_flog_open(&l, &cfg) == 0);
     CHECK(l.max_file_bytes == OC_FLOG_DEFAULT_FILE_BYTES && l.max_files == OC_FLOG_DEFAULT_FILES);
     CHECK(l.rate_per_s == OC_FLOG_DEFAULT_RATE && l.burst == OC_FLOG_DEFAULT_BURST);
+    CHECK(l.crit_rate_per_s == OC_FLOG_DEFAULT_CRIT_RATE && l.crit_burst == OC_FLOG_DEFAULT_CRIT_BURST);
     CHECK(emit(&l, "REAL_CLOCK", "") == OC_FLOG_FILE);
     int n = read_lines(dir, OC_FLOG_DEFAULT_NAME, NULL);
     CHECK(n == 2 && strstr(g_lines[1], " mono=-") == NULL && strstr(g_lines[1], " wall=-") == NULL);
@@ -1170,6 +1244,12 @@ static void t_bucket_limits(void)
     struct oc_flog_cfg cfg = base_cfg(dir, &c);
     struct oc_flog_cfg b = cfg;
     b.rate_per_s = OC_FLOG_MAX_RATE + 1;
+    CHECK(oc_flog_open(&l, &b) == -EINVAL);
+    b = cfg;
+    b.critical_rate_per_s = OC_FLOG_MAX_RATE + 1;          /* S4.5D */
+    CHECK(oc_flog_open(&l, &b) == -EINVAL);
+    b = cfg;
+    b.critical_burst = OC_FLOG_MAX_BURST + 1;
     CHECK(oc_flog_open(&l, &b) == -EINVAL);
     b = cfg;
     b.burst = OC_FLOG_MAX_BURST + 1;
@@ -1678,6 +1758,7 @@ int main(void)
     RUN_T(t_sanitize_and_truncate);
     RUN_T(t_invalid_events);
     RUN_T(t_rate_limit_and_suppressed_accounting);
+    RUN_T(t_critical_class);
     RUN_T(t_clock_failure);
     RUN_T(t_rotation_and_disk_bound);
     RUN_T(t_existing_files_at_open);

@@ -31,6 +31,7 @@ struct src_acc {
 
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
+    bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
@@ -47,6 +48,9 @@ struct hub_run {
     uint64_t session_id;
     uint64_t lost[OC_SOURCE_DISTANCE + 1];   /* sequence gaps summed over every instance */
     bool last_ok[OC_SOURCE_DISTANCE + 1];    /* latest accepted sample on the connection was OK */
+    /* S4.5D: VALID heartbeat bits: latest accepted sample OK AND passed the checks, and when */
+    bool last_good[OC_SOURCE_DISTANCE + 1];
+    uint64_t good_ns[OC_SOURCE_DISTANCE + 1];
 };
 
 static uint64_t ev_now(struct hub_run *h)
@@ -115,6 +119,9 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
                                     i->instance);
         h->last_ok[i->source] = stv == OC_ST_OK;
     }
+    h->last_good[i->source] = i->sample->status == OC_ST_OK && !bad;   /* hub-side validity evidence */
+    if (h->last_good[i->source])
+        h->good_ns[i->source] = i->hub_rx_ns;
 }
 
 static void on_event(void *ctx, const struct oc_hub_event *e)
@@ -129,6 +136,8 @@ static void on_event(void *ctx, const struct oc_hub_event *e)
         (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_UP, 0, e->source, e->instance);
         break;
     case OC_HUB_EV_SOURCE_DOWN:
+        if (e->source >= OC_SOURCE_LIGHT && e->source <= OC_SOURCE_DISTANCE)
+            h->last_good[e->source] = false;   /* validity belongs to the closed connection */
         (void)oc_runlog_line(&h->log, "EVENT ev=SOURCE_DOWN src=%s inst=%u gen=%u reason=%s",
                              src_name(e->source), e->instance, e->generation, close_name(e->reason));
         (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_DOWN, 0,
@@ -410,6 +419,15 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
     }
     if (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0)
         c5[4] |= OC_CTL_HUB_STORE_FAILED;
+    else if (h->cap != nullptr && h->store_open)
+        c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
+    const uint64_t now = ev_now(h);
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available && h->last_good[s] &&
+            now >= h->good_ns[s] && now - h->good_ns[s] <= OC_HUB_ROLE_VALID_FRESH_NS)
+            c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_VALID : OC_CTL_HUB_DISTANCE_VALID;
+    }
 }
 
 static uint8_t hub_state(struct hub_run *h, const struct oc_hub *hub)
@@ -706,6 +724,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
             return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
         }
         emit_store_recover(&h, rc_dir, &srep, rc);      /* STORE_RECOVER or STORE_OPEN_FAILED */
+        h.store_open = rc == 0;
         if (o->test_fsize_limit != 0 && rc == 0) {
             /* Testing control: real EFBIG from the kernel. SIGXFSZ must not kill the hub. */
             struct sigaction ign = {.sa_handler = SIG_IGN};

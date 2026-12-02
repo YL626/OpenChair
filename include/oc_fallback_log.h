@@ -65,6 +65,9 @@
  * reopens happen at most once per retry delay (>= retry_ms, default 1 s).
  * At the defaults the sustained worst case is therefore about 2 x 10 = 20
  * lines/s (measured: 2008 lines in 100 s at 100 events/s offered), not 10.
+ * (S4.5D: "admitted events" includes the critical class: burst + rate_per_s
+ * x T becomes (burst + critical_burst) + (rate_per_s + critical_rate_per_s) x
+ * T; at the defaults the sustained worst case is about 2 x 15 = 30 lines/s.)
  * NOTICE lines go only to stderr (one per file-side failure). 
  *
  * ---- Rate limit ----
@@ -76,6 +79,22 @@
  * the destination, so stderr output is rate-limited the same way. If the
  * monotonic clock fails, the event is ADMITTED (an event is never lost to a
  * clock fault), printed with mono=-, and the bucket is left unchanged.
+ *
+ * ---- Priority (S4.5D) ----
+ * Events with `critical` set (lifecycle evidence: failures, kills,
+ * KILL_PENDING, EXHAUSTED, recovery, shutdown) have a SECOND bucket, capacity
+ * `critical_burst`, refilled at `critical_rate_per_s` (defaults 128 and 5/s).
+ * A critical event takes a critical token, or borrows a routine token when its
+ * own bucket is empty; a routine event never takes a critical token, so a
+ * routine flood (sensor errors, repeated warnings) cannot consume the critical
+ * budget. Both classes stay bounded: admitted events over T seconds are at
+ * most (burst + critical_burst) + (rate_per_s + critical_rate_per_s) x T.
+ * Critical events can still be suppressed when BOTH buckets are empty; that is
+ * counted separately (suppressed_critical_*, and critical= / critical_total= in
+ * SUPPRESSED, suppressed_critical= in LOG_CLOSE). Nothing is queued: an event
+ * is written now or counted as suppressed. Nothing here guarantees persistence
+ * when every output fails (LOST is counted); complete long-run evidence
+ * archival is a separate requirement (issue #43).
  *
  * ---- Files, rotation and the disk bound ----
  * `max_files` counts ALL files including the active one: <name> (active),
@@ -174,6 +193,8 @@
 #define OC_FLOG_DEFAULT_BURST 10u
 #define OC_FLOG_MAX_RATE 1000000u         /* rate_per_s upper bound (refill arithmetic) */
 #define OC_FLOG_MAX_BURST 1000000u        /* burst upper bound */
+#define OC_FLOG_DEFAULT_CRIT_RATE 5u      /* S4.5D critical class, events per second */
+#define OC_FLOG_DEFAULT_CRIT_BURST 128u   /* S4.5D critical class bucket capacity */
 #define OC_FLOG_DEFAULT_RETRY_MS 1000u
 #define OC_FLOG_DEFAULT_RETRY_CAP_MS 60000u
 
@@ -192,6 +213,8 @@ struct oc_flog_cfg {
     unsigned max_files;         /* total INCLUDING the active file; 0 = default; 2..9 */
     uint32_t rate_per_s;        /* 0 = default; <= OC_FLOG_MAX_RATE */
     uint32_t burst;             /* 0 = default; <= OC_FLOG_MAX_BURST */
+    uint32_t critical_rate_per_s; /* S4.5D critical class; 0 = default; <= OC_FLOG_MAX_RATE */
+    uint32_t critical_burst;    /* S4.5D critical class; 0 = default; <= OC_FLOG_MAX_BURST */
     uint32_t retry_ms;          /* reopen backoff start; 0 = default */
     uint32_t retry_cap_ms;      /* reopen backoff cap; 0 = default */
     uint64_t session_id;        /* printed as sess=; 0 allowed but breaks (sess, seq) uniqueness */
@@ -211,6 +234,7 @@ struct oc_flog_event {
     pid_t pid;                  /* subject pid; <= 0 prints "-" */
     bool injected;              /* describes a deliberately injected fault */
     const char *msg;            /* free text; NULL = "" */
+    bool critical;              /* S4.5D: lifecycle evidence (own budget; see "Priority") */
 };
 
 enum oc_flog_outcome {
@@ -234,6 +258,8 @@ struct oc_flog_stats {
     uint64_t lost_lines;        /* lines neither in a file nor on stderr */
     uint64_t suppressed_total;  /* events suppressed by the rate limit */
     uint64_t suppressed_pending;/* suppressed since the last SUPPRESSED line */
+    uint64_t suppressed_critical_total;   /* S4.5D: of suppressed_total, critical events */
+    uint64_t suppressed_critical_pending; /* S4.5D: of suppressed_pending, critical events */
     uint64_t file_fail;         /* file-side failures (each closes the fd) */
     uint64_t stderr_fail;       /* failed stderr writes */
     uint64_t rotations;
@@ -263,6 +289,9 @@ struct oc_flog {
     uint64_t tokens;            /* token bucket in units of 1e-9 token (exact refill) */
     uint64_t last_refill_ns;
     bool have_refill;
+    uint32_t crit_rate_per_s, crit_burst;   /* S4.5D critical class bucket */
+    uint64_t crit_tokens, crit_last_refill_ns;
+    bool crit_have_refill;
     uint64_t retry_at_ns;
     uint64_t sup_first_ns, sup_last_ns;
     bool sup_first_valid;

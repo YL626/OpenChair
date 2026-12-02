@@ -133,8 +133,12 @@ static bool heartbeat_ok(const struct oc_ctl_heartbeat *m)
     if (m->session_id == 0 || m->pid == 0 || m->pid > OC_CTL_MAX_PID)
         return false;
     const uint64_t *c = m->c;
-    if (m->role == OC_CTL_ROLE_HUB)   /* c4: status bits */
-        return c[4] <= (OC_CTL_HUB_LIGHT_ACTIVE | OC_CTL_HUB_DISTANCE_ACTIVE | OC_CTL_HUB_STORE_FAILED);
+    if (m->role == OC_CTL_ROLE_HUB) { /* c4: status bits; STORE_FAILED and STORE_OK exclude each other */
+        const uint64_t both = OC_CTL_HUB_STORE_FAILED | OC_CTL_HUB_STORE_OK;
+        return c[4] <= (OC_CTL_HUB_LIGHT_ACTIVE | OC_CTL_HUB_DISTANCE_ACTIVE | both | OC_CTL_HUB_LIGHT_VALID |
+                        OC_CTL_HUB_DISTANCE_VALID) &&
+               (c[4] & both) != both;
+    }
     /* Reader: sent + not sent <= attempted (written to avoid overflow), non-OK <= attempted. */
     return c[1] <= c[0] && c[2] <= c[0] - c[1] && c[3] <= c[0];
 }

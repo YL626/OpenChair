@@ -106,11 +106,15 @@
  * child exits (pid, status), degradation, stop. Routine heartbeats are NOT
  * written individually: they update memory, and one HB_SUMMARY line per child
  * is written every --hb-log-ms (default 60000). The log's rate limit is set
- * to 10 events/s with a burst of 256 (S4.5C; was 64) so a normal startup
- * (about 30 lifecycle events) and the recovery of several children (about 15
- * lines per failure, bounded by the restart budgets) are not suppressed;
- * suppressed events are still counted and reported by SUPPRESSED lines. There
- * is no priority path for critical lines yet (5D) [REVIEW].
+ * to two classes (S4.5D). ROUTINE lines (heartbeat summaries, SYSTEM_STATE,
+ * sensor/source events, rejected or stale messages, reconciliation notes):
+ * 10 events/s, burst 64. CRITICAL lines (failure, kill, KILL_PENDING,
+ * EXHAUSTED, recovery, re-authorization, startup, shutdown): their own bucket,
+ * 5 events/s, burst 128, and they may borrow routine tokens; a routine flood
+ * can never take critical tokens. Critical volume is bounded by the restart
+ * budgets (at most 5 counted failures per child per 10 minutes, about 15 lines
+ * each). Suppressed events are counted per class (SUPPRESSED critical=,
+ * LOG_CLOSE suppressed_critical=). [REVIEW] values.
  * stdout (oc_runlog): STARTUP_COMPLETE / STARTUP_FAILED and SUMMARY
  * (critical), STAT (routine, every --stat-ms).
  *
@@ -147,7 +151,9 @@
 #define OC_SUP_HB_LOG_MS 60000u
 #define OC_SUP_AUTH_RESEND_MS 500u
 #define OC_SUP_EOF_GRACE_MS 200u   /* control EOF -> wait this long for the exit status */
-#define OC_SUP_LOG_BURST 256u   /* S4.5C: recovery evidence; rate stays 10/s [REVIEW] */
+#define OC_SUP_LOG_BURST 64u    /* routine class (S4.5D: back from 256) */
+#define OC_SUP_LOG_CRIT_BURST 128u   /* S4.5D critical class [REVIEW] */
+#define OC_SUP_LOG_CRIT_RATE 5u      /* S4.5D critical class, per second [REVIEW] */
 #define OC_SUP_CRITICAL_MS 500
 
 struct oc_sup_opts {

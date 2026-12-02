@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "oc_ctl_msg.h"
 #include "oc_role_supervisor.h"
 
 #ifndef OPENCHAIR_BIN
@@ -1156,6 +1157,17 @@ static void e_hub_reauth_reconnect_and_stale_ack(void)
     long ra = line_with(f, "ev=RESTART_AUTHORIZE comp=light", "inst=5");
     CHECK(ra >= 0 && line_from(f, ra, "ev=SPAWN ", "inst=5") > ra);
     CHECK(line_with(f, "ev=REAUTHORIZED comp=light", NULL) < 0);
+    /* 5D.1: the hub applied the old light instance's authorization just before the
+     * reader died; dropping the pending ACK locally must not let old-instance data
+     * restore validity: nothing claims light's pipeline before the new spawn. */
+    long crash = line_with(f, "ev=RECOVERY_STATE comp=light", "reason=CRASH");
+    long sp5 = line_from(f, ra, "ev=SPAWN ", "inst=5");
+    long rec = line_from(f, crash, "ev=RECONCILED comp=light", "value=1");
+    long pup = line_from(f, crash, "ev=PIPELINE_UP comp=light", NULL);
+    CHECK(crash >= 0 && sp5 > crash);
+    CHECK(pup > sp5 && line_from(f, crash, "ev=PIPELINE_UP comp=light inst=5", NULL) == pup);   /* positive */
+    CHECK(rec < 0 || line_from(f, crash, "ev=RECONCILED comp=light inst=5", "value=1") == rec);
+    CHECK(line_from(f, crash, "ev=AUTH_ACK comp=light inst=1", NULL) < 0);   /* no ACK accepted for the dead one */
     free(f);
     CHECK(counted_for(&r, "light") == 1 && counted_for(&r, "distance") == 0 && counted_for(&r, "hub") == 1);
     CHECK(!gone(ds) && flog_count(&r, "ev=SPAWN ", "comp=distance") == 1);
@@ -1241,6 +1253,377 @@ static void e_shutdown_during_hub_recovery(void)
     if (failures != 0)
         dump(&r);
     stop_and_reap(&r, 1000);
+}
+
+/* ---- S4.5D: reconciliation, critical logging, protocol failures ---- */
+/* The fake hub proxy's drop lists name event codes numerically. */
+static_assert(OC_CTL_EV_SOURCE_DOWN == 5 && OC_CTL_EV_STORE_FAIL == 6 && OC_CTL_EV_STORE_RECOVER == 7 &&
+                  OC_CTL_EV_FIRST_SAMPLE == 9 && OC_CTL_EV_SOURCE_VALID == 11,
+              "update OC_FAKE_DROP_EVENTS lists");
+
+/* Starts with fake mode `mode` and NAME=VALUE environment pairs (NULL-ended). */
+static bool start_env(struct run *r, const char *mode, const char *const *extra, const char *const *env)
+{
+    for (int i = 0; env != NULL && env[i] != NULL; i += 2)
+        setenv(env[i], env[i + 1], 1);
+    bool ok = start(r, mode, extra);
+    for (int i = 0; env != NULL && env[i] != NULL; i += 2)
+        unsetenv(env[i]);
+    return ok;
+}
+
+/* 5D.1: the hub's SOURCE_DOWN is dropped. The light reader loses its
+ * connection (SIGUSR1 test control) and cannot reconnect (socket renamed away):
+ * the hub heartbeat's ACTIVE bit removes the stale pipeline and sensor claims;
+ * once the socket is back the reader reconnects and the claims are regained.
+ * The reader process is healthy throughout: nothing is counted. */
+static void e_reconcile_dropped_source_down(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "5", "OC_FAKE_APPEND", "light:--drop-conn-on-sigusr1", NULL};
+    if (!start_env(&r, "hub_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1"), 5000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    char sock[200], away[208];
+    snprintf(sock, sizeof sock, "%s/hub.sock", r.rt);
+    snprintf(away, sizeof away, "%s/hub.sock.away", r.rt);
+    CHECK(rename(sock, away) == 0);
+    CHECK(kill(lt, SIGUSR1) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=light", "fact=pipeline value=0"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=0 pipeline_d=1 valid_l=0 valid_d=1"), 3000);
+    CHECK(!flog_has(&r, "ev=SOURCE_DOWN comp=light", NULL));    /* the event really was dropped */
+    CHECK(rename(away, sock) == 0);
+    WAIT_FOR(flog_has(&r, "ev=REGAINED comp=light", "level=sensor after=reconnect"), 8000);
+    CHECK(!flog_has(&r, "ev=RECOVERED comp=light", NULL));   /* routine regain, not process recovery */
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1"), 3000);
+    CHECK(counted_for(&r, "light") == 0 && counted_for(&r, "hub") == 0 && !gone(lt));
+    finish(&r);
+}
+
+/* 5D.1: the hub's FIRST_SAMPLE, SOURCE_VALID and STORE_RECOVER events are all
+ * dropped, for the first hub and for its replacement. Startup still completes
+ * and every claim is reached from heartbeat evidence alone (ACTIVE bit + new
+ * samples after a confirmed authorization; fresh all-OK reader samples;
+ * STORE_OK bit); storage continues across the hub restart. */
+static void e_reconcile_dropped_pipeline_sensor_storage(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "1000", NULL};
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "7,9,11", NULL};
+    if (!start_env(&r, "hub_proxy_drop", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1 storage=ok complete"),
+             8000);
+    char *f = slurp(r.flog);
+    CHECK(line_with(f, "ev=PIPELINE_UP", NULL) < 0 && line_with(f, "ev=SENSOR_VALID", NULL) < 0);
+    CHECK(line_with(f, "ev=STORE_RECOVER", NULL) < 0);
+    CHECK(line_with(f, "ev=RECONCILED comp=light", "fact=pipeline value=1") >= 0);
+    CHECK(line_with(f, "ev=RECONCILED comp=distance", "fact=pipeline value=1") >= 0);
+    CHECK(line_with(f, "ev=RECONCILED comp=light", "fact=sensor value=1") >= 0);
+    CHECK(line_with(f, "ev=RECONCILED comp=distance", "fact=sensor value=1") >= 0);
+    CHECK(line_with(f, "ev=RECONCILED comp=hub", "fact=storage value=ok") >= 0);
+    free(f);
+    WAIT_FOR(out_has(&r, "CAPRESULT verdict=PASS", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGKILL) == 0);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=hub", "level=storage"), 5000);
+    char *o = NULL;
+    WAIT_FOR((free(o), o = slurp(r.out), count_lines(o, "CAPRESULT verdict=PASS", NULL) == 2), 20000);
+    free(o);
+    finish(&r);
+}
+
+/* 5D.1: STORE_FAIL is dropped; the hub's STORE_FAILED heartbeat bit still
+ * reports the storage failure (real EFBIG from RLIMIT_FSIZE). */
+static void e_reconcile_dropped_store_fail(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "6000", NULL};
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "6", "OC_FAKE_APPEND", "hub:--test-fsize-limit 10000", NULL};
+    if (!start_env(&r, "hub_proxy_drop", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=hub", "fact=storage value=failed"), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=failed partial"), 3000);
+    CHECK(!flog_has(&r, "ev=STORE_FAIL", NULL));
+    CHECK(counted_for(&r, "hub") == 0);                        /* a storage failure is not a process failure */
+    finish(&r);
+}
+
+/* 5D.2: a routine flood (the distance sensor alternates OK/fault every sample
+ * at 200 samples/s: SENSOR_FAIL, SENSOR_OK and DEGRADED lines far above the
+ * routine rate) does not consume the critical budget: a restart storm that
+ * ends EXHAUSTED and the supervisor's shutdown are fully evidenced, and the
+ * suppression is accounted (routine only). */
+static void e_critical_evidence_under_routine_flood(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "100", NULL};
+    const char *env[] = {"OC_FAKE_FROM_INSTANCE", "4", "OC_FAKE_APPEND", "distance:--fault-every 2 --period-ms 5",
+                         NULL};
+    if (!start_env(&r, "light_exit", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SUPPRESSED", NULL), 15000);      /* the routine budget is exhausted */
+    nap(500);
+    CHECK(kill(pid_on(&r, "ev=SPAWN ", "comp=light"), SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_EXHAUSTED", "comp=light"), 20000);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    char *f = slurp(r.flog);
+    CHECK(count_lines(f, "ev=RECOVERY_STATE comp=light", "counted=1") == 5);
+    CHECK(count_lines(f, "ev=CHILD_EXIT comp=light", NULL) == 5);
+    CHECK(count_lines(f, "ev=SPAWN comp=light", NULL) == 5);
+    CHECK(count_lines(f, "ev=RESTART_EXHAUSTED", "comp=light") == 1);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOPPING", NULL) >= 0 && line_with(f, "ev=SUPERVISOR_STOP ", NULL) >= 0);
+    CHECK(line_with(f, "ev=CHILD_EXIT comp=distance", "exit:0") >= 0 && line_with(f, "ev=CHILD_EXIT comp=hub", "exit:0") >= 0);
+    {
+        long last = -1;
+        for (long o = line_with(f, "ev=SUPPRESSED", NULL); o >= 0; o = line_from(f, o + 1, "ev=SUPPRESSED", NULL))
+            last = o;
+        CHECK(last >= 0 && line_from(f, last, "ev=SUPPRESSED", "critical_total=0") == last);
+    }
+    CHECK(line_with(f, "ev=LOG_CLOSE", "suppressed_critical=0") >= 0);
+    CHECK(line_with(f, "ev=LOG_CLOSE", "suppressed_total=0 ") < 0);   /* the flood really was suppressed */
+    free(f);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Review regression (5D, finding 1): a sensor that flaps (fault every 200th
+ * sample at 5 ms, i.e. once a second) while the hub's SOURCE_VALID events are
+ * lost loses and regains validity again and again through reconciliation
+ * (fresh all-OK samples). That is routine (RECONCILED / REGAINED), never
+ * critical process recovery (RECOVERED), and nothing is counted, so a flapping
+ * sensor cannot drain the critical budget. */
+static void e_flapping_sensor_is_routine(void)
+{
+    struct run r;
+    char app[64];                                               /* the sample period scales with the heartbeat */
+    snprintf(app, sizeof app, "distance:--fault-every 200 --period-ms %u", 5u * g_scale);
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "11", "OC_FAKE_APPEND", app, NULL};
+    if (!start_env(&r, "hub_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_count(&r, "ev=RECONCILED comp=distance", "fact=sensor value=1") >= 3, 15000 * g_scale);
+    /* every restored validity rests on the hub's fresh-valid evidence */
+    CHECK(flog_count(&r, "ev=RECONCILED comp=distance", "fact=sensor value=1") ==
+          flog_count(&r, "ev=RECONCILED comp=distance", "reason=hub_fresh_valid"));
+    CHECK(!flog_has(&r, "ev=RECOVERED comp=distance", NULL));
+    CHECK(counted_for(&r, "distance") == 0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=LOG_CLOSE", "suppressed_critical=0"));
+}
+
+/* 5D.3: sustained invalid traffic (a malformed datagram every 20 ms from a live
+ * light reader) is a protocol failure counted ONCE (FATAL), the owned pid is
+ * killed and a clean replacement recovers. Isolated invalid datagrams (one per
+ * second) are only counted. */
+static void e_sustained_invalid_traffic(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_TO_INSTANCE", "1", "OC_FAKE_GARBAGE_MS", "20", NULL};
+    if (!start_env(&r, "light_garbage", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    WAIT_FOR(flog_has(&r, "ev=PROTOCOL_VIOLATION comp=light", NULL), 10000);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_KILLED comp=light", "reason=FATAL"), 3000);
+    expect_replaced(&r, "light", lt, 4);
+    CHECK(counted_for(&r, "light") == 1 && flog_count(&r, "ev=PROTOCOL_VIOLATION", NULL) == 1);
+    finish(&r);
+
+    const char *env2[] = {"OC_FAKE_TO_INSTANCE", "1", "OC_FAKE_GARBAGE_MS", "1000", NULL};
+    if (!start_env(&r, "light_garbage", RECOVERY_OPTS, env2))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    nap(6000 * (int)g_scale);
+    CHECK(!flog_has(&r, "ev=PROTOCOL_VIOLATION", NULL) && counted_for(&r, "light") == 0);
+    finish(&r);
+    CHECK(last_value(&r, "ev=SUPERVISOR_STOP", NULL, " rx_bad=") >= 4);   /* isolated ones were counted */
+}
+
+/* 5D.3: complete channel draining cannot starve the others. A live light
+ * reader floods valid-but-stale duplicate heartbeats (400 per heartbeat);
+ * meanwhile distance and the hub are not judged hung, a killed distance reader
+ * is reaped, authorized and replaced, and SIGTERM still stops everything
+ * promptly. */
+static void e_drain_fairness_under_flood(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_FLOOD_AFTER_MS", "1500", "OC_FAKE_FLOOD_COPIES", "400", NULL};
+    if (!start_env(&r, "light_flood", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    nap(2500 * (int)g_scale);                                   /* the flood runs */
+    CHECK(kill(ds, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=distance", "level=sensor after=reader_restart"), 10000);
+    nap(1500 * (int)g_scale);
+    CHECK(counted_for(&r, "distance") == 1 && counted_for(&r, "light") == 0 && counted_for(&r, "hub") == 0);
+    CHECK(last_value(&r, "ev=HB_SUMMARY comp=light", NULL, " stale=") > 1000);   /* the flood was real */
+    uint64_t t0 = mono_ms();
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    fprintf(stderr, "  SIGTERM under flood: stopped in %llu ms\n", (unsigned long long)(mono_ms() - t0));
+    CHECK(exited_with(&r, 0) && mono_ms() - t0 < 5000u * g_scale);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* ---- S4.5D mutation-survivor regressions (targeted) ---- */
+
+/* Retirement: the hub replays the dead light instance's SOURCE_UP, FIRST_SAMPLE
+ * and SOURCE_VALID right after its SOURCE_DOWN, i.e. after the crash and before
+ * any replacement is authorized (backoff 3 s keeps that window open). They are
+ * stale (the instance is retired) and claim nothing, not even a log line. */
+static void e_retired_instance_events_after_crash(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "3000", NULL};
+    char delay[16];
+    snprintf(delay, sizeof delay, "%u", 300u * g_scale);      /* replay after the reap (review: no race) */
+    const char *env[] = {"OC_FAKE_REPLAY_DELAY_MS", delay, NULL};
+    if (!start_env(&r, "hub_proxy_stale_after_down", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=STALE_INSTANCE_EVENT", "event=FIRST_SAMPLE source=1 inst=1 current=1"), 5000);
+    expect_replaced(&r, "light", lt, 4);
+    char *f = slurp(r.flog);
+    long crash = line_with(f, "ev=RECOVERY_STATE comp=light", "reason=CRASH");
+    long ra = line_from(f, crash, "ev=RESTART_AUTHORIZE comp=light", NULL);
+    CHECK(crash >= 0 && ra > crash);
+    CHECK(line_from(f, crash, "ev=STALE_INSTANCE_EVENT", "event=SOURCE_VALID source=1 inst=1 current=1") > crash);
+    long pup = line_from(f, crash, "ev=PIPELINE_UP comp=light", NULL);
+    long sv = line_from(f, crash, "ev=SENSOR_VALID comp=light", NULL);
+    long su = line_from(f, crash, "ev=SOURCE_UP comp=light", NULL);
+    CHECK(pup > ra && sv > ra && su > ra);                       /* nothing for the dead instance */
+    free(f);
+    finish(&r);
+}
+
+/* Reconciliation needs NEW samples: a light reader that samples every 3 s,
+ * with FIRST_SAMPLE and SOURCE_VALID dropped. ACTIVE alone is not a pipeline;
+ * every pipeline restored from heartbeats shows at least one new sample. */
+static void e_reconcile_needs_new_samples(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "9,11", "OC_FAKE_APPEND", "light:--period-ms 3000", NULL};
+    if (!start_env(&r, "hub_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=light", "fact=pipeline value=1"), 8000);
+    CHECK(flog_count(&r, "ev=RECONCILED", "fact=pipeline value=1") ==
+          flog_count(&r, "ev=RECONCILED", "new_samples=+") );
+    CHECK(!flog_has(&r, "ev=RECONCILED", "new_samples=+0 "));
+    finish(&r);
+}
+
+/* Reconciliation needs the ACK: the replacement hub applies the survivors'
+ * re-authorizations at once but its ACKs are held 1.5 s; the readers reconnect
+ * and deliver samples meanwhile. Pipelines (FIRST_SAMPLE dropped) are restored
+ * only after the matching ACK. */
+static void e_reconcile_waits_for_ack(void)
+{
+    struct run r;
+    char ack[16], hold[16];
+    snprintf(ack, sizeof ack, "%u", 5000u * g_scale);
+    snprintf(hold, sizeof hold, "%u", 1500u * g_scale);
+    const char *ex[] = {"--restart-backoff-ms", "200", "--ack-timeout-ms", ack, NULL};
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "9,11", "OC_FAKE_HOLD_ACK_MS", hold, NULL};
+    if (!start_env(&r, "hub_proxy_drop", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_count(&r, "ev=REAUTHORIZED", NULL) == 2, 15000);
+    /* 2 pipeline reconciliations at startup (FIRST_SAMPLE dropped) + 2 after the hub restart */
+    WAIT_FOR(flog_count(&r, "ev=RECONCILED", "fact=pipeline value=1") >= 4, 8000);
+    char *f = slurp(r.flog);
+    long rh = line_with(f, "ev=RESTART_HUB", NULL);
+    for (int k = 0; k < 2; k++) {
+        const char *comp = k == 0 ? "comp=light" : "comp=distance";
+        char a[64], b[64];
+        snprintf(a, sizeof a, "ev=REAUTHORIZED %s", comp);
+        snprintf(b, sizeof b, "ev=RECONCILED %s", comp);
+        long ok = line_from(f, rh, a, NULL), rec = line_from(f, rh, b, "fact=pipeline value=1");
+        CHECK(ok > rh && rec > ok);                               /* never before the matching ACK */
+    }
+    free(f);
+    finish(&r);
+}
+
+/* A DEGRADED reader voids sensor validity even when its SENSOR_FAIL event is
+ * lost (a light proxy drops it); the sensor alternates fault/OK every sample. */
+static void e_reconcile_degraded_reader(void)
+{
+    struct run r;
+    /* Alternate fault/OK every sample at 200 ms (x scale): slow enough that the routine log
+     * budget is not flooded (a flood suppresses the routine RECONCILED notes this test reads). */
+    char app[64];
+    snprintf(app, sizeof app, "light:--fault-every 2 --period-ms %u", 200u * g_scale);
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "2", "OC_FAKE_APPEND", app, NULL};
+    if (!start_env(&r, "light_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=light", "fact=sensor value=0 reason=reader_degraded"), 10000);
+    CHECK(!flog_has(&r, "ev=SUPPRESSED", NULL));
+    CHECK(!flog_has(&r, "ev=SENSOR_FAIL comp=light", NULL));    /* the event really was lost */
+    CHECK(counted_for(&r, "light") == 0);
+    finish(&r);
+}
+
+/* Contract (5D focused check): sensor validity means the HUB accepted fresh OK
+ * samples from the current authorized instance, not that the reader is
+ * healthy. Here the light reader is healthy and sending OK samples, the hub's
+ * SOURCE_VALID events are lost, and the hub heartbeat never reports a fresh
+ * valid LIGHT sample (bit cleared by the proxy): validity must never be
+ * restored, while reader-side health is reported as ok separately. */
+static void e_validity_requires_hub_evidence(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "11", "OC_FAKE_CLEAR_HUB_BITS", "16", NULL};
+    if (!start_env(&r, "hub_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=distance", "fact=sensor value=1"), 8000);   /* control: distance ok */
+    nap(3000 * (int)g_scale);
+    CHECK(!flog_has(&r, "ev=RECONCILED comp=light", "fact=sensor value=1"));
+    CHECK(!flog_has(&r, "ev=SYSTEM_STATE", "valid_l=1"));
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=0 valid_d=1"));
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "reader_l=ok"));       /* reader health is not validity */
+    finish(&r);
+}
+
+/* Contract: validity established by a SOURCE_VALID event does not outlive the
+ * hub's evidence. After startup (events intact) the hub stops reporting a
+ * fresh valid LIGHT sample, with no SENSOR_FAIL or SOURCE_DOWN: validity is
+ * voided by reconciliation while the reader stays healthy. */
+static void e_stale_validity_expires(void)
+{
+    struct run r;
+    char after[16];
+    snprintf(after, sizeof after, "%u", 4000u * g_scale);
+    const char *env[] = {"OC_FAKE_CLEAR_HUB_BITS", "16", "OC_FAKE_CLEAR_AFTER_MS", after, NULL};
+    if (!start_env(&r, "hub_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SENSOR_VALID comp=light", NULL), 5000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=light", "fact=sensor value=0 reason=hub_no_fresh_valid_sample"), 10000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "valid_l=0 valid_d=1"), 3000);
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "reader_l=ok"));
+    CHECK(counted_for(&r, "light") == 0);
+    finish(&r);
 }
 
 /* The hub cannot come back (every replacement hub exits at once): its own
@@ -1364,6 +1747,7 @@ static void e_shutdown_no_restart(void)
     CHECK(line_from(f, stop, "ev=RECOVERY_STATE", "counted=1") < 0);
     CHECK(line_with(f, "ev=RECOVERY_STATE", "to=STOPPED") >= 0);
     CHECK(line_with(f, "ev=SUPERVISOR_STOP", "distance=exit:0") >= 0);
+    CHECK(line_from(f, stop, "ev=RECONCILED", NULL) < 0);          /* review: not during teardown */
     free(f);
     if (failures != 0)
         dump(&r);
@@ -1388,8 +1772,9 @@ static uint64_t mono_of(struct run *r, const char *a, const char *b)
 
 /* Review regression (5B): heartbeats that accumulate while the supervisor is
  * blocked in a deliberately delayed replacement spawn (test seam before exec).
- *  run 0: the healthy distance reader keeps heartbeating during a 4500 ms delay
- *         (more heartbeats than one read batch); once supervision resumes it
+ *  run 0: the healthy distance reader keeps heartbeating during a 9000 ms delay
+ *         (about 45 heartbeats: more than two 16-datagram read batches, the
+ *         amount one loop iteration reads without the full drain); once supervision resumes it
  *         must NOT be judged hung, killed or restarted: the newest queued
  *         heartbeat is read before any hang decision.
  *  run 1: distance is SIGSTOPped during the delay. Its queued heartbeats prove
@@ -1401,12 +1786,12 @@ static void e_heartbeats_queued_during_slow_spawn(void)
     for (int k = 0; k < 2; k++) {
         struct run r;
         g_sup_bin = g_abs_seam;
-        /* run 0: 4500 ms, so ~22 heartbeats (more than one 16-datagram read batch) queue up;
+        /* run 0: 9000 ms, so ~45 heartbeats (more than two 16-datagram read batches) queue up;
          * run 1: 1500 ms. */
         /* Every duration scales with the heartbeat period (200 ms x g_scale). */
         char delay[16], spto[16];
-        snprintf(delay, sizeof delay, "%u", (k == 0 ? 4500u : 1500u) * g_scale);
-        snprintf(spto, sizeof spto, "%u", 6000u * g_scale);
+        snprintf(delay, sizeof delay, "%u", (k == 0 ? 9000u : 1500u) * g_scale);
+        snprintf(spto, sizeof spto, "%u", 15000u * g_scale);
         const char *ex[] = {"--restart-backoff-ms", "200", "--spawn-timeout-ms", spto, "--test-child-exe",
                             g_abs_bin, NULL};
         setenv("OC_SEAM_EXEC_DELAY_MS", delay, 1);
@@ -1427,9 +1812,9 @@ static void e_heartbeats_queued_during_slow_spawn(void)
             nap(700 * (int)g_scale);      /* ~3 heartbeats queue unread before the stop */
             CHECK(kill(ds, SIGSTOP) == 0);
         }
-        WAIT_FOR(flog_has(&r, "ev=SPAWN ", "inst=4"), 7000);
+        WAIT_FOR(flog_has(&r, "ev=SPAWN ", "inst=4"), 12000);
         uint64_t ack = mono_of(&r, "ev=AUTH_ACK", "inst=4"), sp = mono_of(&r, "ev=SPAWN ", "inst=4");
-        CHECK(sp > ack && sp - ack >= (k == 0 ? 4400000000ull : 1400000000ull) * g_scale);   /* really blocked */
+        CHECK(sp > ack && sp - ack >= (k == 0 ? 8900000000ull : 1400000000ull) * g_scale);   /* really blocked */
         fprintf(stderr, "  run %d: replacement spawn blocked the supervisor for %llu ms\n", k,
                 (unsigned long long)((sp - ack) / 1000000u));
         if (k == 0) {
@@ -1561,6 +1946,19 @@ int main(void)
     RUN(e_hub_and_reader_simultaneous);
     RUN(e_hub_recovers_with_reader_exhausted);
     RUN(e_shutdown_during_hub_recovery);
+    RUN(e_reconcile_dropped_source_down);
+    RUN(e_reconcile_dropped_pipeline_sensor_storage);
+    RUN(e_reconcile_dropped_store_fail);
+    RUN(e_critical_evidence_under_routine_flood);
+    RUN(e_sustained_invalid_traffic);
+    RUN(e_drain_fairness_under_flood);
+    RUN(e_flapping_sensor_is_routine);
+    RUN(e_retired_instance_events_after_crash);
+    RUN(e_reconcile_needs_new_samples);
+    RUN(e_reconcile_waits_for_ack);
+    RUN(e_reconcile_degraded_reader);
+    RUN(e_validity_requires_hub_evidence);
+    RUN(e_stale_validity_expires);
     RUN(e_noise_is_ignored);
     RUN(e_live_without_hardware);
     if (failures != 0) {

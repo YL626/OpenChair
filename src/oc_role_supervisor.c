@@ -27,7 +27,12 @@
 
 #define MS_NS 1000000ull
 #define OC_SUP_SYSSTATE_MS 1000u  /* SYSTEM_STATE coalescing interval */
-#define OC_SUP_DRAIN_ROUNDS 64u   /* x16 datagrams: more than a socket buffer of heartbeats */
+#define OC_SUP_DRAIN_ROUNDS 64u
+/* S4.5D protocol-failure policy [REVIEW]: more than OC_SUP_INVALID_MAX invalid
+ * datagrams (malformed, oversized, wrong type/role, identity mismatch) from one
+ * child instance within OC_SUP_INVALID_WINDOW_MS is a FATAL protocol failure. */
+#define OC_SUP_INVALID_MAX 20u
+#define OC_SUP_INVALID_WINDOW_MS 10000u   /* x16 datagrams: more than a socket buffer of heartbeats */
 
 /* ======================= option parsing ======================= */
 
@@ -256,6 +261,12 @@ struct schild {
     const char *recovery_cause;         /* "reader_restart" or "hub_restart" */
     uint32_t restarts;                  /* replacement spawns attempted */
     uint64_t rx_bad_prev;               /* malformed/oversized/policy counts of earlier instances */
+    /* S4.5D */
+    uint64_t id_rejects_inst;           /* identity mismatches of the current instance */
+    uint64_t inv_base, inv_win_ns;      /* invalid-traffic window (fixed, per instance) */
+    bool have_prev_rhb;                 /* readers: previous validated heartbeat of this instance */
+    uint64_t prev_sent, prev_nonok, prev_rhb_ns;
+    const char *sensor_health;          /* readers: reader-side health from its heartbeat (not validity) */
 };
 
 struct ssource {
@@ -264,6 +275,12 @@ struct ssource {
     bool auth_sent, auth_ok;
     uint64_t auth_last_send_ns;
     bool up, pipeline, valid;           /* the hub's reports for `instance` (facts, not claims) */
+    /* S4.5D reconciliation */
+    uint32_t auth_hub_inst;             /* hub instance that ACKed the current authorization */
+    bool retired;                       /* the current instance's process failed: its data is stale */
+    bool have_base;                     /* hub per-source sample count baseline after the ACK */
+    uint64_t cnt_base;
+    uint64_t pipe_since_ns;             /* when the pipeline fact last became true */
 };
 
 struct sup {
@@ -293,6 +310,8 @@ struct sup {
     bool sysstate_pending;              /* a newer state waits for the coalescing interval */
     unsigned sysstate_mask;             /* claims/readiness bits of the last line written */
     enum oc_rec_state pre_stop[C_N];    /* each policy's state just before teardown stopped it */
+    uint32_t storage_logged_inst;       /* hub instance whose storage recovery was logged */
+    uint64_t reconciled;                /* facts changed by heartbeat evidence (events missing or late) */
 };
 
 static uint64_t now_ns(struct sup *s)
@@ -307,24 +326,62 @@ static struct schild *reader_of(struct sup *s, unsigned source)
     return source == OC_SOURCE_LIGHT ? &s->c[C_LIGHT] : &s->c[C_DIST];
 }
 
-/* One fallback-log line. `c` (may be NULL) supplies inst/pid. */
-static void logev(struct sup *s, const char *ev, const struct schild *c, const char *origin, bool injected,
-                  const char *fmt, ...)
+/* S4.5D: lifecycle evidence gets the fallback log's critical budget (its own
+ * bucket; routine lines can never take it): failure, kill, KILL_PENDING,
+ * EXHAUSTED, recovery, authorization of replacements, startup and shutdown.
+ * Every critical event is bounded by the restart budgets (at most 5 counted
+ * failures per child per 10 minutes) or happens once per run. Routine:
+ * heartbeat summaries, SYSTEM_STATE, sensor and source events, rejected or
+ * stale messages, reconciliation notes. */
+static bool critical_ev(const char *ev)
+{
+    static const char *const CRIT[] = {
+        "SUPERVISOR_START", "INSTANCES", "SPAWN", "SPAWN_FAILED", "CHILD_READY", "CHILD_EXIT",
+        "CHILD_KILLED", "KILL_PENDING", "KILL_SKIPPED", "REAP_ERROR", "STARTUP_COMPLETE", "STARTUP_FAILED",
+        "RECOVERY_STATE", "RESTART_AUTHORIZE", "RESTART_HUB", "RESTART_DEFERRED", "RESTART_EXHAUSTED",
+        "RECOVERED", "REAUTHORIZE", "REAUTHORIZED", "HUB_AUTH_FAILURE", "AUTHORIZE", "AUTH_ACK",
+        "AUTH_REJECTED", "CONTROL_EOF", "CONTROL_PROTOCOL_ERROR", "PROTOCOL_VIOLATION", "CHILD_FATAL",
+        "SUPERVISOR_STOPPING", "CHILD_STOP_REQUESTED", "SUPERVISOR_STOP"};
+    for (size_t i = 0; i < sizeof CRIT / sizeof CRIT[0]; i++)
+        if (strcmp(ev, CRIT[i]) == 0)
+            return true;
+    return false;
+}
+
+static void vlogev(struct sup *s, const char *ev, const struct schild *c, const char *origin, bool injected,
+                   bool critical, const char *fmt, va_list ap)
 {
     if (!s->log_open)
         return;
     char msg[400];
-    va_list ap;
-    va_start(ap, fmt);
     vsnprintf(msg, sizeof msg, fmt, ap);
-    va_end(ap);
     struct oc_flog_event e = {.ev = ev, .comp = c != nullptr ? c->name : "supervisor",
                               .kind = "SYSTEM", .origin = origin != nullptr ? origin : "NONE",
                               .has_instance = c != nullptr,   /* allocated before spawn */
                               .instance = c != nullptr ? c->instance : 0,
                               .pid = c != nullptr ? c->sp.pid : getpid(), .injected = injected,
-                              .msg = msg};
+                              .msg = msg, .critical = critical};
     (void)oc_flog_event(&s->log, &e);
+}
+
+/* One fallback-log line. `c` (may be NULL) supplies inst/pid. */
+static void logev(struct sup *s, const char *ev, const struct schild *c, const char *origin, bool injected,
+                  const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vlogev(s, ev, c, origin, injected, critical_ev(ev), fmt, ap);
+    va_end(ap);
+}
+
+/* As logev with an explicit class (DEGRADED: critical for process failures,
+ * routine for sensor/source/storage reports that a flapping sensor repeats). */
+static void logev_class(struct sup *s, const char *ev, const struct schild *c, bool critical, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vlogev(s, ev, c, nullptr, false, critical, fmt, ap);
+    va_end(ap);
 }
 
 static void status_text(int st, char *buf, size_t cap)
@@ -355,9 +412,13 @@ static void mark_degraded(struct sup *s, const char *why, const struct schild *c
 {
     if (s->stopping)
         return;
-    /* Every cause is evidence (rate-limited by the log), not only the first. */
-    logev(s, "DEGRADED", c, nullptr, false, "reason=%s first=%d restart=%s", why, !s->degraded,
-          c != nullptr && c->rec_on ? "policy" : "not-implemented(slice-5C)");
+    /* Every cause is evidence (rate-limited by the log), not only the first. Sensor, source and
+     * storage reports are routine (a flapping sensor repeats them); everything else is a process
+     * failure and critical. */
+    const bool routine = strcmp(why, "sensor_fail") == 0 || strcmp(why, "source_down") == 0 ||
+                         strcmp(why, "store_fail") == 0;
+    logev_class(s, "DEGRADED", c, !routine || !s->degraded, "reason=%s first=%d restart=%s", why, !s->degraded,
+                c != nullptr && c->rec_on ? "policy" : "not-implemented");
     s->degraded = true;
 }
 
@@ -437,6 +498,10 @@ static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m);
 static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, uint64_t now);
 static void sync_claims(struct sup *s, struct schild *c, uint64_t now);
 static void hub_auth_failure(struct sup *s, struct schild *r, const char *why, uint64_t now);
+static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint64_t now);
+static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ctl_heartbeat *h, uint64_t now);
+static bool rec_live(const struct schild *c);
+static const char *storage_tok(enum storage st);
 
 struct msg_ctx {
     struct sup *s;
@@ -530,8 +595,8 @@ static bool current_instance(struct sup *s, unsigned source, uint64_t inst, cons
 {
     if (source < OC_SOURCE_LIGHT || source > OC_SOURCE_DISTANCE)
         return false;
-    if (inst == s->src[source].instance)
-        return true;
+    if (inst == s->src[source].instance && !s->src[source].retired)
+        return true;                      /* retired: that instance's process failed (5D.1) */
     s->stale_events++;
     logev(s, "STALE_INSTANCE_EVENT", &s->c[C_HUB], nullptr, false, "event=%s source=%u inst=%llu current=%u",
           what, source, (unsigned long long)inst, s->src[source].instance);
@@ -572,8 +637,6 @@ static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_he
         logev(s, "CHILD_STATE", c, nullptr, false, "state=%s (was %s)", state_tok(h->state),
               state_tok(c->last_state));
     c->last_state = h->state;
-    if (c->source == 0 && s->storage != STG_NA && (h->c[4] & OC_CTL_HUB_STORE_FAILED) != 0)
-        s->storage = STG_FAILED;
     if (c->rec_on) {
         /* Process readiness only: DEGRADED (e.g. a failed sensor) is still a working process.
          * Liveness is the heartbeat's GENERATION time (h->mono_ns, the child's CLOCK_MONOTONIC),
@@ -582,6 +645,12 @@ static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_he
         rec_apply(s, c, oc_rec_heartbeat_at(&c->rec, c->last_hb_ns, h->mono_ns, h->instance, working),
                   c->last_hb_ns);
         sync_claims(s, c, c->last_hb_ns);
+    }
+    if (c->rec_on && c->st == CS_RUNNING && !s->stopping) {   /* S4.5D.1: level state corrects lost events */
+        if (c->source == 0)
+            reconcile_hub(s, h, c->last_hb_ns);
+        else
+            reconcile_reader(s, c, h, c->last_hb_ns);
     }
 }
 
@@ -610,6 +679,8 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
         break;
     case OC_CTL_EV_FIRST_SAMPLE:
         if (current_instance(s, src, e->arg1, "FIRST_SAMPLE")) {
+            if (!s->src[src].pipeline)
+                s->src[src].pipe_since_ns = now_ns(s);
             s->src[src].pipeline = true;
             logev(s, "PIPELINE_UP", reader_of(s, src), s->origin_tok, inj,
                   "data-pipeline recovery: first sample at the hub status=%u%s", x,
@@ -660,10 +731,12 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
               (unsigned long long)(e->arg1 >> 32));
         if (c->source == 0 && s->storage != STG_NA) {
             s->storage = STG_OK;          /* the current hub instance opened and recovered the store */
-            if (c->restarts > 0 && s->ph == PH_RUNNING)
+            if (c->restarts > 0 && s->ph == PH_RUNNING && s->storage_logged_inst != c->instance) {
+                s->storage_logged_inst = c->instance;
                 logev(s, "RECOVERED", c, nullptr, inj,
                       "level=storage (store reopened and recovered by the replacement hub; records_kept=%llu)",
                       (unsigned long long)e->arg0);
+            }
         }
         break;
     case OC_CTL_EV_FATAL:
@@ -697,6 +770,8 @@ static void on_ack(struct sup *s, const struct oc_ctl_authorize_ack *a)
     }
     if (a->result == OC_CTL_AUTH_APPLIED || a->result == OC_CTL_AUTH_ALREADY) {
         p->auth_ok = true;
+        p->auth_hub_inst = s->c[C_HUB].instance;   /* reconciliation trusts THIS hub instance only */
+        p->have_base = false;
         logev(s, "AUTH_ACK", reader_of(s, a->source), nullptr, false, "auth_seq=%u result=%s", a->auth_seq,
               a->result == OC_CTL_AUTH_APPLIED ? "APPLIED" : "ALREADY");
         return;
@@ -723,6 +798,7 @@ static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m)
     enum oc_ctl_identity id = oc_ctl_identity_check(m, s->session, c->instance, (uint32_t)c->sp.pid);
     if (id != OC_CTL_ID_OK) {
         c->id_rejects++;
+        c->id_rejects_inst++;
         if (c->id_rejects <= 3)
             logev(s, "ID_MISMATCH", c, nullptr, false, "type=%s identity=%d (ignored)",
                   oc_ctl_type_name(m->type), (int)id);
@@ -816,6 +892,7 @@ static void hub_failed(struct sup *s, uint64_t now)
         struct schild *r = reader_of(s, k);
         p->up = p->pipeline = p->valid = false;
         p->auth_ok = p->auth_sent = false;    /* a late ACK from the dead hub is unmatched */
+        p->have_base = false;
         if (r->rs == RS_NONE && rec_live(r))
             r->rs = RS_REAUTH;                /* same pid and instance, new hub */
         r->want_pipe_log = r->want_sensor_log = rec_live(r) || r->rs != RS_NONE;
@@ -832,10 +909,11 @@ static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, u
         c->ready = false;                 /* old readiness and sensor state are void */
         if (c->source != 0) {
             s->src[c->source].up = s->src[c->source].pipeline = s->src[c->source].valid = false;
-            if (c->rs == RS_REAUTH) {     /* its pending re-authorization is void: a late ACK is unmatched */
+            s->src[c->source].retired = true;   /* events naming this instance are stale from now on */
+            s->src[c->source].auth_ok = s->src[c->source].auth_sent = false;   /* a late ACK is unmatched */
+            s->src[c->source].have_base = false;
+            if (c->rs == RS_REAUTH)       /* its pending re-authorization is void */
                 c->rs = RS_NONE;
-                s->src[c->source].auth_sent = s->src[c->source].auth_ok = false;
-            }
         } else {
             hub_failed(s, now);
         }
@@ -882,14 +960,18 @@ static void sync_claims(struct sup *s, struct schild *c, uint64_t now)
     (void)oc_rec_sensor(&c->rec, now, p->instance, p->valid);
     if (s->ph != PH_RUNNING)
         return;
+    /* RECOVERED (critical) follows a counted process failure (reader or hub restart);
+     * REGAINED (routine) follows a connection or sensor loss of a healthy process, which a
+     * flapping sensor can repeat without bound (review finding, 5D). */
+    const char *ev = c->recovery_cause != nullptr && strcmp(c->recovery_cause, "reconnect") == 0 ? "REGAINED" : "RECOVERED";
     if (c->want_pipe_log && c->rec.pipeline) {
         c->want_pipe_log = false;
-        logev(s, "RECOVERED", c, s->origin_tok, false, "level=pipeline after=%s (hub SOURCE_UP + FIRST_SAMPLE)",
+        logev(s, ev, c, s->origin_tok, false, "level=pipeline after=%s (hub SOURCE_UP + FIRST_SAMPLE)",
               c->recovery_cause);
     }
     if (c->want_sensor_log && c->rec.sensor_valid) {
         c->want_sensor_log = false;
-        logev(s, "RECOVERED", c, s->origin_tok, false, "level=sensor after=%s (hub SOURCE_VALID)",
+        logev(s, ev, c, s->origin_tok, false, "level=sensor after=%s (hub SOURCE_VALID or fresh samples)",
               c->recovery_cause);
     }
 }
@@ -909,6 +991,10 @@ static void reset_instance(struct schild *c)
     c->last_hb_ns = 0;
     c->wstatus = 0;
     c->eof_ns = 0;
+    c->id_rejects_inst = 0;
+    c->inv_base = c->inv_win_ns = 0;
+    c->have_prev_rhb = false;
+    c->sensor_health = nullptr;
 }
 
 /* Spawn the replacement now (hub: at once; reader: after its ACK) and report. */
@@ -968,6 +1054,8 @@ static void begin_replacement(struct sup *s, struct schild *c, uint64_t now)
     c->sp.pid = -1;                       /* the old process is reaped: nothing below names it */
     c->instance = p->instance = s->next_instance++;
     p->up = p->pipeline = p->valid = false;
+    p->retired = false;
+    p->have_base = false;
     p->auth_seq = s->next_auth_seq++;
     p->auth_sent = p->auth_ok = false;
     c->rs = RS_AUTH_WAIT;
@@ -1028,6 +1116,36 @@ static bool auth_step(struct sup *s, struct schild *c, uint64_t now)
     return false;
 }
 
+/* S4.5D.3: protocol failures. An isolated malformed, oversized or misdirected
+ * datagram or identity mismatch is counted and ignored (rx_bad / id_rejects).
+ * More than OC_SUP_INVALID_MAX of them from one instance within a fixed
+ * OC_SUP_INVALID_WINDOW_MS window is sustained invalid traffic: one counted
+ * FATAL failure (the policy ignores further reports once the child is being
+ * killed, so the same process is never counted twice). A wrong protocol
+ * version is fatal at once (service_child). Stale identities (an older
+ * instance's events) and repeated or older sequence numbers are not invalid:
+ * they are expected around restarts and are only counted. */
+static void invalid_traffic_check(struct sup *s, struct schild *c, uint64_t now)
+{
+    if (c->st != CS_RUNNING || !rec_live(c))
+        return;
+    const uint64_t inv = c->ch.st.rx_malformed + c->ch.st.rx_oversized + c->ch.st.rx_policy + c->id_rejects_inst;
+    if (c->inv_win_ns == 0 || now - c->inv_win_ns >= (uint64_t)OC_SUP_INVALID_WINDOW_MS * MS_NS) {
+        c->inv_win_ns = now;
+        c->inv_base = inv;
+        return;
+    }
+    if (inv - c->inv_base <= OC_SUP_INVALID_MAX)
+        return;
+    logev(s, "PROTOCOL_VIOLATION", c, nullptr, false,
+          "invalid=%llu within %u ms (malformed=%llu oversized=%llu policy=%llu id_rejects=%llu); limit %u",
+          (unsigned long long)(inv - c->inv_base), OC_SUP_INVALID_WINDOW_MS,
+          (unsigned long long)c->ch.st.rx_malformed, (unsigned long long)c->ch.st.rx_oversized,
+          (unsigned long long)c->ch.st.rx_policy, (unsigned long long)c->id_rejects_inst, OC_SUP_INVALID_MAX);
+    c->inv_base = inv;
+    rec_apply(s, c, oc_rec_fatal(&c->rec, now, c->instance), now);
+}
+
 /* Once per loop iteration for each child (RUNNING phase, not stopping).
  * Returns true if it spawned a replacement: the caller then services every
  * channel (poll timeout 0) before any further policy tick. */
@@ -1052,6 +1170,7 @@ static bool child_step(struct sup *s, struct schild *c, uint64_t now)
             rec_apply(s, c, oc_rec_control_eof(&c->rec, now), now);
         }
     }
+    invalid_traffic_check(s, c, now);
     s->spawned_now = false;
     if (c->source != 0 && (c->rs == RS_AUTH_WAIT || c->rs == RS_REAUTH) && auth_step(s, c, now))
         return true;
@@ -1108,6 +1227,14 @@ static void rec_adopt_initial(struct sup *s, struct schild *c, uint64_t now)
     c->rec_on = true;
 }
 
+/* Reader-side sensor health, distinct from (hub-validated) measurement availability. */
+static const char *reader_health(const struct schild *c)
+{
+    if (!rec_live(c))
+        return "down";
+    return c->sensor_health != nullptr ? c->sensor_health : "starting";
+}
+
 static const char *storage_tok(enum storage st)
 {
     switch (st) {
@@ -1156,7 +1283,130 @@ static void system_state(struct sup *s, uint64_t now)
     const bool full = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
                       l->rec.pipeline && d->rec.pipeline && l->rec.sensor_valid && d->rec.sensor_valid &&
                       (s->storage == STG_OK || s->storage == STG_NA);
-    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false, "%s %s", cur, full ? "complete" : "partial");
+    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false, "%s %s reader_l=%s reader_d=%s", cur,
+          full ? "complete" : "partial", reader_health(l), reader_health(d));
+}
+
+
+/* ======================= reconciliation (S4.5D.1) ======================= */
+/* Level state repeated in every validated heartbeat corrects lost or late
+ * events. Rules (claims are never resurrected for a stale instance):
+ *  - hub ACTIVE bit clear      -> that source's pipeline and sensor facts are
+ *                                 void (a lost SOURCE_DOWN).
+ *  - pipeline restored only if: ACTIVE bit set, the CURRENT instance's
+ *    authorization was ACKed by THIS hub instance, the instance is not
+ *    retired, and the hub's per-source sample count has RISEN since a baseline
+ *    taken from the first hub heartbeat after that ACK (a lost FIRST_SAMPLE).
+ *    The hub's control channel is FIFO, so every heartbeat after the ACK
+ *    reflects the authorization, which closed any older connection.
+ *  - sensor validity restored only from FRESH evidence: between two
+ *    consecutive reader heartbeats, both received after the pipeline was
+ *    confirmed, the reader is READY, sent more samples, and none was non-OK
+ *    (a lost SOURCE_VALID). A DEGRADED reader voids validity (a lost
+ *    SENSOR_FAIL). Cumulative counters are only ever compared as deltas.
+ *  - storage: STORE_FAILED bit -> failed; STORE_OK bit -> ok (a lost
+ *    STORE_RECOVER / STORE_FAIL); neither -> unknown. Only the current hub
+ *    instance's heartbeats are accepted (identity check), so an older hub's
+ *    storage state cannot return. */
+
+static void reconcile_note(struct sup *s, const struct schild *c, const char *fact, const char *value,
+                           const char *why, const char *evidence)
+{
+    s->reconciled++;
+    logev(s, "RECONCILED", c, s->origin_tok, false, "fact=%s value=%s reason=%s %s(event missing or late)", fact,
+          value, why, evidence);
+}
+
+static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint64_t now)
+{
+    const struct schild *hub = &s->c[C_HUB];
+    const uint64_t bits = h->c[4];
+    for (unsigned k = OC_SOURCE_LIGHT; k <= OC_SOURCE_DISTANCE; k++) {
+        struct ssource *p = &s->src[k];
+        struct schild *r = reader_of(s, k);
+        const bool active = (bits & (k == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_ACTIVE : OC_CTL_HUB_DISTANCE_ACTIVE)) != 0;
+        const uint64_t cnt = h->c[k == OC_SOURCE_LIGHT ? 0 : 1];
+        if (!active) {
+            if (p->up || p->pipeline || p->valid) {
+                p->up = p->pipeline = p->valid = false;
+                reconcile_note(s, r, "pipeline", "0", "hub_inactive", "");
+                if (s->ph == PH_RUNNING && rec_live(r)) {
+                    if (!r->want_pipe_log && !r->want_sensor_log)
+                        r->recovery_cause = "reconnect";   /* never relabel a pending counted recovery */
+                    r->want_pipe_log = r->want_sensor_log = true;
+                }
+            }
+            p->have_base = false;          /* re-baseline after a reconnect */
+        } else if (!(p->auth_ok && p->auth_hub_inst == hub->instance && !p->retired)) {
+            p->have_base = false;          /* not confirmed for this instance at this hub */
+        } else if (!p->have_base) {
+            p->have_base = true;
+            p->cnt_base = cnt;
+        } else if (cnt > p->cnt_base && !p->pipeline) {
+            p->up = p->pipeline = true;
+            p->pipe_since_ns = now;
+            char ev[48];
+            snprintf(ev, sizeof ev, "new_samples=+%llu ", (unsigned long long)(cnt - p->cnt_base));
+            reconcile_note(s, r, "pipeline", "1", "hub_active_and_new_samples", ev);
+        }
+        /* Sensor validity = the HUB accepted fresh OK samples from the current instance: only the
+         * hub's VALID bit, for a confirmed instance with a pipeline, restores it; its absence voids
+         * it (a lost SOURCE_VALID or a lost failure report; stale validity expires). */
+        const bool hub_valid = (bits & (k == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_VALID : OC_CTL_HUB_DISTANCE_VALID)) != 0;
+        const bool confirmed = active && p->auth_ok && p->auth_hub_inst == hub->instance && !p->retired;
+        if (p->valid && !hub_valid) {
+            p->valid = false;
+            reconcile_note(s, r, "sensor", "0", "hub_no_fresh_valid_sample", "");
+        } else if (!p->valid && hub_valid && confirmed && p->pipeline && rec_live(r)) {
+            p->valid = true;
+            reconcile_note(s, r, "sensor", "1", "hub_fresh_valid", "");
+        }
+        sync_claims(s, r, now);
+    }
+    if (s->storage == STG_NA)
+        return;
+    enum storage st = (bits & OC_CTL_HUB_STORE_FAILED) != 0 ? STG_FAILED
+                      : (bits & OC_CTL_HUB_STORE_OK) != 0   ? STG_OK
+                                                            : STG_UNKNOWN;
+    if (st != s->storage) {
+        s->storage = st;
+        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "");
+    }
+    if (st == STG_OK && hub->restarts > 0 && s->ph == PH_RUNNING && s->storage_logged_inst != hub->instance) {
+        s->storage_logged_inst = hub->instance;
+        logev(s, "RECOVERED", hub, nullptr, false,
+              "level=storage (the replacement hub reports its store open and not failed; heartbeat evidence)");
+    }
+}
+
+static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ctl_heartbeat *h, uint64_t now)
+{
+    struct ssource *p = &s->src[c->source];
+    if (p->retired || !rec_live(c) || h->instance != p->instance) {
+        c->have_prev_rhb = false;
+        return;
+    }
+    const uint64_t sent = h->c[1], nonok = h->c[3];
+    if (h->state == OC_CTL_STATE_DEGRADED && p->valid) {
+        p->valid = false;
+        reconcile_note(s, c, "sensor", "0", "reader_degraded", "");
+        if (s->ph == PH_RUNNING) {
+            if (!c->want_pipe_log && !c->want_sensor_log)
+                c->recovery_cause = "reconnect";           /* never relabel a pending counted recovery */
+            c->want_sensor_log = true;
+        }
+    }
+    /* Reader-side health (READY = connected and the latest read OK) is reported separately
+     * (SYSTEM_STATE reader_*); it can only VOID validity above, never establish it: a healthy
+     * reader does not prove the hub accepted fresh OK samples (5D focused check). */
+    c->sensor_health = h->state == OC_CTL_STATE_READY      ? "ok"
+                       : h->state == OC_CTL_STATE_DEGRADED ? "failing"
+                                                           : "starting";
+    c->have_prev_rhb = true;
+    c->prev_sent = sent;
+    c->prev_nonok = nonok;
+    c->prev_rhb_ns = now;
+    sync_claims(s, c, now);
 }
 
 /* ======================= startup state machine ======================= */
@@ -1537,7 +1787,9 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
         oc_runlog_restore(&s->out);
         return OC_ROLE_EXIT_RUNTIME;
     }
-    struct oc_flog_cfg lc = {.dir = o->log_dir, .burst = OC_SUP_LOG_BURST, .session_id = s->session,
+    struct oc_flog_cfg lc = {.dir = o->log_dir, .burst = OC_SUP_LOG_BURST,
+                             .critical_burst = OC_SUP_LOG_CRIT_BURST, .critical_rate_per_s = OC_SUP_LOG_CRIT_RATE,
+                             .session_id = s->session,
                              .stderr_fd = STDERR_FILENO};
     rc = oc_flog_open(&s->log, &lc);
     if (rc != 0) {
@@ -1608,13 +1860,13 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
           "exit=%d degraded=%d startup_complete=%d hub=%s light=%s distance=%s kill_pending=%u "
           "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu "
           "restarts_hub=%u restarts_light=%u restarts_distance=%u hub_policy=%s light_policy=%s "
-          "distance_policy=%s storage=%s",
+          "distance_policy=%s storage=%s reconciled=%llu",
           code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
           (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
           (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events, s->c[C_HUB].restarts,
           s->c[C_LIGHT].restarts, s->c[C_DIST].restarts, oc_rec_state_name(s->pre_stop[C_HUB]),
           oc_rec_state_name(s->pre_stop[C_LIGHT]), oc_rec_state_name(s->pre_stop[C_DIST]),
-          storage_tok(s->storage));
+          storage_tok(s->storage), (unsigned long long)s->reconciled);
     (void)oc_flog_close(&s->log);
     s->log_open = false;
     rc = oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS,

@@ -366,7 +366,8 @@ static void test_extreme_values_roundtrip(void)
     h.u.hb.c[1] = UINT64_MAX;
     h.u.hb.c[2] = UINT64_MAX;
     h.u.hb.c[3] = UINT64_MAX;
-    h.u.hb.c[4] = OC_CTL_HUB_LIGHT_ACTIVE | OC_CTL_HUB_DISTANCE_ACTIVE | OC_CTL_HUB_STORE_FAILED;
+    h.u.hb.c[4] = OC_CTL_HUB_LIGHT_ACTIVE | OC_CTL_HUB_DISTANCE_ACTIVE | OC_CTL_HUB_STORE_OK | OC_CTL_HUB_LIGHT_VALID |
+                  OC_CTL_HUB_DISTANCE_VALID;                 /* S4.5D */
     CHECK(oc_ctl_encode(&h, &CH_HUB_UP, buf, sizeof buf, &n) == 0);
     CHECK(oc_ctl_decode(buf, n, &CH_HUB_UP, &out) == 0 && msg_eq(&out, &h));
 
@@ -548,7 +549,7 @@ static void test_field_validation(void)
             fprintf(stderr, "  reader counter case %zu\n", i);
     }
 
-    /* Hub heartbeat: no reader invariant; c4 status bits <= 7. */
+    /* Hub heartbeat: no reader invariant; c4 status bits <= 15 (S4.5D adds STORE_OK = 8). */
     struct oc_ctl_msg m = good_hb();
     m.u.hb.role = OC_CTL_ROLE_HUB;
     m.u.hb.c[0] = 0;
@@ -559,7 +560,13 @@ static void test_field_validation(void)
     size_t n;
     CHECK(oc_ctl_encode(&m, &CH_HUB_UP, buf, sizeof buf, &n) == 0);
     EXPECT(buf, n, &CH_HUB_UP, 0);
-    buf[4 + 72] = 8;
+    buf[4 + 72] = 11;                  /* S4.5D: STORE_OK with both ACTIVE bits */
+    EXPECT(buf, n, &CH_HUB_UP, 0);
+    buf[4 + 72] = 16 | 32 | 11;        /* S4.5D: both VALID bits with STORE_OK and both ACTIVE */
+    EXPECT(buf, n, &CH_HUB_UP, 0);
+    buf[4 + 72] = 64;
+    EXPECT(buf, n, &CH_HUB_UP, -EBADMSG);
+    buf[4 + 72] = 12;                  /* review: STORE_FAILED and STORE_OK together are contradictory */
     EXPECT(buf, n, &CH_HUB_UP, -EBADMSG);
     buf[4 + 72] = 7;
     buf[4 + 79] = 1;   /* high byte */
@@ -772,7 +779,7 @@ static void test_encode_refusals(void)
     REFUSE((m = good_hb(), m.u.hb.session_id = 0), &CH_LIGHT_UP, -EINVAL);
     REFUSE((m = good_hb(), m.u.hb.pid = 0), &CH_LIGHT_UP, -EINVAL);
     REFUSE((m = good_hb(), m.u.hb.pid = OC_CTL_MAX_PID + 1u), &CH_LIGHT_UP, -EINVAL);
-    REFUSE((m = good_hb(), m.u.hb.role = OC_CTL_ROLE_HUB, m.u.hb.c[4] = 8), &CH_HUB_UP, -EINVAL);
+    REFUSE((m = good_hb(), m.u.hb.role = OC_CTL_ROLE_HUB, m.u.hb.c[4] = 64), &CH_HUB_UP, -EINVAL);   /* S4.5D: bits 0..5 */
     REFUSE((m = good_hb(), m.u.hb.c[1] = m.u.hb.c[0] + 1), &CH_LIGHT_UP, -EINVAL);
     REFUSE((m = good_hb(), m.u.hb.c[3] = m.u.hb.c[0] + 1), &CH_LIGHT_UP, -EINVAL);
     REFUSE((m = good_ev(), m.u.ev.flags = 2), &CH_DIST_UP, -EINVAL);

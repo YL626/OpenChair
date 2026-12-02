@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED). Not implemented: heartbeat-bit reconciliation and critical-log priority (5D), SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED). Not implemented: SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -836,6 +836,161 @@ The policy's KILL goes only to the hub's own unreaped pid. A hub not reaped with
 - A hub that keeps refusing burns its budget in about 10 s with default timings.
 - Reader reconnect latency after a hub restart is bounded by the reader's 2 s backoff cap. It is unmeasured on the Pi.
 - While the hub is down, readers keep sampling and their samples are dropped (counted at the reader). There is no buffering across a hub restart, by design (S3A semantics).
+
+## 9k. S4 slice 5D: reconciliation, critical lifecycle logging, protocol failures
+
+**5D.1: Reconciliation from heartbeat level state** (`reconcile_hub`, `reconcile_reader` in `src/oc_role_supervisor.c`). Events can be lost: a nonblocking send can fail, and the hub's events then show a gap in `ev_seq`. Each validated heartbeat repeats level state, and the supervisor now derives claims from it as well as from events. The rules:
+
+| Claim | Removed when | Restored only when |
+|---|---|---|
+| pipeline (per source) | the hub heartbeat's ACTIVE bit for the source is clear (a lost SOURCE_DOWN) | all of: the ACTIVE bit is set; the **current** instance's authorization was ACKed by **this** hub instance (`auth_hub_inst`); the instance is not retired; the hub's per-source accepted-sample count has **risen** since a baseline taken from the first hub heartbeat after that ACK (a lost FIRST_SAMPLE) |
+| sensor validity | the hub's VALID bit for the source is clear (no fresh valid sample: a lost failure report, or stale validity expiring), the reader's heartbeat is DEGRADED, or the pipeline is void | **only hub-side evidence**: the hub's new `LIGHT_VALID` / `DISTANCE_VALID` bit, for a confirmed, non-retired instance with a pipeline (a lost SOURCE_VALID). The bit is set when the latest sample the hub accepted for that source on its current connection had status OK, passed the hub's origin and age checks, and arrived within `OC_HUB_ROLE_VALID_FRESH_NS` (2 s) [REVIEW] |
+| storage | the hub's STORE_FAILED bit (a lost STORE_FAIL) | the hub's new STORE_OK bit: this hub instance opened and recovered the store and it has not failed (a lost STORE_RECOVER) |
+
+- **Cumulative counters** are never read as absolute values, only as deltas between consecutive heartbeats of the same instance, after a confirming point. A large total is not evidence of current operation.
+- **Ordering.** The hub's control channel is FIFO. The hub applies an authorization (closing any older connection for that source) before it sends the ACK, so every hub heartbeat received after the ACK reflects it.
+- **Retired instances.** When a reader's failure is counted, its source is **retired**: hub events naming that instance are logged `STALE_INSTANCE_EVENT` and change nothing. Its authorization and baseline are void.
+  - This covers an authorization the hub applied just before the reader failed: the late ACK is unmatched (5C), and neither events nor reconciliation can claim anything for the old instance.
+  - Only the replacement's fresh instance ends retirement.
+- **Logging.** Every fact that reconciliation changes is logged (`RECONCILED fact=… value=… reason=…`, routine) and counted (`reconciled=` in SUPERVISOR_STOP). The counter means "facts first established by heartbeat evidence". That includes events that were merely **late**: for example, the STORE_FAILED bit can reach the supervisor before the STORE_FAIL event. It is therefore not a count of lost events.
+- **When it runs.** Reconciliation stops once the supervisor is stopping (review finding).
+- **Regained versus recovered.** A healthy process whose connection or sensor was lost and then regained is logged `REGAINED level=pipeline|sensor after=reconnect` (routine). `RECOVERED` (critical) is reserved for recovery after a counted process failure (`after=reader_restart|hub_restart`), so a flapping sensor cannot drain the critical budget (review finding).
+- **Codec.** The codec rejects a hub heartbeat that sets STORE_FAILED and STORE_OK together (review finding).
+- **Contract correction** (focused check after the 5D report). The first 5D rule restored validity from **reader-side** evidence: a READY reader whose sent count rose with no non-OK samples. Together with a rising hub count, that proves only that the reader is healthy and that the hub received *some* samples. The hub's count includes non-OK samples and samples that failed its origin or age checks, so this weakened the original contract: validity means "an OK sample accepted by the hub for the current instance" (SOURCE_VALID).
+  - **Now:** only the hub's VALID bit restores validity. Reader-side evidence can only void it.
+  - **Reader-side health** is reported separately in `SYSTEM_STATE` as `reader_l` / `reader_d` (`ok`, `failing`, `starting`, `down`), distinct from valid-measurement availability (`valid_l` / `valid_d`).
+  - **Tests:** `e_validity_requires_hub_evidence` (fail-first: with the old rule, light was marked valid while the hub reported no fresh valid sample) and `e_stale_validity_expires`.
+- **New hub heartbeat bits: STORE_OK (8), LIGHT_VALID (16), DISTANCE_VALID (32).** The codec's `c4` rule becomes `<= 63`, with STORE_FAILED and STORE_OK mutually exclusive. **[REVIEW: Kacper]** (byte-level change).
+- **Compatibility.** A decoder built before 5D rejects `c4 > 7`. Paired with a newer hub, it would treat every hub heartbeat as malformed and judge the hub hung, then restart it until EXHAUSTED.
+  - This is acceptable now only because every role in a session runs from the same executable, so mixed versions cannot occur.
+  - If components are ever built, upgraded or deployed separately, `OC_CTL_VERSION` must be bumped first. An older peer then rejects the newer version cleanly, instead of misreading it.
+  - The encoding is otherwise unchanged: the same field and size. The new bits are level state repeated every heartbeat, and no event semantics changed.
+
+**5D.2: Critical lifecycle logging** (`oc_fallback_log`).
+- **Second bucket.** Events flagged `critical` have their own bucket: burst 128, 5 per second for the supervisor **[REVIEW]**.
+- **Borrowing.** A critical event uses its own token, or borrows a routine token when its own bucket is empty. A routine event never takes a critical token.
+- **Bound.** Both classes stay bounded: admitted events over T seconds are at most (burst + critical_burst) + (rate + critical_rate) × T.
+- **No queue.** Nothing is queued: an event is written now or counted as suppressed.
+- **Accounting.** `SUPPRESSED` lines gain `critical=` and `critical_total=`; `LOG_CLOSE` gains `suppressed_critical=`.
+- **Unchanged.** Rotation and its disk bound are unchanged. The log is the supervisor's own file, independent of the hub.
+- **No persistence guarantee.** When every output fails, lines are counted LOST and no persistence is claimed. Complete 48-hour evidence archival stays a separate requirement (issue #43).
+
+**Classification in the supervisor** (`critical_ev`):
+- **Critical:**
+  - spawn, exit, kill, KILL_PENDING, EXHAUSTED;
+  - `RECOVERY_STATE`, `RECOVERED`;
+  - replacement and re-authorization lines, `HUB_AUTH_FAILURE`;
+  - control EOF and protocol violations;
+  - startup and shutdown;
+  - `DEGRADED` caused by a process failure.
+
+  All of these are bounded by the restart budgets (at most 5 counted failures per child per 10 minutes, about 15 lines each) or happen once per run.
+- **Routine:**
+  - `HB_SUMMARY`, `SYSTEM_STATE`;
+  - sensor and source events, `DEGRADED` for sensor, source or storage reports after the first;
+  - rejected or stale messages, `RECONCILED`.
+- **Burst.** The provisional 5C burst of 256 is no longer needed: the routine burst is back to 64.
+- **Measured.** A sensor alternating fault and OK at 200 samples/s exhausted the routine budget. A light restart storm then ended EXHAUSTED during that flood, and the run's shutdown kept every lifecycle line: 5 spawns, 5 exits, 5 counted failures, RESTART_EXHAUSTED, SUPERVISOR_STOPPING and SUPERVISOR_STOP, with `suppressed_critical=0`. Before this change, the same test lost the whole storm and both shutdown lines.
+
+**5D.3: Protocol failures and responsiveness.**
+
+| Input | Handling |
+|---|---|
+| isolated malformed, oversized or misdirected datagram | counted (`rx_bad`), ignored |
+| identity mismatch (session, instance, pid) | counted (`id_rejects`, first 3 logged), ignored |
+| stale identity (an older instance's events) or repeated or older seq | counted (`stale_events`, `hb_stale`, `ev_stale`), ignored; expected around restarts |
+| **sustained** invalid traffic: more than 20 invalid datagrams or identity mismatches from one instance within a 10 s window **[REVIEW]** | `PROTOCOL_VIOLATION`, then **one** counted FATAL failure: policy kill and restart |
+| wrong protocol version | fatal at once (unchanged), one counted FATAL |
+
+- **Counting once.** Each process failure is counted at most once. The policy ignores FATAL, control EOF and a second detection while the child is KILLING or KILL_PENDING. Its reap after a counted kill is not counted. Tests assert exactly one counted line per incident.
+- **Fixed windows.** The invalid-traffic window is fixed, not sliding, so a burst split across a window boundary can reach almost twice the limit before acting (documented, bounded).
+- **Drain fairness.** Each loop iteration reads at most 64 × 16 datagrams per child, then moves on. Signals, reaping, deadlines and the other children are therefore handled every iteration even under a flood.
+  - Measured: a light reader sent 400 stale duplicate heartbeats per heartbeat. Distance and the hub were not judged hung, and a killed distance reader was reaped, authorized and replaced. SIGTERM stopped the supervisor in 50 ms.
+- **Unchanged:** generation-time heartbeat liveness and the 5B slow-spawn regression (passing).
+
+**Fresh-context review** (Sonnet, read-only, run while the regression ran): no CONFIRMED major defect; seven PLAUSIBLE or NIT items.
+- **Fixed with regression tests:**
+  1. Critical RECOVERED lines from a flapping or reconnecting healthy reader. They are now routine REGAINED (`e_reconcile_dropped_source_down` asserts REGAINED and no RECOVERED). `e_flapping_sensor_is_routine` checks a sensor flapping once a second with SOURCE_VALID dropped: regains come from reconciliation only, nothing is counted, no RECOVERED is logged, and `suppressed_critical=0`.
+  2. A duplicate ACK could be accepted for a retired instance, because `auth_sent` was left set. It is now cleared on every counted reader failure, and the stale-ACK test asserts that no ACK is accepted for the dead instance.
+  4. The contradictory STORE_FAILED with STORE_OK combination is now rejected (`test_ctl_msg`).
+  5. Reconciliation during teardown is now gated on `!stopping`; `e_shutdown_no_restart` asserts no RECONCILED after SUPERVISOR_STOPPING. That assertion already passed before the fix, so it characterizes the behaviour rather than detecting the bug.
+- **Documented:**
+  - 3: the invalid-traffic window is fixed, not sliding (design limit, [REVIEW]);
+  - 6: the meaning of `reconciled=` (above).
+- **Test weaknesses fixed:**
+  - the stale-ACK assertion is now positive (the first light PIPELINE_UP after the crash carries the new instance);
+  - the last SUPPRESSED line is checked;
+  - the naps in the flood and isolated-invalid tests scale with `OC_TEST_TIME_SCALE` (the unscaled drain-fairness nap failed once under Valgrind: the flood had not started yet, and no memory error was involved);
+  - `rx_bad` is checked numerically;
+  - the numeric event codes in the drop lists are pinned by a `static_assert`.
+
+**Focused re-review** (the Sonnet `slice-reviewer` agent, once available in the session; read-only) covered the review fixes and the mutation-driven tests: no CONFIRMED defect.
+- **Fixed:**
+  - A pending counted recovery could be relabelled `after=reconnect` by a later connection loss, and so logged as routine REGAINED. Reconciliation now sets the reconnect cause only when no recovery log is pending. This fix has no deterministic test: the crash-then-disconnect window cannot be staged reliably.
+  - The flapping and clean-interval tests now scale their sample periods with `OC_TEST_TIME_SCALE`.
+  - The retired-events proxy replays 300 ms × scale after SOURCE_DOWN, so the replay cannot beat the reap.
+  - The clean-interval test now requires that reconciliation actually ran.
+  - The new-samples check waits instead of checking once.
+  - A redundant clear in `rec_apply` was removed.
+
+**Comprehensive Slice 5 mutation campaign** (5A-5D; 39 mutants: oc_recovery 4, fallback-log critical class 4, codec 2, hub 1, supervisor 28). Each mutant ran the scenarios aimed at it.
+- **First pass:** 27 detected, 9 survived, 3 did not build.
+- **Survivors that revealed real test gaps**, each closed by a new targeted test:
+
+| Mutant | Gap | New or changed test |
+|---|---|---|
+| S16 partial drain (16 datagrams per step) | the slow-spawn test queued only about 22 heartbeats | run 0 now queues about 45 |
+| S6 no retirement; S25 retired events accepted | no test delivered old-instance events between a crash and the replacement's authorization | `e_retired_instance_events_after_crash` |
+| S7 reconcile without confirmation | ACK and samples always coincided | `e_reconcile_waits_for_ack` (ACKs held 1.5 s by the hub proxy) |
+| S8 reconcile without new samples | fast readers always had new samples | `e_reconcile_needs_new_samples` (one light sample per 3 s; evidence `new_samples=+N` in the note) |
+| S10 validity ignores non-OK samples | the SENSOR_FAIL event always cleared validity first | `e_reconcile_validity_needs_clean_interval` (SENSOR_FAIL and SOURCE_VALID both lost; evidence `non_ok=+M` in the note) |
+| S24 a DEGRADED reader keeps validity | SENSOR_FAIL was never lost | `e_reconcile_degraded_reader` (light proxy drops SENSOR_FAIL) |
+
+- **Rewritten so they build:** S9, V1 and S14; all three detected.
+- **Second pass:** only the survivors and the rewritten mutants were re-run against their targeted tests; all were detected except two.
+- **Final:** 37 of 39 detected. The 2 survivors are different in kind:
+  - **S19** (`sync_claims` instance guard removed) is **equivalent**: `oc_rec_pipeline` and `oc_rec_sensor` check the instance themselves, so only a stale counter differs.
+  - **V3** (reconciliation not gated on `!stopping`) is **NOT equivalent and NOT deterministically verified**. The gate does change behaviour when a hub heartbeat arrives during the ~50 ms teardown window, but no test can force that timing reliably. It stays an unverified defensive change.
+- **Superseded by the contract correction:** S10 ("validity ignores non-OK samples") targeted the reader-side restoration rule, which no longer exists. Its test, `e_reconcile_validity_needs_clean_interval`, was removed with the rule. S10 stays in the campaign record as detected at the time, against code that has since been replaced.
+- **Selective mutants for the corrected rule:**
+  - W1 (validity restored without the hub's VALID bit): detected by `e_validity_requires_hub_evidence`.
+  - W2 (a missing bit does not void validity): first survived, then detected after `e_stale_validity_expires` was added.
+- **Single-mutant re-check:** after the final ASan run exposed a test-design fault in `e_reconcile_degraded_reader` (see Verification status), S24 was re-run against the corrected test and is still detected.
+- **Reconciliation notes can be suppressed.** While building the S10 test, a 200/s sensor-event flood exhausted the routine budget and suppressed the routine RECONCILED notes. The claims themselves are unaffected; only their notes are rate-limited. The test therefore uses a slower flap and asserts that nothing was suppressed.
+- The fresh-context review's test findings and the mutation work above also replaced a vacuous assertion in the stale-ACK scenario with positive checks.
+
+**Verification status of the final 5D code** (convention in CLAUDE.md "Verification strategy").
+
+Completed on the final code:
+
+| Check | Result |
+|---|---|
+| `make test` (plain, every suite) | rc 0 |
+| `make asan` (ASan/UBSan, every suite, time scale 3) | rc 0, 0 FAIL, 0 sanitizer reports (re-run after the test fix below) |
+| `memcheck-flog` (Valgrind, fallback log incl. critical class) | rc 0 |
+| `memcheck-ctl` (Valgrind, control codec and transport) | rc 0 |
+| `memcheck-recovery` (Valgrind, recovery policy) | rc 0 |
+| `memcheck` (Valgrind, smoke) | rc 0 |
+| comprehensive Slice 5 mutation campaign | 37/39 detected; S19 equivalent; V3 not deterministically verified (above) |
+| fresh-context review (general-purpose agent on Sonnet, slice-reviewer instructions) plus a focused re-review (`slice-reviewer`) | no confirmed defect; findings addressed above |
+
+- **The first final `make asan` run failed one assertion** in `e_reconcile_degraded_reader`, with no sanitizer report. The light sensor alternated fault and OK every 5 ms. That flood of routine SENSOR_OK events exhausted the routine log budget and suppressed the routine RECONCILED note the test reads. The claim logic was correct; the observation was lost.
+- **The test now samples every 200 ms × scale** and asserts that nothing was suppressed. It passes under plain and ASan, and S24 is still detected. `make asan` was then re-run in full on the final code: rc 0.
+
+**After the contract correction** (hub-side validity evidence; it changed the codec, the hub and the supervisor): `make test` rc 0; `make asan` rc 0 (0 FAIL, 0 sanitizer reports); `memcheck-ctl` rc 0; `memcheck-hub` rc 0.
+- `memcheck-flog`, `memcheck-recovery` and `memcheck` (smoke) ran before the correction. The fallback log and recovery modules did not change, and the smoke test does not use the changed paths.
+
+**Deferred to Slice 7:** the full multiprocess Valgrind run, `memcheck-supervisor`: every supervisor scenario with Valgrind tracing every child at time scale 8, over an hour.
+- **Last attempt:** run during 5D before the review fixes. It reported **zero memory errors across 230 Valgrind logs**, but **one timing assertion failed**: the drain-fairness "flood was real" check, because its naps were not scaled. The naps were scaled afterwards.
+- **What this is not:** that run covered earlier 5D code and did not pass, so it is **not** a passing Valgrind verification of the final 5D code.
+- **Last full pass:** the last complete `memcheck-supervisor` pass was on the S4.5C code (188 logs, no errors).
+
+**Remaining limitations** (not removed by 5D):
+- every fallback-log line is written and `fdatasync`ed synchronously (Pi latency unmeasured);
+- `fork` and `exec` in `oc_spawn_timed` and other system calls can block in the kernel; the waits are bounded, the latency is not;
+- a process stuck in the kernel stays KILL_PENDING indefinitely and is never replaced;
+- a flood keeps the supervisor's CPU busy while it drains (the protocol-violation policy ends sustained invalid traffic; valid-but-stale floods are only drained);
+- all timings are host measurements; none is Pi evidence.
 
 ## 10. Open low-level review items
 
