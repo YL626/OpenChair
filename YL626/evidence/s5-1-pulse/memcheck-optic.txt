@@ -1,0 +1,55 @@
+mkdir -p build/plain
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/crc32.c -o build/plain/crc32.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ads1115.c -o build/plain/oc_ads1115.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_backoff.c -o build/plain/oc_backoff.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture.c -o build/plain/oc_capture.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture_fmt.c -o build/plain/oc_capture_fmt.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_clock.c -o build/plain/oc_clock.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_distance.c -o build/plain/oc_distance.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub.c -o build/plain/oc_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub_seq.c -o build/plain/oc_hub_seq.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_i2c_linux.c -o build/plain/oc_i2c_linux.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc.c -o build/plain/oc_ipc.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc_msg.c -o build/plain/oc_ipc_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_light.c -o build/plain/oc_light.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_pulse.c -o build/plain/oc_pulse.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_reader_backend.c -o build/plain/oc_reader_backend.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role.c -o build/plain/oc_role.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_hub.c -o build/plain/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_reader.c -o build/plain/oc_role_reader.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_runlog.c -o build/plain/oc_runlog.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sample.c -o build/plain/oc_sample.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sim_source.c -o build/plain/oc_sim_source.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store.c -o build/plain/oc_store.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store_format.c -o build/plain/oc_store_format.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_vl6180x.c -o build/plain/oc_vl6180x.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/version.c -o build/plain/version.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_pulse.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_pulse
+== test_cfg
+== test_invalid_input
+== test_clean_square
+== test_noise_spikes_jitter
+== test_spikes_without_median_are_pulses
+== test_ambient_ramp
+== test_ambient_step_stuck_high
+== test_led_on_too_long
+== test_low_contrast_and_constant
+== test_status_breaks
+== test_optical_saturation
+== test_optical_saturation_full
+== test_seq_gap_and_duplicate
+== test_seq_wrap
+== test_timestamp_breaks
+== test_no_edge_across_break_median_off
+== test_non_ok_run_is_not_dark
+== test_reset_on_identity_change
+== test_reset_restarts_seq_tracking
+== test_first_flash_after_long_dark
+== test_quality_view
+== test_stats
+== test_determinism
+== test_drift_alone_never_opens_gate
+== test_extreme_ramp_no_false_pulse
+== test_outlier_at_edge_conservative_bounds
+== test_ambient_flash_like_step_is_a_pulse
+test_pulse: all passed
