@@ -536,3 +536,85 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
 - **Host-tested only.** On the Pi, run `docs/vl6180x.md` §4, **starting with step 2a**: the new readback must pass on the real part. If every row is IO_ERR with `errno=Protocol error`, the readback disagrees with the hardware, and that has to be fixed before the reader is used again.
 - **Waiting on Alan:** `oc_position` (API, use in fusion, defaults), and the items in `docs/vl6180x.md` §6.
 - **ELI15:** `~/Documents/OpenChairExtra/OpenChair-vl6180x-full-ELI15.pdf`, the updated version of the first VL6180X ELI15.
+
+---
+
+## Session 2026-12-02: addressing Alan's review of PR #32
+
+- **Raw transcript:** `~/.claude/projects/-home-kacper-Documents-OpenChair/829b627d-1fb4-4239-b88c-b8b2ad90dbe5.jsonl`. Copy it unedited into `kacperm37/transcripts/` at the milestone (CLAUDE.md, "Claude transcript requirements").
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Branch:** `kacperm37-vl6180x-full` (PR #32), continuing from `c9bf978`. Alan's review was **CHANGES_REQUESTED**.
+
+### Episode 1: The three review fixes
+
+**Prompt:**
+
+> With what you implemented last time from my end, Alan's claude responded with a request for some changes. Here they are now: *(Alan's PR #32 review pasted in)* At the end of these changes, could you run me through how to test the pi to make sure the correct things are working?
+
+**Alan's review asked for:**
+1. `oc_vl6180x.c`: FACTORY mode writes nothing, so a `distance_probe --offset` run leaves its offset in effect for the reader. Either restore the original reliably, or document it, and add a test for SET then FACTORY without a reset.
+2. `oc_position.c`: an OK sample can carry any int32, so `max - min` can overflow. Reject out-of-domain values (and make sure invalid input can't read as validated placement), or make the arithmetic safe, with regression tests.
+3. `m3_demo.sh`: fail explicitly if the hub or either reader fails or the successful CAPRESULT is missing; keep both reader statuses; handle interruption and cleanup; keep raw logs on failure.
+- Plus Pi verification before merging (Alan offered to do it). Hub integration, reader timing and final thresholds are follow-up work.
+
+**What Claude did:**
+
+- **Fix 1, offset (`706e9f3`).** The factory offset is loaded from NVM only at power-on and can't be read any other way, and GPIO0/CE isn't wired, so "restore reliably" isn't possible. Claude took the "document" option and made it observable:
+  - setup now reads the offset back in both modes and records its origin: `NVM` (FACTORY on a fresh-out-of-reset chip), `INHERITED` (FACTORY on an already set-up chip: factory or leftover, can't tell), `SET`; a failed setup resets it to `UNKNOWN`;
+  - `distance_probe` prints `# offset origin=... offset_mm=...` and warns after `--offset` that a power-cycle is needed;
+  - header, `docs/vl6180x.md` §2/§4/§6 and the probe usage text say the value stays until a power-cycle;
+  - new test `test_offset_set_then_factory_without_reset`, and the two existing offset tests now also check the origin.
+  - It considered having the probe restore the old value on exit and decided against it: a `kill -9` would skip it, and the "old" value could itself be a leftover, so it would look reliable without being reliable.
+- **Fix 2, position (`dbb2185`).** OK samples outside 0–255 mm return `-EDOM`. Any rejected input now empties the window and forces `FAULT` (`input_rejected`, origin NONE) until the next accepted sample, so a caller that ignores the return code can't keep an old `STABLE`. Spread is computed in 64 bits.
+  - **Bug confirmed on the old code:** a scratch program built the HEAD version of `oc_position.c` with UBSan. Pushing INT32_MIN then INT32_MAX gave `runtime error: signed integer overflow` and a **STABLE** verdict with spread −1.
+  - 3 new tests. `test_push_rejects_invalid` used to assert "unchanged, UNAVAILABLE"; it now asserts the stricter FAULT contract Alan asked for. That makes the test stricter, not weaker.
+  - Alan's draft PR #53 (fusion) already keeps out-of-range values away from `oc_position` and treats a push failure as unreachable, so the new contract doesn't break it.
+- **Fix 3, demo script (`a312258`).** The hub exits 0 even when `CAPRESULT verdict=FAIL`, so the script now checks the capture itself:
+  - exit 0 only if hub and both readers exit 0 **and** there is exactly one `CAPRESULT` with `verdict=PASS` and the expected origin; 1 otherwise, with reasons; 2 for setup errors; 130 when interrupted;
+  - each exit status is collected separately, with hang deadlines; readers start when the hub prints `READY` instead of after a fixed sleep;
+  - Ctrl-C/SIGTERM stop every child and remove the socket dir;
+  - the log folder is always kept, with `RESULT`, `meta.txt` and, on failure, `dmesg-tail.txt`.
+- **Evidence:** `make test`, `make asan` and `make memcheck` all exit 0. `test_distance` and `test_position` also run clean under Valgrind (memcheck doesn't cover them). Sim-mode script runs: normal run exit 0; `kill -9` of the distance reader exit 1 (`SOURCE_LOST`, distance 137); SIGINT and SIGTERM exit 130 with no children left. The first commit was also built and tested alone in a scratch worktree.
+- **Mistakes along the way, all caught before committing:**
+  - Claude's first script used `$(wait_deadline …)`. That runs in a subshell, which can't `wait` for the parent's children. Caught in its own review before any run.
+  - Its first fault-injection harness proved nothing: `pgrep` matched a stale PID, and a backgrounded job in a non-interactive shell starts with SIGINT ignored, so the trap never fired. Fixed by taking the PIDs from the script's own `pids:` line and using `env --default-signal=INT`.
+  - Its first UBSan repro pushed the two samples as `printf` arguments, whose evaluation order is unspecified, so the old bug didn't show. Fixed by sequencing the calls.
+- **Pi walkthrough:** given in chat, then turned into a PDF (Episode 2).
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 2: Pi test directions PDF, PROMPTLOG and updating the PR
+
+**Prompt:**
+
+> Put the testing pi directions into a pdf and put it in OpenChairExtra. Then, put this session into the promptlog. Then go through and put up the PR. I'll tell alan to review and merge, then pull once that's done, I'll follow your testing directions for the Pi.
+
+**What Claude did:**
+
+- **PDF:** `~/Documents/OpenChairExtra/OpenChair-PR32-Pi-test-directions.pdf` (6 pages, HTML converted with LibreOffice like the earlier ELI15s; pages checked as images). It covers:
+  - build and `make test` on the Pi;
+  - `i2cdetect`;
+  - register readback as the first run after power-on (`origin=NVM`);
+  - 30/60/100/150 mm;
+  - moving target and no target;
+  - the offset carry-over (SET, then INHERITED without a power-cycle, then NVM after one, plus the shift direction, which settles the two's-complement [REVIEW]);
+  - the LIVE `m3_demo.sh` run, the `kill -9` check and the optional Ctrl-C check;
+  - dmesg and keeping all evidence raw in one folder;
+  - a results checklist, and what the tests don't verify.
+- It recommends **skipping** the VIN-unplug step in `docs/vl6180x.md` §4 2(e), since it breaks the CLAUDE.md "rewire only with power removed" rule.
+- **Commits:** the three fixes above (the `docs/vl6180x.md` hunks were split between the offset and position commits), plus this PROMPTLOG entry.
+- **PR:** pushed to the existing PR #32 (still open, changes requested), with a comment mapping each review item to its commit and asking Alan to re-review.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **PR #32:** the three review fixes and this PROMPTLOG entry pushed, re-review requested from YL626.
+- **Host-tested only.** Pi verification hasn't been done yet. Follow `OpenChair-PR32-Pi-test-directions.pdf` after the merge and commit the evidence folder unedited.
+- **Still open (follow-up, per Alan):** hub integration of `oc_position` (his S6, PR #53), the 150 ms reader period, reader telemetry (including `offset_origin`), final placement thresholds.
