@@ -173,10 +173,12 @@ memcheck-fusion: $(PLAIN)/test_fusion
 	@command -v valgrind >/dev/null || { echo "memcheck-fusion: valgrind not installed" >&2; exit 1; }
 	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
 
-# S7.1 controller registry and diagnostic decision (pure logic; SYNTHETIC fixtures and
-# the shipped registry; no hardware). Also run by test, asan and memcheck.
+# S7 controller registry, diagnostic decision, result codec, result storage over a real
+# oc_store in a temporary directory, and the in-hub lifecycle (SYNTHETIC fixtures and the
+# shipped registry; no hardware). Also run by test, asan and memcheck.
 .PHONY: test-diag asan-diag memcheck-diag
-DIAG_TESTS := test_ctrl test_diag
+DIAG_TESTS := test_ctrl test_diag test_diag_fmt test_diag_store test_dsess
+$(PLAIN)/test_dsess $(ASAN)/test_dsess: $(TEST)/optic_synth.h
 
 test-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
 	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc

@@ -14,6 +14,8 @@
  *   F4a light connection lost while CAPTURING (reader reconnects): LIGHT_LOST,
  *       then readiness recovers
  *   F4b light reader SIGKILLed while CAPTURING: REJECTED LIGHT_LOST
+ *   F5  (S7.2) two attempts persisted with --store-dir, history after restart
+ *   F6  (S7.2) real EFBIG: the result is still reported, marked saved=0
  *
  * Under Valgrind (OC_TEST_UNDER_VALGRIND) timing-dependent outcomes are not
  * asserted: F1 only needs a terminal result, F2-F4 only "never ACCEPTED". */
@@ -279,6 +281,96 @@ static void f4b_light_reader_killed(void)
     t_end();
 }
 
+/* S7.2: results persisted through the hub's own oc_store, read back after a restart. */
+static void f5_results_persist_and_history(void)
+{
+    t_begin("F5 two attempts persisted with --store-dir; history read back after a hub restart");
+    capdir_make();
+    const char *hx[] = {"--fusion-test-begin-ms", "1000", "--fusion-test-attempts", "2",
+                        "--store-dir", g_capdir, nullptr};
+    struct child *hub = spawn_hub(hx);
+    bool ok;
+    WAIT_UNTIL(ok, hub != nullptr && hub->ready[0] != '\0' && hub->diaghist[0] != '\0', 10000);
+    CHECK(ok);
+    CHECK(U(hub->store_recover, "ev_kept") == 0);
+    CHECK(U(hub->diaghist, "shown") == 0 && U(hub->diaghist, "valid") == 0);
+    struct child *l = light_flash(nullptr);
+    struct child *d = dist(nullptr);
+    WAIT_UNTIL(ok, hub->diag_n >= 2, 90000);
+    CHECK(ok);
+    for (unsigned i = 0; i < 2 && i < hub->diag_n; i++) {
+        const char *R = hub->diag[i];
+        show("F5", R);
+        CHECK(U(R, "attempt") == i + 1);
+        CHECK(kv_eq(R, "method", "AUTO") && kv_eq(R, "diagnosis", "NO"));
+        CHECK(kv_eq(R, "label", "SYNTHETIC-TEST") && kv_eq(R, "origin", "SIMULATED"));
+        CHECK(kv_eq(R, "ctrl", "0xf001") && U(R, "rev") == 1 && kv_eq(R, "digest", "900c7cc7"));
+        CHECK(U(R, "calibrated") == 0 && kv_eq(R, "def", "known"));
+        CHECK(U(R, "saved") == 1 && U(R, "store_seq") == i && U(R, "store_err") == 0);
+        if (!g_valgrind)
+            CHECK(kv_eq(R, "outcome", "TEST_MATCH") && kv_eq(R, "pattern", "2,3") &&
+                  kv_eq(R, "code", "SYN-2-3"));
+    }
+    stop3(l, d, hub);
+    CHECK(kv_eq(hub->summary, "exit", "0"));
+    CHECK(U(hub->store_close, "rc") == 0 && U(hub->store_close, "diag_saved") == 2 &&
+          U(hub->store_close, "diag_unsaved") == 0);
+    /* a new hub on the same store reads the history back, newest first */
+    const char *hx2[] = {"--store-dir", g_capdir, nullptr};
+    struct child *hub2 = spawn_hub(hx2);
+    WAIT_UNTIL(ok, hub2 != nullptr && hub2->diaghist[0] != '\0' && hub2->diaghist_n >= 2, 10000);
+    CHECK(ok);
+    show("F5", hub2->diaghist);
+    CHECK(U(hub2->diaghist, "rc") == 0 && U(hub2->diaghist, "shown") == 2 &&
+          U(hub2->diaghist, "valid") == 2 && U(hub2->diaghist, "invalid") == 0);
+    CHECK(U(hub2->store_recover, "ev_kept") == 2 && U(hub2->store_recover, "ev_torn") == 0);
+    for (unsigned i = 0; i < 2; i++) {
+        const char *E = hub2->diaghist_e[i];
+        show("F5", E);
+        CHECK(U(E, "attempt") == 2 - i && U(E, "store_seq") == 1 - i);
+        CHECK(kv_eq(E, "method", "AUTO") && kv_eq(E, "origin", "SIMULATED"));
+        CHECK(kv_eq(E, "ctrl", "0xf001") && U(E, "rev") == 1);
+        if (!g_valgrind)
+            CHECK(kv_eq(E, "outcome", "TEST_MATCH") && kv_eq(E, "resolved", "YES") &&
+                  kv_eq(E, "code", "SYN-2-3"));
+    }
+    stop3(nullptr, nullptr, hub2);
+    t_end();
+}
+
+/* S7.2: a storage failure never hides a result; it is shown and marked unsaved. */
+static void f6_storage_failure_result_unsaved(void)
+{
+    t_begin("F6 storage failure (real EFBIG): result still reported, marked saved=0");
+    capdir_make();
+    const char *hx[] = {"--fusion-test-begin-ms", "1000", "--store-dir", g_capdir,
+                        "--test-fsize-limit", "1", nullptr};
+    struct child *hub = spawn_hub(hx);
+    bool ok;
+    WAIT_UNTIL(ok, hub != nullptr && hub->ready[0] != '\0', 10000);
+    CHECK(ok);
+    struct child *l = light_flash(nullptr);
+    struct child *d = dist(nullptr);
+    WAIT_UNTIL(ok, hub->diag_n >= 1, 60000);
+    CHECK(ok);
+    const char *R = hub->diag[0];
+    show("F6", R);
+    CHECK(U(R, "saved") == 0 && kv_eq(R, "store_seq", "-") && !kv_eq(R, "store_err", "0"));
+    CHECK(kv_eq(R, "label", "SYNTHETIC-TEST") && kv_eq(R, "diagnosis", "NO"));
+    if (!g_valgrind)
+        CHECK(kv_eq(R, "outcome", "TEST_MATCH"));
+    WAIT_UNTIL(ok, hub->store_fail[0] != '\0', 5000);
+    CHECK(ok);
+    show("F6", hub->store_fail);
+    /* sensing continues */
+    const unsigned n0 = hub->fus_stat_n;
+    WAIT_UNTIL(ok, hub->fus_stat_n > n0 + 1, 5000);
+    CHECK(ok && child_alive(hub) && kv_eq(hub->src[SRC_LIGHT], "state", "ACTIVE"));
+    stop3(l, d, hub);
+    CHECK(U(hub->store_close, "diag_unsaved") == 1 && U(hub->store_close, "diag_saved") == 0);
+    t_end();
+}
+
 int main(void)
 {
     harness_init(300);
@@ -287,6 +379,8 @@ int main(void)
     f3_movement();
     f4a_light_connection_lost();
     f4b_light_reader_killed();
+    f5_results_persist_and_history();
+    f6_storage_failure_result_unsaved();
     harness_teardown();
     return harness_finish("test_multiproc_fusion");
 }

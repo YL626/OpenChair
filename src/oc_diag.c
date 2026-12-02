@@ -170,9 +170,17 @@ const struct oc_ctrl_code *oc_diag_code(const struct oc_diag_result *r)
     if (r == nullptr || r->code_index < 0)
         return nullptr;
     const struct oc_ctrl_def *d = oc_ctrl_find(r->ctrl_id, r->table_rev);
-    if (d == nullptr || (size_t)r->code_index >= d->n_codes)
+    if (d == nullptr || (size_t)r->code_index >= d->n_codes || !r->have_pattern)
         return nullptr;
-    return &d->codes[r->code_index];
+    /* the stored pattern must be the one this entry documents (a stored result
+     * read back from disk is checked, never trusted by index alone) */
+    const struct oc_ctrl_code *c = &d->codes[r->code_index];
+    if (c->pattern.n_groups != r->pattern.n_groups)
+        return nullptr;
+    for (uint8_t g = 0; g < c->pattern.n_groups && g < OC_FLASH_MAX_GROUPS; g++)
+        if (c->pattern.groups[g] != r->pattern.groups[g])
+            return nullptr;
+    return c;
 }
 
 bool oc_diag_is_diagnosis(const struct oc_diag_result *r)

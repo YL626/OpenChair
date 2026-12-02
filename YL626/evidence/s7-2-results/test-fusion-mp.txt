@@ -1,0 +1,37 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_fusion.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc_fusion
+timeout 300 ./build/plain/test_multiproc_fusion
+== F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-NFAWLU
+[capture dir /tmp/oc-s3c-cap-hkSXP1]
+  F1 FUSRESULT attempt=1 verdict=ACCEPTED reason=NONE detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=2,3 capture_ms=200 anchor_ms=200 candidate_ms=19900 close_ms=19900 decided_ms=19900 covering=395 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=2 flash_reason=NONE cycles_agreed=2 pulses=15 light_inst=7 dist_inst=9
+  F1 FUSSTAT state=ACCEPTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2331 optic_noise=0 optic_age_ms=7 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  F1 CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=30000 have_seq=1 first_store_seq=0 last_store_seq=2100 appended=2101 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=2101 uncertain=0 durable_seq=2100 finish_ms=8
+PASS F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+== F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+  F2 FUSRESULT attempt=1 verdict=REJECTED reason=DISTANCE_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=250 anchor_ms=250 candidate_ms=- close_ms=- decided_ms=3267 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F2 FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=DISTANCE_DOWN|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2807 optic_noise=0 optic_age_ms=1 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+PASS F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+== F3 movement during capture: REJECTED POSITION (MOVING)
+  F3 FUSRESULT attempt=1 verdict=REJECTED reason=POSITION detail=MOVING origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=200 anchor_ms=200 candidate_ms=- close_ms=- decided_ms=4101 covering=78 max_spacing_ms=50 mm_min=38 mm_max=42 pos=MOVING flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F3 movement during capture: REJECTED POSITION (MOVING)
+== F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+  F4a FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=200 anchor_ms=200 candidate_ms=- close_ms=- decided_ms=3206 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F4a FUSSTAT state=REJECTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2845 optic_noise=0 optic_age_ms=18 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+PASS F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+== F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+  F4b FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=200 anchor_ms=200 candidate_ms=- close_ms=- decided_ms=3206 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+== F5 two attempts persisted with --store-dir; history read back after a hub restart
+[capture dir /tmp/oc-s3c-cap-iIoA47]
+  F5 DIAGRESULT attempt=1 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=1 store_seq=0 store_err=0
+  F5 DIAGRESULT attempt=2 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=1 store_seq=1 store_err=0
+  F5 DIAGHIST rc=0 shown=2 valid=2 invalid=0 records=2
+  F5 DIAGHIST_ENTRY i=0 store_seq=1 attempt=2 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+  F5 DIAGHIST_ENTRY i=1 store_seq=0 attempt=1 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+PASS F5 two attempts persisted with --store-dir; history read back after a hub restart
+== F6 storage failure (real EFBIG): result still reported, marked saved=0
+[capture dir /tmp/oc-s3c-cap-Ym2Sxw]
+  F6 DIAGRESULT attempt=1 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=0 store_seq=- store_err=-27
+  F6 STORE_FAIL origin=SIMULATED errno=27 (results are shown unsaved; sensing continues; nothing is retried)
+PASS F6 storage failure (real EFBIG): result still reported, marked saved=0
+test_multiproc_fusion: 7/7 scenarios passed, 0 failed check(s) [SIMULATED]

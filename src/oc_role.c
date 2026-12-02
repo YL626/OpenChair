@@ -29,7 +29,7 @@ enum opt_id {
     O_SIMULATE, O_INPUT, O_I2C_DEV, O_UNSUP, O_DROPCONN, O_DIR, O_SESSION, O_INSTANCE, O_LIGHT_INST,
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
-    O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN,
+    O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
     O_COUNT
 };
 
@@ -69,6 +69,8 @@ static const struct optdef OPTS[] = {
     {"--sim-flash-pattern", false, R_LIGHT, O_SIM_FLASH},
     {"--sim-move-after-ms", true, R_DIST, O_SIM_MOVE},
     {"--fusion-test-begin-ms", true, R_HUB, O_FUS_BEGIN},
+    {"--fusion-test-attempts", true, R_HUB, O_FUS_ATTEMPTS},
+    {"--store-dir", true, R_HUB, O_STORE_DIR},
 };
 
 static int fail(char *err, size_t cap, const char *what, const char *detail)
@@ -267,6 +269,16 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
             return fail(err, errcap, "--fusion-test-begin-ms must be 1..86400000", val);
         o->fusion_test_begin_ms = (uint32_t)v;
         return 0;
+    case O_FUS_ATTEMPTS:
+        if (!parse_u64(val, 100, &v) || v < 1)
+            return fail(err, errcap, "--fusion-test-attempts must be 1..100", val);
+        o->fusion_test_attempts = (uint32_t)v;
+        return 0;
+    case O_STORE_DIR:
+        if (val == nullptr || val[0] != '/')
+            return fail(err, errcap, "--store-dir must be an absolute path", val);
+        o->store_dir = val;
+        return 0;
     case O_COUNT:
         break;
     }
@@ -325,7 +337,7 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         if (seen[O_FAULT] || seen[O_DROPCONN] || seen[O_HEADROOM] || seen[O_FSIZE])
             return fail(err, errcap, "fault-injection options require --input sim", nullptr);
         /* The synthetic flash generator and test timing profile must never meet LIVE data. */
-        if (seen[O_SIM_FLASH] || seen[O_SIM_MOVE] || seen[O_FUS_BEGIN])
+        if (seen[O_SIM_FLASH] || seen[O_SIM_MOVE] || seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
             return fail(err, errcap,
                         "--sim-flash-pattern, --sim-move-after-ms and --fusion-test-begin-ms "
                         "require --input sim (SYNTHETIC test profile, never a LIVE diagnosis)",
@@ -346,7 +358,7 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         return fail(err, errcap, "--heartbeat-ms requires --supervised", nullptr);
     if (o->role == OC_ROLE_HUB && seen[O_SUPERVISED]) {
         /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
-        if (seen[O_FUS_BEGIN])
+        if (seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
             return fail(err, errcap, "--fusion-test-begin-ms requires --unsupervised-test", nullptr);
         if (seen[O_UNSUP] || seen[O_LIGHT_INST] || seen[O_DIST_INST])
             return fail(err, errcap,
@@ -367,9 +379,24 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
     }
     if (o->role == OC_ROLE_HUB) {
         const bool cap_opts = seen[O_CAP_MS] || seen[O_CAP_ARM] || seen[O_CAP_FRESH] ||
-                              seen[O_CAP_SEG] || seen[O_CAP_TSEG] || seen[O_FSIZE];
+                              seen[O_CAP_SEG] || seen[O_CAP_TSEG];
         if (cap_opts && !seen[O_CAP_DIR])
             return fail(err, errcap, "capture options require --capture-dir", nullptr);
+        if (seen[O_FSIZE] && !seen[O_CAP_DIR] && !seen[O_STORE_DIR])
+            return fail(err, errcap, "--test-fsize-limit requires --capture-dir or --store-dir",
+                        nullptr);
+        if (seen[O_STORE_DIR] && seen[O_CAP_DIR])
+            return fail(err, errcap,
+                        "--store-dir and --capture-dir are mutually exclusive (one store per hub)",
+                        nullptr);
+        if (seen[O_STORE_DIR] && oc_role_paths_overlap(o->store_dir, o->runtime_dir))
+            return fail(err, errcap, "--store-dir must be separate from --runtime-dir",
+                        o->store_dir);
+        if (seen[O_FUS_ATTEMPTS] && !seen[O_FUS_BEGIN])
+            return fail(err, errcap, "--fusion-test-attempts requires --fusion-test-begin-ms",
+                        nullptr);
+        if (o->fusion_test_attempts == 0)
+            o->fusion_test_attempts = 1;
         if (seen[O_CAP_DIR] && oc_role_paths_overlap(o->capture_dir, o->runtime_dir))
             return fail(err, errcap,
                         "--capture-dir must be separate from --runtime-dir (the runtime "
@@ -462,8 +489,9 @@ void oc_role_usage(FILE *out)
           "                 [--hello-timeout-ms N] [--test-fd-headroom N]   (testing)\n"
           "                 [--capture-segment-bytes N] [--capture-trace-segments N]\n"
           "                 [--test-fsize-limit BYTES]                      (testing)\n"
-          "                 [--fusion-test-begin-ms N]   (S6.2, sim only: one position-gated\n"
-          "                  capture with a SYNTHETIC test profile; never a diagnosis)\n"
+          "                 [--fusion-test-begin-ms N [--fusion-test-attempts N]]   (sim only:\n"
+          "                  position-gated captures with the SYNTHETIC test definition)\n"
+          "                 [--store-dir DIR]   (S7.2: keep diagnostic results; not with --capture-dir)\n"
           "       openchair --role light|distance (--input sim|live | --simulate)\n"
           "                 --runtime-dir DIR --session-id HEX --instance N\n"
           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"

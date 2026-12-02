@@ -427,6 +427,54 @@ static void test_fusion_options(void)
     CHECK(rc == -EINVAL);
 }
 
+/* S7.2: hub-owned result store and repeated test attempts. */
+static void test_store_options(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+#define HUB(...) PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", \
+                       "/tmp/x", "--session-id", "5", __VA_ARGS__)
+    HUB("--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.store_dir != nullptr && strcmp(o.store_dir, "/tmp/st") == 0);
+    HUB("--store-dir", "rel/dir");
+    CHECK(rc == -EINVAL);                                              /* absolute only */
+    HUB("--store-dir", "/tmp/x/sub");
+    CHECK(rc == -EINVAL);                                              /* inside the runtime dir */
+    HUB("--store-dir", "/tmp/st", "--capture-dir", "/tmp/cap");
+    CHECK(rc == -EINVAL && strstr(err, "mutually exclusive") != nullptr);   /* one store per hub */
+    HUB("--store-dir", "/tmp/st", "--test-fsize-limit", "1");
+    CHECK(rc == 0 && o.test_fsize_limit == 1);
+    HUB("--test-fsize-limit", "1");
+    CHECK(rc == -EINVAL);                                              /* needs a store */
+    HUB("--fusion-test-begin-ms", "1000");
+    CHECK(rc == 0 && o.fusion_test_attempts == 1);                     /* default */
+    HUB("--fusion-test-begin-ms", "1000", "--fusion-test-attempts", "3");
+    CHECK(rc == 0 && o.fusion_test_attempts == 3);
+    HUB("--fusion-test-attempts", "3");
+    CHECK(rc == -EINVAL);                                              /* needs the trigger */
+    HUB("--fusion-test-begin-ms", "1000", "--fusion-test-attempts", "0");
+    CHECK(rc == -EINVAL);
+    HUB("--fusion-test-begin-ms", "1000", "--fusion-test-attempts", "101");
+    CHECK(rc == -EINVAL);
+#undef HUB
+    PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "1000", "--fusion-test-attempts", "2");
+    CHECK(rc == -EINVAL);                                              /* never LIVE */
+    PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--store-dir", "/tmp/st");
+    CHECK(rc == 0);                                                    /* storing results is fine */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.store_dir != nullptr);
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--fusion-test-attempts", "2");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--store-dir", "/tmp/st");
+    CHECK(rc == -EINVAL);                                              /* hub only */
+}
+
 int main(void)
 {
     test_supervised_options();
@@ -439,6 +487,7 @@ int main(void)
     test_paths_overlap();
     test_input_modes();
     test_fusion_options();
+    test_store_options();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

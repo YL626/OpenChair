@@ -135,7 +135,9 @@ int oc_diag_manual(const struct oc_ctrl_def *d, const char *code_id, uint64_t no
                    struct oc_diag_result *out);
 
 /* The code entry for a result, resolved against the registry by its own
- * (ctrl_id, table_rev); NULL if none. Never resolves against another rev. */
+ * (ctrl_id, table_rev) and checked against the stored pattern; NULL if none,
+ * if that revision is unknown, or if the pattern differs. Never resolves
+ * against another revision. */
 const struct oc_ctrl_code *oc_diag_code(const struct oc_diag_result *r);
 
 /* True only for DIAGNOSED (the single outcome that may be shown as a diagnosis). */

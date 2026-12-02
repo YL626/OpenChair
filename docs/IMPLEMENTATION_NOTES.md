@@ -1399,3 +1399,50 @@ No entry is both DOCUMENTED and timing-VALIDATED, which a test pins. The hub sti
 Five spot-check mutants were all killed (`YL626/evidence/s7-1-lookup/mutants-spotcheck.txt`).
 
 **Status.** Generic functionality host-tested with SYNTHETIC fixtures. No controller is supported, the product registry cannot diagnose automatically, and nothing is hardware-verified.
+
+## 18. S7.2: diagnostic results in the hub, storage and history (host-tested, SIMULATED)
+
+**Scope** (issue #35, slice 2 of 2). New:
+- `oc_dsess`: the in-hub lifecycle;
+- `oc_diag_fmt`: the result payload codec;
+- `oc_diag_store`: append and bounded history over the hub's own `oc_store`;
+- hub wiring, plus options `--store-dir` and `--fusion-test-attempts`.
+
+No new process, IPC message or storage feature; `oc_store` is unchanged. No UI (S9) and no S8.
+
+**One definition per capture.** `oc_dsess` owns the `oc_fusion` and builds it from the selected definition's profile. Each attempt records (id, table_rev, profile digest) at begin, and `oc_diag_from_fusion` re-checks them. The hub's duplicated S6.2 profile is gone: `--fusion-test-begin-ms` uses the registry's SYNTHETIC TEST definition, and a start-up check verifies that the SIMULATED generator sits inside its bands with a 60 ms margin.
+
+Sessions `oc_dsess_init` allows:
+- only definitions with a capture profile;
+- SYNTHETIC definitions only with SIMULATED input;
+- LIVE input only with DOCUMENTED + timing-VALIDATED + validated calibration.
+
+No registry entry qualifies, so **LIVE automatic diagnosis stays disabled**. The hub passes `calibration_validated = false` because every device threshold is still [MEASURE].
+
+**Lifecycle.** `begin` (repeatable after each result), `cancel`, `poll` (exactly one result per terminal attempt) and `manual` (method MANUAL, origin NONE, no fusion data; manual entry is not an attempt). The hub's test trigger runs `--fusion-test-attempts` attempts, `--fusion-test-begin-ms` apart.
+
+**Records [REVIEW: Kacper, provisional].** One `OC_REC_RESULT` record in the evidence stream, appended with `OC_STORE_FORCE_SYNC`, with a 192-byte little-endian payload, v1 (layout in `include/oc_diag_fmt.h`). Provenance:
+- AUTO: kind DERIVED, origin = the capture's, emitter 3 (`OC_EMIT_HUB_DIAG`);
+- MANUAL: kind SYSTEM, origin NONE, emitter 4 (`OC_EMIT_MANUAL_ENTRY`);
+- both: session and hub instance.
+
+Decode checks every enum, reserved byte, pattern/flag consistency and method/outcome family, and cross-checks the payload against the provenance, so a SIMULATED result never reads as LIVE and a manual entry never reads as a sensor result. Results store (id, table_rev, code_index, pattern), never text. `oc_diag_code` now also requires the stored pattern to equal the entry's pattern, so a stored result never resolves against another revision or a mismatched entry.
+
+**Hub.**
+- `--store-dir` opens the hub's own store, with the same configuration as capture mode (evidence 16 × 4 MiB, trace 16 × 2 MiB, batching 32 / 500 ms). It is mutually exclusive with `--capture-dir`, so there is exactly one opener.
+- Start-up reports `STORE_RECOVER` and up to 8 `DIAGHIST_ENTRY` lines, newest first, each resolved against its own revision.
+- `oc_store_tick` runs at least every 100 ms.
+- Each result prints a CRITICAL `DIAGRESULT` line (outcome, `diagnosis=YES|NO`, label, definition identity, digest, pattern, code, `saved`, `store_seq`, `store_err`).
+- A failed or failing store never hides a result: it is printed with `saved=0`, a one-time `STORE_FAIL` line and control event are emitted, and nothing is retried.
+- The hub-owned store contributes the existing STORE_OK / STORE_FAILED heartbeat bits and degraded state. Without `--store-dir` nothing changes.
+- `STORE_CLOSE` reports the close result and saved/unsaved counts.
+
+**Tests.**
+- `test_diag_fmt` (5 groups): round trip, golden bytes, provenance, every encode/decode rejection.
+- `test_diag_store` (6 groups, real `oc_store` in a temp dir): durable append, newest-first bounded history, foreign/invalid/trace records ignored, revision safety, a crash with a torn tail never yields a fabricated result, and a real `EFBIG` reported as a failure.
+- `test_dsess` (4 groups): session rules, lifecycle with cancel, arming timeout and repeat; an in-process SIMULATED accepted capture (TEST_MATCH) followed by an UNKNOWN second attempt; manual entry.
+- `test_role_args`: the new options.
+- Multiprocess F5: two attempts persisted, then history read back by a new hub.
+- Multiprocess F6: a real `EFBIG` leaves the result reported with `saved=0`, and sensing continues.
+
+**Limitations.** SIMULATED only. History scans the whole evidence stream, which is bounded by its cap. There is no offline history reader, because `oc_store` has no opener lock. There is no production trigger yet: it is an in-hub call for the S9 UI. Wall time is not stored (monotonic only; DESIGN treats wall time as untrusted). Per-attempt raw-sample persistence is deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11 and #41.

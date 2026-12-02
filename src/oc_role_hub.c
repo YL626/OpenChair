@@ -15,6 +15,8 @@
 #include "oc_backoff.h"
 #include "oc_capture.h"
 #include "oc_clock.h"
+#include "oc_diag_store.h"
+#include "oc_dsess.h"
 #include "oc_fusion.h"
 #include "oc_hub.h"
 #include "oc_role_ctl.h"
@@ -24,27 +26,27 @@
 #define MS_NS 1000000ull
 #define FUSION_TICK_MS 50u   /* oc_fusion deadlines are checked at least this often */
 
-/* S6.2 SYNTHETIC TEST timing profile for --fusion-test-begin-ms (the S5 test
- * profile). It is NOT controller documentation: it exists only so that the
- * SIMULATED flash generator in oc_sim_source can exercise the integrated
- * pipeline. The hub refuses it for anything but --input sim, labels every
- * result profile=SYNTHETIC-TEST diagnosis=NONE, and S7 lookup must never
- * accept a pattern produced with it. */
-#define MSX(v) ((uint64_t)(v) * MS_NS)
-static const struct oc_flash_profile FUSION_TEST_PROFILE = {
-    .on_min_ns = MSX(100), .on_max_ns = MSX(400),
-    .gap_min_ns = MSX(150), .gap_max_ns = MSX(500),
-    .group_gap_min_ns = MSX(900), .group_gap_max_ns = MSX(1600),
-    .cycle_gap_min_ns = MSX(2500), .cycle_gap_max_ns = MSX(6000),
-    .max_groups = OC_FLASH_MAX_GROUPS, .max_flashes = OC_FLASH_MAX_FLASHES,
-};
-/* The generator's timing must sit well inside the test bands. */
-static_assert(OC_SIM_FLASH_ON_NS > 100 * MS_NS + 60 * MS_NS && OC_SIM_FLASH_ON_NS < 400 * MS_NS - 60 * MS_NS);
-static_assert(OC_SIM_FLASH_GAP_NS > 150 * MS_NS + 60 * MS_NS && OC_SIM_FLASH_GAP_NS < 500 * MS_NS - 60 * MS_NS);
-static_assert(OC_SIM_FLASH_GROUP_GAP_NS > 900 * MS_NS + 60 * MS_NS &&
-              OC_SIM_FLASH_GROUP_GAP_NS < 1600 * MS_NS - 60 * MS_NS);
-static_assert(OC_SIM_FLASH_CYCLE_GAP_NS > 2500 * MS_NS + 60 * MS_NS &&
-              OC_SIM_FLASH_CYCLE_GAP_NS < 6000 * MS_NS - 60 * MS_NS);
+/* S7.2: --fusion-test-begin-ms uses the registry's SYNTHETIC TEST definition
+ * (oc_ctrl.c), never a copy here, so the capture profile and the lookup table
+ * are one (id, table_rev). It is not controller documentation; oc_dsess
+ * refuses it for anything but SIMULATED input. The SIMULATED flash generator
+ * (oc_sim_source) must sit well inside its bands (checked at start-up). */
+#define DIAG_HISTORY_LINES 8u
+#define STORE_TICK_MS 100u   /* oc_store_tick at least this often */
+
+static bool inside(uint64_t v, uint64_t lo, uint64_t hi)
+{
+    const uint64_t margin = 60 * MS_NS;   /* conservative edge bounds at 20 ms sampling */
+    return v > lo + margin && v + margin < hi;
+}
+
+static bool generator_fits(const struct oc_flash_profile *p)
+{
+    return inside(OC_SIM_FLASH_ON_NS, p->on_min_ns, p->on_max_ns) &&
+           inside(OC_SIM_FLASH_GAP_NS, p->gap_min_ns, p->gap_max_ns) &&
+           inside(OC_SIM_FLASH_GROUP_GAP_NS, p->group_gap_min_ns, p->group_gap_max_ns) &&
+           inside(OC_SIM_FLASH_CYCLE_GAP_NS, p->cycle_gap_min_ns, p->cycle_gap_max_ns);
+}
 
 /* Per-source callback-side checks. Independent of the hub's own tracker: they
  * count what the sample callback actually saw. */
@@ -78,7 +80,9 @@ struct hub_run {
     uint64_t good_ns[OC_SOURCE_DISTANCE + 1];
     /* S6.2: position-gated capture (oc_fusion), only with --fusion-test-begin-ms */
     bool fus_on;
-    struct oc_fusion fus;
+    struct oc_dsess ds;         /* S7.2: owns the oc_fusion, bound to one controller definition */
+    uint32_t fus_attempts_left; /* test attempts still to begin */
+    uint64_t fus_begin_delay_ns;
     uint64_t fus_last_now;      /* last processing time given to oc_fusion (CLOCK_MONOTONIC) */
     uint64_t fus_clock_held;    /* calls that reused fus_last_now: clock unreadable or earlier */
     uint64_t fus_errors;        /* nonzero oc_fusion returns (should stay 0) */
@@ -86,8 +90,18 @@ struct hub_run {
     uint64_t fus_next_tick;
     uint8_t fus_seen_state;     /* last state reported in a FUSION line */
     bool fus_reported;          /* FUSRESULT emitted for the current attempt */
-    int fus_report_rc;          /* nonzero if a CRITICAL FUSRESULT was not delivered */
+    int fus_report_rc;          /* nonzero if a CRITICAL FUSRESULT/DIAGRESULT was not delivered */
+    /* S7.2: hub-owned result store (--store-dir); NULL without it or if it could not open */
+    struct oc_store *store;
+    uint64_t store_next_tick;
+    bool store_fail_noted;
+    uint64_t diag_saved, diag_unsaved;
 };
+
+static struct oc_fusion *FUS(struct hub_run *h)
+{
+    return oc_dsess_fusion(&h->ds);
+}
 
 /* Processing time for oc_fusion: the actual CLOCK_MONOTONIC reading, held at the
  * previous value only if it would go backwards (the hub reuses an old stamp when
@@ -173,7 +187,7 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
         h->good_ns[i->source] = i->hub_rx_ns;
     /* S6.2: the accepted sample as delivered (generation time t_mono_ns, identity,
      * gap, ts_backwards) with the hub's receive time as processing time. */
-    if (h->fus_on && oc_fusion_on_sample(&h->fus, i, fus_time(h, i->hub_rx_ns)) != 0)
+    if (h->fus_on && oc_fusion_on_sample(FUS(h), i, fus_time(h, i->hub_rx_ns)) != 0)
         h->fus_errors++;
 }
 
@@ -186,7 +200,7 @@ static void on_event(void *ctx, const struct oc_hub_event *e)
         uint64_t t = 0;
         if (h->clk == nullptr || h->clk->now_ns(h->clk->ctx, &t) != 0)
             t = 0;                                   /* held below; the event is never dropped */
-        if (oc_fusion_on_event(&h->fus, e, fus_time(h, t)) != 0)
+        if (oc_fusion_on_event(FUS(h), e, fus_time(h, t)) != 0)
             h->fus_errors++;
     }
     switch (e->kind) {
@@ -521,7 +535,7 @@ static void emit_fusion_status(struct hub_run *h)
     static const char *const PQ[] = {"WARMUP", "CONTRAST_LOW", "SNR_LOW", "SATURATED",
                                      "DISCONTINUOUS", "NO_STREAM"};
     struct oc_fusion_status st;
-    if (oc_fusion_status(&h->fus, h->fus_last_now, &st) != 0)
+    if (oc_fusion_status(FUS(h), h->fus_last_now, &st) != 0)
         return;
     char nr[128], pq[96], age[24];
     bits_str(st.not_ready, NR, sizeof NR / sizeof NR[0], nr, sizeof nr);
@@ -535,7 +549,7 @@ static void emit_fusion_status(struct hub_run *h)
         "FUSSTAT state=%s attempt=%u ready=%d not_ready=%s pos=%s pos_n=%u pos_median_mm=%d "
         "pos_spread_mm=%d optic_flags=%s optic_baseline=%d optic_contrast=%d optic_noise=%d "
         "optic_age_ms=%s clock_held=%llu errors=%llu profile=SYNTHETIC-TEST",
-        oc_fusion_state_name(st.state), oc_fusion_result(&h->fus)->attempt, st.not_ready == 0, nr,
+        oc_fusion_state_name(st.state), oc_fusion_result(FUS(h))->attempt, st.not_ready == 0, nr,
         oc_position_state_name(st.position.state), st.position.n, st.position.median_mm,
         st.position.spread_mm, pq, st.optic.baseline, st.optic.contrast, st.optic.noise, age,
         (unsigned long long)h->fus_clock_held, (unsigned long long)h->fus_errors);
@@ -549,7 +563,7 @@ static void fusion_report(struct hub_run *h)
 {
     if (!h->fus_on)
         return;
-    const struct oc_fusion_result *r = oc_fusion_result(&h->fus);
+    const struct oc_fusion_result *r = oc_fusion_result(FUS(h));
     if (r->state != h->fus_seen_state) {
         h->fus_seen_state = r->state;
         (void)oc_runlog_line(&h->log, "FUSION attempt=%u state=%s reason=%s detail=%s",
@@ -594,6 +608,105 @@ static void fusion_report(struct hub_run *h)
         h->fus_report_rc = frc;     /* separate from the capture's report status */
 }
 
+/* S7.2: persist (if a store is open and healthy) and report one diagnostic
+ * result. A result is always reported, saved or not; nothing is retried. */
+static void diag_report(struct hub_run *h, const struct oc_diag_result *r)
+{
+    int saved = 0, serr = 0;
+    uint64_t seq = 0;
+    struct oc_store_status ss;
+    if (h->store != nullptr && oc_store_status(h->store, &ss) == 0 && ss.state == OC_STORE_OK) {
+        serr = oc_diag_append(h->store, r, &seq);
+        saved = serr == 0;
+    } else {
+        serr = h->store == nullptr ? 0 : -EIO;
+    }
+    if (saved)
+        h->diag_saved++;
+    else
+        h->diag_unsaved++;
+    const struct oc_ctrl_def *d = oc_ctrl_find(r->ctrl_id, r->table_rev);
+    const bool synth = r->doc_status == OC_CTRL_DOC_SYNTHETIC || r->timing_status == OC_CTRL_TIMING_SYNTHETIC;
+    const struct oc_ctrl_code *c = oc_diag_code(r);
+    char pat[64] = "-", sq[24] = "-";
+    if (r->have_pattern) {
+        size_t len = 0;
+        for (uint8_t g = 0; g < r->pattern.n_groups && g < OC_FLASH_MAX_GROUPS; g++) {
+            int w = snprintf(pat + len, sizeof pat - len, "%s%u", g ? "," : "", r->pattern.groups[g]);
+            if (w < 0 || (size_t)w >= sizeof pat - len)
+                break;
+            len += (size_t)w;
+        }
+    }
+    if (saved)
+        snprintf(sq, sizeof sq, "%llu", (unsigned long long)seq);
+    int frc = oc_runlog_critical(
+        &h->log, OC_HUB_ROLE_CRITICAL_MS,
+        "DIAGRESULT attempt=%u method=%s outcome=%s diagnosis=%s guidance=%s origin=%s ctrl=0x%04x "
+        "rev=%u def=%s doc=%s timing=%s digest=%08x calibrated=%d pattern=%s code=%s kind=%s "
+        "label=%s saved=%d store_seq=%s store_err=%d",
+        r->attempt, r->method == OC_DIAG_AUTO ? "AUTO" : "MANUAL", oc_diag_outcome_name(r->outcome),
+        oc_diag_is_diagnosis(r) ? "YES" : "NO", oc_diag_guidance_name(r->guidance),
+        oc_role_origin_name(r->origin), r->ctrl_id, r->table_rev, d != nullptr ? "known" : "UNKNOWN-REV",
+        oc_ctrl_doc_status_name(r->doc_status), oc_ctrl_timing_status_name(r->timing_status),
+        r->profile_digest, r->calibration_validated, pat, c != nullptr ? c->code_id : "-",
+        c == nullptr ? "-" : c->kind == OC_CTRL_CODE_CATEGORY ? "CATEGORY" : "SPECIFIC",
+        synth ? "SYNTHETIC-TEST" : r->origin != OC_ORIGIN_LIVE ? "NON-LIVE" : "-", saved, sq, serr);
+    if (frc != 0 && h->fus_report_rc == 0)
+        h->fus_report_rc = frc;
+}
+
+/* Start-up history readback (bounded) from the hub's own store. */
+static int emit_history(struct hub_run *h)
+{
+    static struct oc_diag_hist_entry e[DIAG_HISTORY_LINES];
+    struct oc_diag_hist info;
+    int rc = oc_diag_history(h->store, e, DIAG_HISTORY_LINES, &info);
+    int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "DIAGHIST rc=%d shown=%zu valid=%llu invalid=%llu records=%llu", rc,
+                                 rc == 0 ? info.n : (size_t)0, (unsigned long long)info.results_valid,
+                                 (unsigned long long)info.results_invalid,
+                                 (unsigned long long)info.records_seen);
+    for (size_t i = 0; rc == 0 && frc == 0 && i < info.n; i++) {
+        const struct oc_diag_result *r = &e[i].result;
+        const struct oc_ctrl_code *c = oc_diag_code(r);
+        frc = oc_runlog_critical(
+            &h->log, OC_HUB_ROLE_CRITICAL_MS,
+            "DIAGHIST_ENTRY i=%zu store_seq=%llu attempt=%u method=%s outcome=%s origin=%s "
+            "ctrl=0x%04x rev=%u resolved=%s code=%s session=%llx hub_inst=%u",
+            i, (unsigned long long)e[i].store_seq, r->attempt,
+            r->method == OC_DIAG_AUTO ? "AUTO" : "MANUAL", oc_diag_outcome_name(r->outcome),
+            oc_role_origin_name(r->origin), r->ctrl_id, r->table_rev, c != nullptr ? "YES" : "NO",
+            c != nullptr ? c->code_id : "-", (unsigned long long)r->session_id, r->hub_instance);
+    }
+    return frc;
+}
+
+/* Batching tick for the hub-owned store; reports a failure once. */
+static void store_service(struct hub_run *h, struct oc_clock *clk)
+{
+    if (h->store == nullptr)
+        return;
+    uint64_t t = 0;
+    if (clk->now_ns(clk->ctx, &t) != 0 || t < h->store_next_tick)
+        return;
+    (void)oc_store_tick(h->store, t);
+    h->store_next_tick = t + (uint64_t)STORE_TICK_MS * MS_NS;
+    struct oc_store_status ss;
+    if (h->store_fail_noted || oc_store_status(h->store, &ss) != 0 || ss.state != OC_STORE_FAILED)
+        return;
+    h->store_fail_noted = true;
+    int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "STORE_FAIL origin=%s errno=%d (results are shown unsaved; "
+                                 "sensing continues; nothing is retried)",
+                                 h->origin_name, ss.last_errno);
+    (void)oc_role_ctl_event(&h->ctl, t, OC_CTL_EV_STORE_FAIL, 0,
+                            ss.last_errno > 0 && ss.last_errno <= (int)OC_CTL_MAX_ERRNO
+                                ? (uint64_t)ss.last_errno : (uint64_t)EIO, 0);
+    if (frc != 0 && h->fus_report_rc == 0)
+        h->fus_report_rc = frc;
+}
+
 /* Test trigger and deadline tick, from the loop with a fresh clock reading. */
 static void fusion_service(struct hub_run *h, struct oc_clock *clk)
 {
@@ -606,15 +719,27 @@ static void fusion_service(struct hub_run *h, struct oc_clock *clk)
     if (h->fus_begin_at != 0 && t >= h->fus_begin_at) {
         h->fus_begin_at = 0;
         h->fus_reported = false;
-        int rc = oc_fusion_begin(&h->fus, t);
-        (void)oc_runlog_line(&h->log, "EVENT ev=FUSION_BEGIN rc=%d profile=SYNTHETIC-TEST", rc);
+        int rc = oc_dsess_begin(&h->ds, t);
+        if (h->fus_attempts_left > 0)
+            h->fus_attempts_left--;
+        (void)oc_runlog_line(&h->log, "EVENT ev=FUSION_BEGIN rc=%d ctrl=0x%04x rev=%u profile=SYNTHETIC-TEST",
+                             rc, h->ds.cfg.def->id, h->ds.cfg.def->table_rev);
         if (rc != 0)
             h->fus_errors++;
     }
-    if (oc_fusion_tick(&h->fus, t) != 0)
+    if (oc_fusion_tick(FUS(h), t) != 0)
         h->fus_errors++;
     h->fus_next_tick = t + (uint64_t)FUSION_TICK_MS * MS_NS;
     fusion_report(h);
+    struct oc_diag_result dr;
+    int prc = oc_dsess_poll(&h->ds, &dr);
+    if (prc < 0) {
+        h->fus_errors++;
+    } else if (prc == 1) {
+        diag_report(h, &dr);
+        if (h->fus_attempts_left > 0)
+            h->fus_begin_at = t + h->fus_begin_delay_ns;   /* next test attempt */
+    }
 }
 
 /* ---------- supervised mode (S4) ---------- */
@@ -633,9 +758,12 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
         if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available)
             c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_ACTIVE : OC_CTL_HUB_DISTANCE_ACTIVE;
     }
-    if (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0)
+    struct oc_store_status hs;
+    const bool own_failed = h->store != nullptr && oc_store_status(h->store, &hs) == 0 &&
+                            hs.state == OC_STORE_FAILED;
+    if ((h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0) || own_failed)
         c5[4] |= OC_CTL_HUB_STORE_FAILED;
-    else if (h->cap != nullptr && h->store_open)
+    else if ((h->cap != nullptr || h->store != nullptr) && h->store_open)
         c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
     const uint64_t now = ev_now(h);
     for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
@@ -648,7 +776,10 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
 
 static uint8_t hub_state(struct hub_run *h, const struct oc_hub *hub)
 {
-    const bool store_failed = h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0;
+    struct oc_store_status hs;
+    const bool store_failed = (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0) ||
+                              (h->store != nullptr && oc_store_status(h->store, &hs) == 0 &&
+                               hs.state == OC_STORE_FAILED);
     return oc_hub_degraded(hub) || store_failed ? OC_CTL_STATE_DEGRADED : OC_CTL_STATE_READY;
 }
 
@@ -742,9 +873,12 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
     uint64_t end_ns = o->lifetime_ms != 0 ? now + o->lifetime_ms * MS_NS : 0;
     bool stop = false;
     if (h->fus_on) {
-        h->fus_begin_at = now + (uint64_t)o->fusion_test_begin_ms * MS_NS;
+        h->fus_begin_delay_ns = (uint64_t)o->fusion_test_begin_ms * MS_NS;
+        h->fus_begin_at = now + h->fus_begin_delay_ns;
+        h->fus_attempts_left = o->fusion_test_attempts != 0 ? o->fusion_test_attempts : 1;
         h->fus_next_tick = now;
     }
+    h->store_next_tick = now;
 
     while (!stop) {
         if (clk->now_ns(clk->ctx, &now) != 0)
@@ -768,6 +902,8 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             dl = oc_role_ctl_next_ns(&h->ctl);
         if (h->fus_on && h->fus_next_tick < dl)
             dl = h->fus_next_tick;          /* oc_fusion deadlines and the test trigger */
+        if (h->store != nullptr && h->store_next_tick < dl)
+            dl = h->store_next_tick;        /* oc_store_tick cadence */
         int tmo = dl == UINT64_MAX ? 1000 : timeout_until(now, dl);
 
         struct pollfd fds[2 + OC_HUB_MAX_POLLFDS];
@@ -838,6 +974,7 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             }
         }
         fusion_service(h, clk);
+        store_service(h, clk);
         if (h->fus_report_rc != 0)
             return OC_ROLE_EXIT_RUNTIME;    /* a CRITICAL FUSRESULT was not delivered */
         if (o->stat_ms != 0 && now >= next_stat) {
@@ -966,18 +1103,68 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         }
     }
 
+    if (o->store_dir != nullptr) {
+        /* S7.2: the hub's own result store. The parser excludes --capture-dir, so this
+         * process is the only opener of the directory. */
+        char sd[PATH_MAX], rd_dir[PATH_MAX];
+        if (realpath(o->store_dir, sd) == nullptr || realpath(o->runtime_dir, rd_dir) == nullptr ||
+            oc_role_paths_overlap(sd, rd_dir)) {
+            fprintf(stderr, "openchair: hub: --store-dir must exist and be separate from the "
+                            "runtime dir\n");
+            oc_role_ctl_close(&h.ctl);
+            close(sfd);
+            return OC_ROLE_EXIT_CONFIG;
+        }
+        const struct oc_store_cfg scfg = {
+            .dir = sd,
+            .stream = {[OC_STREAM_EVIDENCE] = {4u << 20, 16}, [OC_STREAM_TRACE] = {2u << 20, 16}},
+            .batch_records = 32, .batch_ms = 500};
+        struct oc_store_report srep;
+        memset(&srep, 0, sizeof srep);
+        rc = oc_store_open(&scfg, &h.store, &srep);
+        if (rc != 0)
+            h.store = nullptr;             /* results are then shown unsaved */
+        emit_store_recover(&h, sd, &srep, rc);
+        h.store_open = h.store != nullptr;
+        if (h.store != nullptr && emit_history(&h) != 0)
+            code = OC_ROLE_EXIT_RUNTIME;
+        if (h.store != nullptr && o->test_fsize_limit != 0 && code == OC_ROLE_EXIT_OK) {
+            /* Testing control: a real EFBIG from the kernel; SIGXFSZ must not kill the hub. */
+            struct sigaction ign = {.sa_handler = SIG_IGN};
+            sigemptyset(&ign.sa_mask);
+            struct rlimit rl;
+            if (sigaction(SIGXFSZ, &ign, nullptr) != 0 || getrlimit(RLIMIT_FSIZE, &rl) != 0) {
+                code = OC_ROLE_EXIT_RUNTIME;
+            } else {
+                rl.rlim_cur = (rlim_t)o->test_fsize_limit;
+                if (setrlimit(RLIMIT_FSIZE, &rl) != 0)
+                    code = OC_ROLE_EXIT_RUNTIME;
+            }
+        }
+    }
+
     if (code == OC_ROLE_EXIT_OK && o->fusion_test_begin_ms != 0) {
         /* Defence in depth: the parser already refuses this outside --input sim. */
-        struct oc_fusion_cfg fc;
-        oc_fusion_cfg_default(&fc);
-        fc.flash.prof = FUSION_TEST_PROFILE;
-        fc.required_origin = OC_ORIGIN_SIMULATED;
-        rc = h.origin == OC_ORIGIN_SIMULATED && !o->supervised ? oc_fusion_init(&h.fus, &fc) : -EINVAL;
+        const struct oc_ctrl_def *def = oc_ctrl_find(OC_CTRL_ID_SYNTHETIC_TEST, 1);
+        struct oc_dsess_cfg dc;
+        memset(&dc, 0, sizeof dc);
+        dc.def = def;
+        oc_fusion_cfg_default(&dc.fusion);
+        oc_diag_cfg_default(&dc.diag);
+        dc.input_origin = h.origin;
+        dc.calibration_validated = false;      /* every device threshold is [MEASURE] */
+        dc.session_id = o->session_id;
+        dc.hub_instance = o->instance;
+        rc = def != nullptr && generator_fits(&def->profile) && h.origin == OC_ORIGIN_SIMULATED &&
+                     !o->supervised
+                 ? oc_dsess_init(&h.ds, &dc)
+                 : -EINVAL;
         if (rc != 0) {
             fprintf(stderr, "openchair: hub: fusion test setup refused (%d): SIMULATED and "
                             "--unsupervised-test only\n", rc);
             oc_role_ctl_close(&h.ctl);
             oc_capture_free(h.cap);
+            (void)oc_store_close(h.store);
             close(sfd);
             return OC_ROLE_EXIT_CONFIG;
         }
@@ -1000,6 +1187,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
                                 -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)-rc : 0);
         oc_role_ctl_close(&h.ctl);
         oc_capture_free(h.cap);
+        (void)oc_store_close(h.store);
         close(sfd);
         return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
     }
@@ -1083,6 +1271,13 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         oc_role_ctl_heartbeat_now(&h.ctl, ev_now(&h), OC_CTL_STATE_STOPPING, c5);
         if (code != OC_ROLE_EXIT_OK)
             (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0, (uint64_t)code, 0);
+    }
+    if (h.store != nullptr) {
+        int crc = oc_store_close(h.store);     /* syncs and seals; frees either way */
+        h.store = nullptr;
+        (void)oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu", crc,
+                                 (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
     }
     oc_role_ctl_close(&h.ctl);
     close(sfd);
