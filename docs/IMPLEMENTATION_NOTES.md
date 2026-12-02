@@ -1348,3 +1348,54 @@ The reproduction program used (development machine, not committed) links the rea
   - the UI (#37);
   - accuracy evaluation (#41).
 - Fusion is disabled for LIVE input until a verified profile exists.
+
+## 17. S7.1: controller registry and diagnostic decision (host-tested, SYNTHETIC fixtures)
+
+**Scope** (issue #35, slice 1 of 2). `include/oc_ctrl.h` / `src/oc_ctrl.c` hold a compiled-in controller registry with checks, exact lookup and a profile digest. `include/oc_diag.h` / `src/oc_diag.c` hold the decision for one capture or one manual entry, with #51 guidance. Both are pure and deterministic. Not done here: storage (the S7.2 schema awaits Kacper's review of emitter values, record kind and payload), hub wiring, UI, and per-attempt raw-sample persistence (deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11/#41).
+
+**Two separate verifications.** Each definition carries `doc_status` (SYNTHETIC / PROPOSED / DOCUMENTED) and `timing_status` (NONE / SYNTHETIC / PROVISIONAL / VALIDATED, with an evidence reference for the last two). A documented code table alone never enables automatic diagnosis. Timing NONE means an all-zero profile: the definition cannot be used to capture.
+
+**Outcomes** (first match wins).
+- CANCELLED.
+- SENSOR_FAILURE: source lost or silent, or distance FAULT/UNAVAILABLE.
+- RETRY: any other rejection.
+- PROFILE_MISMATCH: the capture's (id, rev, profile digest) differs from the lookup definition, or the definition has no profile.
+- UNKNOWN_PATTERN: no exact match.
+- DIAGNOSED: requires all of fusion ACCEPTED, origin LIVE, doc DOCUMENTED, timing VALIDATED, the caller's `calibration_validated`, and an exact match.
+- TEST_MATCH: exact match with a synthetic definition or non-LIVE input.
+- UNVALIDATED_MATCH: exact LIVE match with a real definition that is not yet fully validated.
+
+Unknown, cancelled, failed and rejected captures keep their outcome whatever their provenance. `oc_diag_is_diagnosis` is true only for DIAGNOSED.
+
+**Manual entry.** Method MANUAL, origin NONE, no fusion data. MANUAL_DOCUMENTED returns the documented entry, and only for a DOCUMENTED table. MANUAL_UNKNOWN covers a code not in the table. MANUAL_UNVERIFIED covers PROPOSED or SYNTHETIC tables, and offers no text as documented.
+
+**Categories and revisions.** Entries are SPECIFIC or CATEGORY. A visible code that covers several sub-codes is stored as its documented category only. Revisions are immutable, and a result resolves its code only against its own (id, table_rev) via `oc_diag_code`.
+
+**Guidance (#51).** SENSOR_FAILURE, HOLD_STEADY (position or drift), OPTICAL_UNRELIABLE (optical or arming rejection with a *fresh* snapshot flagged low contrast, low SNR or saturated), RETRY, RETRY_OR_MANUAL (unknown pattern), or NONE. A capture that never started has no optical snapshot (`quality_age_ns = UINT64_MAX`), so a zeroed snapshot is never read as fresh. No guidance mentions ambient light.
+
+**Registry contents.**
+- *Dynamic Controls SHARK*, rev 1: PROPOSED, timing NONE, codes 1-11 as categories. The mappings and pages were confirmed by independent visual review, and repetition is documented. The cross-check corrected the code 10 wording ("Unspecified controller fault"), the codes 5-6 citation and the model/LED metadata. Details and the remaining unknowns are in `docs/controllers/shark.md`; no timing is documented.
+- *SYNTHETIC TEST*, rev 1: the S5/S6 test profile and the pattern [2,3].
+
+No entry is both DOCUMENTED and timing-VALIDATED, which a test pins. The hub still uses its own copy of the test profile; switching it to the registry is S7.2.
+
+**Tests** (`make test-diag`; `tests/test_ctrl.c` 8 groups, `tests/test_diag.c` 10 groups, fixtures only):
+- registry invariants;
+- the SHARK transcription;
+- the synthetic entry;
+- exact-revision find;
+- every `oc_ctrl_check` rejection;
+- lookup by pattern and identifier;
+- profile digest against a golden value computed independently;
+- the full outcome matrix, including each requirement removed from DIAGNOSED;
+- the rejection-to-guidance table with the freshness boundary;
+- profile binding;
+- identity preservation;
+- invalid inputs leaving the output untouched;
+- manual entry;
+- revision identity;
+- determinism.
+
+Five spot-check mutants were all killed (`YL626/evidence/s7-1-lookup/mutants-spotcheck.txt`).
+
+**Status.** Generic functionality host-tested with SYNTHETIC fixtures. No controller is supported, the product registry cannot diagnose automatically, and nothing is hardware-verified.
