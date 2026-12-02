@@ -863,7 +863,7 @@ Full record: docs/IMPLEMENTATION_NOTES.md section 19. In short:
 
 - Hardware-independent software continues (team decision 2026-12-02). S8 host-side
   (display model, debounced input, list navigation; IMPLEMENTATION_NOTES §20) is on
-  YL626-S8-ui, stacked on YL626-S7-lookup. Hardware installation (pinout, PiTFT, GPIO
+  YL626-S8-ui (draft PR #55 -> YL626-S7-lookup), stacked on S7. Hardware installation (pinout, PiTFT, GPIO
   buttons, SPI/I2C coexistence) remains high priority and gates every #36 hardware
   criterion; S9 (#37) is next in software.
 

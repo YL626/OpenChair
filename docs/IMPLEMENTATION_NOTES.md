@@ -1618,6 +1618,8 @@ Not touched: the hub, `oc_dsess`, `oc_diag*`, `oc_store`, the supervisor, IPC. N
 
 **Deferred until hardware.** PiTFT revision and switch GPIOs, polarity, pull-ups and real bounce (the 30 ms default), overlay and driver configuration, the framebuffer backend and font/cell size, GPIO input backend, SPI/I2C coexistence, render timing on the Pi. None of S8 is hardware-verified.
 
+**Draft PR (opened 2026-12-02).** #55 https://github.com/YL626/OpenChair/pull/55, `YL626-S8-ui` -> `YL626-S7-lookup` (stacked on #54), implementation commit `d344866`, reviewer kacperm37. References #36 without a closing keyword (hardware criteria open). Review points: the optional fourth BACK, the provisional 20 x 10 grid, the 30 ms debounce [MEASURE].
+
 **Learning notes.**
 - Two independent features (start-up held buttons and fault handling) both reduce to one rule: an event needs evidence of a fresh press, so the debouncer starts UNKNOWN and a fault drops the queue rather than draining it.
 - A rejected timestamp caught a bug in the test script itself (arming at t = 0 after ticking to 30 ms): the strict rule was right and the script was fixed, not the rule.
