@@ -1,0 +1,5 @@
+MUTANT no_calibration_gate: exit=1 failing_groups=== test_diagnosed_requires_everything 
+MUTANT unknown_nonlive_as_test_match: exit=1 failing_groups=== test_revision_identity == test_unknown_keeps_outcome 
+MUTANT no_profile_digest_check: exit=1 failing_groups=== test_profile_binding 
+MUTANT zero_snapshot_read_as_fresh: exit=1 failing_groups=== test_cancel_and_rejections 
+MUTANT manual_proposed_as_documented: exit=1 failing_groups=== test_manual 

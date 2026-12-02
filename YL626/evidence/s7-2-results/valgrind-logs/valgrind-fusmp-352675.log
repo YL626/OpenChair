@@ -1,0 +1,15 @@
+==352675== Memcheck, a memory error detector
+==352675== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==352675== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==352675== Command: ./build/plain/test_multiproc_fusion
+==352675== Parent PID: 352674
+==352675== 
+==352675== 
+==352675== HEAP SUMMARY:
+==352675==     in use at exit: 0 bytes in 0 blocks
+==352675==   total heap usage: 417 allocs, 417 frees, 354,796 bytes allocated
+==352675== 
+==352675== All heap blocks were freed -- no leaks are possible
+==352675== 
+==352675== For lists of detected and suppressed errors, rerun with: -s
+==352675== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

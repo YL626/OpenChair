@@ -54,7 +54,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_position $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
 		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
-		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion test-diag
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -87,7 +87,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_position $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion asan-diag
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -118,7 +118,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 
 
 
-memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion
+memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion memcheck-diag
 	@command -v valgrind >/dev/null || { echo "memcheck: valgrind not installed" >&2; exit 1; }
 	valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,possible \
 		--trace-children=yes --log-file=$(BUILD)/valgrind-%p.log ./$(PLAIN)/test_smoke
@@ -172,6 +172,24 @@ asan-fusion: $(ASAN)/test_fusion
 memcheck-fusion: $(PLAIN)/test_fusion
 	@command -v valgrind >/dev/null || { echo "memcheck-fusion: valgrind not installed" >&2; exit 1; }
 	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
+
+# S7 controller registry, diagnostic decision, result codec, result storage over a real
+# oc_store in a temporary directory, and the in-hub lifecycle (SYNTHETIC fixtures and the
+# shipped registry; no hardware). Also run by test, asan and memcheck.
+.PHONY: test-diag asan-diag memcheck-diag
+DIAG_TESTS := test_ctrl test_diag test_diag_fmt test_diag_store test_dsess
+$(PLAIN)/test_dsess $(ASAN)/test_dsess: $(TEST)/optic_synth.h
+
+test-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
+	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
+
+asan-diag: $(addprefix $(ASAN)/,$(DIAG_TESTS))
+	@rc=0; for t in $^; do $(ASAN_ENV) ./$$t || rc=1; done; exit $$rc
+
+memcheck-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
+	@command -v valgrind >/dev/null || { echo "memcheck-diag: valgrind not installed" >&2; exit 1; }
+	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
 
 # S6.2 position-gated capture through the real hub (three processes, SIMULATED,
 # SYNTHETIC test profile; not hardware or controller evidence). Dedicated suite,

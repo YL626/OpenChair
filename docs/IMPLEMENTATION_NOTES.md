@@ -1348,3 +1348,219 @@ The reproduction program used (development machine, not committed) links the rea
   - the UI (#37);
   - accuracy evaluation (#41).
 - Fusion is disabled for LIVE input until a verified profile exists.
+
+## 17. S7.1: controller registry and diagnostic decision (host-tested, SYNTHETIC fixtures)
+
+**Scope** (issue #35, slice 1 of 2). `include/oc_ctrl.h` / `src/oc_ctrl.c` hold a compiled-in controller registry with checks, exact lookup and a profile digest. `include/oc_diag.h` / `src/oc_diag.c` hold the decision for one capture or one manual entry, with #51 guidance. Both are pure and deterministic. Not done here: storage (the S7.2 schema awaits Kacper's review of emitter values, record kind and payload), hub wiring, UI, and per-attempt raw-sample persistence (deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11/#41).
+
+**Two separate verifications.** Each definition carries `doc_status` (SYNTHETIC / PROPOSED / DOCUMENTED) and `timing_status` (NONE / SYNTHETIC / PROVISIONAL / VALIDATED, with an evidence reference for the last two). A documented code table alone never enables automatic diagnosis. Timing NONE means an all-zero profile: the definition cannot be used to capture.
+
+**Outcomes** (first match wins).
+- CANCELLED.
+- SENSOR_FAILURE: source lost or silent, or distance FAULT/UNAVAILABLE.
+- RETRY: any other rejection.
+- PROFILE_MISMATCH: the capture's (id, rev, profile digest) differs from the lookup definition, or the definition has no profile.
+- UNKNOWN_PATTERN: no exact match.
+- DIAGNOSED: requires all of fusion ACCEPTED, origin LIVE, doc DOCUMENTED, timing VALIDATED, the caller's `calibration_validated`, and an exact match.
+- TEST_MATCH: exact match with a synthetic definition or non-LIVE input.
+- UNVALIDATED_MATCH: exact LIVE match with a real definition that is not yet fully validated.
+
+Unknown, cancelled, failed and rejected captures keep their outcome whatever their provenance. `oc_diag_is_diagnosis` is true only for DIAGNOSED.
+
+**Manual entry.** Method MANUAL, origin NONE, no fusion data. MANUAL_DOCUMENTED returns the documented entry, and only for a DOCUMENTED table. MANUAL_UNKNOWN covers a code not in the table. MANUAL_UNVERIFIED covers PROPOSED or SYNTHETIC tables, and offers no text as documented.
+
+**Categories and revisions.** Entries are SPECIFIC or CATEGORY. A visible code that covers several sub-codes is stored as its documented category only. Revisions are immutable, and a result resolves its code only against its own (id, table_rev) via `oc_diag_code`.
+
+**Guidance (#51).** SENSOR_FAILURE, HOLD_STEADY (position or drift), OPTICAL_UNRELIABLE (optical or arming rejection with a *fresh* snapshot flagged low contrast, low SNR or saturated), RETRY, RETRY_OR_MANUAL (unknown pattern), or NONE. A capture that never started has no optical snapshot (`quality_age_ns = UINT64_MAX`), so a zeroed snapshot is never read as fresh. No guidance mentions ambient light.
+
+**Registry contents.**
+- *Dynamic Controls SHARK*, rev 1: PROPOSED, timing NONE, codes 1-11 as categories. The mappings and pages were confirmed by independent visual review, and repetition is documented. The cross-check corrected the code 10 wording ("Unspecified controller fault"), the codes 5-6 citation and the model/LED metadata. Details and the remaining unknowns are in `docs/controllers/shark.md`; no timing is documented.
+- *SYNTHETIC TEST*, rev 1: the S5/S6 test profile and the pattern [2,3].
+
+No entry is both DOCUMENTED and timing-VALIDATED, which a test pins. The hub still uses its own copy of the test profile; switching it to the registry is S7.2.
+
+**Tests** (`make test-diag`; `tests/test_ctrl.c` 8 groups, `tests/test_diag.c` 10 groups, fixtures only):
+- registry invariants;
+- the SHARK transcription;
+- the synthetic entry;
+- exact-revision find;
+- every `oc_ctrl_check` rejection;
+- lookup by pattern and identifier;
+- profile digest against a golden value computed independently;
+- the full outcome matrix, including each requirement removed from DIAGNOSED;
+- the rejection-to-guidance table with the freshness boundary;
+- profile binding;
+- identity preservation;
+- invalid inputs leaving the output untouched;
+- manual entry;
+- revision identity;
+- determinism.
+
+Five spot-check mutants were all killed (`YL626/evidence/s7-1-lookup/mutants-spotcheck.txt`).
+
+**Status.** Generic functionality host-tested with SYNTHETIC fixtures. No controller is supported, the product registry cannot diagnose automatically, and nothing is hardware-verified.
+
+## 18. S7.2: diagnostic results in the hub, storage and history (host-tested, SIMULATED)
+
+**Scope** (issue #35, slice 2 of 2). New:
+- `oc_dsess`: the in-hub lifecycle;
+- `oc_diag_fmt`: the result payload codec;
+- `oc_diag_store`: append and bounded history over the hub's own `oc_store`;
+- hub wiring, plus options `--store-dir` and `--fusion-test-attempts`.
+
+No new process, IPC message or storage feature; `oc_store` is unchanged. No UI (S9) and no S8.
+
+**One definition per capture.** `oc_dsess` owns the `oc_fusion` and builds it from the selected definition's profile. Each attempt records (id, table_rev, profile digest) at begin, and `oc_diag_from_fusion` re-checks them. The hub's duplicated S6.2 profile is gone: `--fusion-test-begin-ms` uses the registry's SYNTHETIC TEST definition, and a start-up check verifies that the SIMULATED generator sits inside its bands with a 60 ms margin.
+
+Sessions `oc_dsess_init` allows:
+- only definitions with a capture profile;
+- SYNTHETIC definitions only with SIMULATED input;
+- LIVE input only with DOCUMENTED + timing-VALIDATED + validated calibration.
+
+No registry entry qualifies, so **LIVE automatic diagnosis stays disabled**. The hub passes `calibration_validated = false` because every device threshold is still [MEASURE].
+
+**Lifecycle.** `begin` (repeatable after each result), `cancel`, `poll` (exactly one result per terminal attempt) and `manual` (method MANUAL, origin NONE, no fusion data; manual entry is not an attempt). The hub's test trigger runs `--fusion-test-attempts` attempts, `--fusion-test-begin-ms` apart.
+
+**Records [REVIEW: Kacper, provisional].** One `OC_REC_RESULT` record in the evidence stream, appended with `OC_STORE_FORCE_SYNC`, with a 192-byte little-endian payload, v1 (layout in `include/oc_diag_fmt.h`). Provenance:
+- AUTO: kind DERIVED, origin = the capture's, emitter 3 (`OC_EMIT_HUB_DIAG`);
+- MANUAL: kind SYSTEM, origin NONE, emitter 4 (`OC_EMIT_MANUAL_ENTRY`);
+- both: session and hub instance.
+
+Decode checks every enum, reserved byte, pattern/flag consistency and method/outcome family, and cross-checks the payload against the provenance, so a SIMULATED result never reads as LIVE and a manual entry never reads as a sensor result. Results store (id, table_rev, code_index, pattern), never text. `oc_diag_code` now also requires the stored pattern to equal the entry's pattern, so a stored result never resolves against another revision or a mismatched entry.
+
+**Hub.**
+- `--store-dir` opens the hub's own store, with the same configuration as capture mode (evidence 16 × 4 MiB, trace 16 × 2 MiB, batching 32 / 500 ms). It is mutually exclusive with `--capture-dir`, so there is exactly one opener.
+- Start-up reports `STORE_RECOVER` and up to 8 `DIAGHIST_ENTRY` lines, newest first, each resolved against its own revision.
+- `oc_store_tick` runs at least every 100 ms.
+- Each result prints a CRITICAL `DIAGRESULT` line (outcome, `diagnosis=YES|NO`, label, definition identity, digest, pattern, code, `saved`, `store_seq`, `store_err`).
+- A failed or failing store never hides a result: it is printed with `saved=0`, a one-time `STORE_FAIL` line and control event are emitted, and nothing is retried.
+- The hub-owned store contributes the existing STORE_OK / STORE_FAILED heartbeat bits and degraded state. Without `--store-dir` nothing changes.
+- `STORE_CLOSE` reports the close result and saved/unsaved counts.
+
+**Tests.**
+- `test_diag_fmt` (5 groups): round trip, golden bytes, provenance, every encode/decode rejection.
+- `test_diag_store` (6 groups, real `oc_store` in a temp dir): durable append, newest-first bounded history, foreign/invalid/trace records ignored, revision safety, a crash with a torn tail never yields a fabricated result, and a real `EFBIG` reported as a failure.
+- `test_dsess` (4 groups): session rules, lifecycle with cancel, arming timeout and repeat; an in-process SIMULATED accepted capture (TEST_MATCH) followed by an UNKNOWN second attempt; manual entry.
+- `test_role_args`: the new options.
+- Multiprocess F5: two attempts persisted, then history read back by a new hub.
+- Multiprocess F6: a real `EFBIG` leaves the result reported with `saved=0`, and sensing continues.
+
+**Limitations.** SIMULATED only. History scans the whole evidence stream, which is bounded by its cap. There is no offline history reader, because `oc_store` has no opener lock. There is no production trigger yet: it is an in-hub call for the S9 UI. Wall time is not stored (monotonic only; DESIGN treats wall time as untrusted). Per-attempt raw-sample persistence is deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11 and #41.
+
+## 19. Resume point (2026-12-02): branches, status and outstanding work
+
+**Software development is paused.** S8 (PiTFT display and buttons, #36) is deliberately paused until the physical display and buttons are installed and verified on the Pi. The next session starts with hardware:
+- installation and pinout verification;
+- PiTFT operation;
+- GPIO buttons;
+- coexistence of the PiTFT on SPI with the ADS1115 and VL6180X on I2C.
+
+No further software before that.
+
+**Branches and commits.**
+
+| Branch | Tip | Where | Content |
+|---|---|---|---|
+| `main` | `16afc6b` | origin | merged work up to M3 |
+| `YL626-S4-supervisor` | `48a89ae` | origin, PR #50 (open, no review) | S4 supervisor |
+| `YL626-S5-optical` | `6e9a19e` | origin, PR #52 (open, no review) | S5 optical |
+| `kacperm37-vl6180x-full` | `c9bf978` | origin, PR #32 (open, CHANGES_REQUESTED) | Kacper's VL6180X reader and `oc_position`; never modify |
+| `local/s6-base` | `1072a5c` | **local only, never pushed** | main `16afc6b` + merge S4 `48a89ae` (`f83e877`) + merge S5 `6e9a19e` (`d0fb8ea`) + merge #32 `c9bf978` (`1072a5c`); #32's notes section 9d renamed 9n here |
+| `YL626-S6-fusion` | `48956d6` | origin (development snapshot) | `0a43d3d` S6.1, `56a2317` transcript evidence, `48956d6` S6.2 |
+| `YL626-S7-lookup` | see `git log` (S7.2 `a35ba05`, then docs/transcript commits) | origin (development snapshot) | `9efe86d` S7.1, `a35ba05` S7.2 |
+
+The remote S6/S7 branches are snapshots, **not approval** of their dependencies: their history contains the unapproved PR #32 and the unmerged S4/S5. Open no S6/S7 PR from them. Once #32, #50 and #52 are approved and merged:
+1. Replay only the S6 commits onto main, then only the S7 commits: `git rebase --onto origin/main local/s6-base YL626-S6-fusion`, then the S7 commits onto the result.
+2. Confirm each diff contains only that slice.
+3. Run the full integrated regression (below).
+4. Open the S6 and then the S7 PR.
+
+If Kacper pushes #32 corrections first, inspect them, report any shared-API impact (`oc_position`, `oc_sample`), rebuild `local/s6-base`, replay, and rerun the targeted checks.
+
+**Status by slice.**
+- **S4, S5:** implemented and in PRs #50 and #52 awaiting review.
+- **S6 (#34):** host-side SIMULATED integration complete (sections 14-16); not hardware-verified, not LIVE-diagnosis complete.
+- **S7 (#35):** host-side SIMULATED integration complete (sections 17-18): registry, decision, result codec, storage, history, lifecycle.
+- **LIVE automatic diagnosis remains DISABLED.** `oc_dsess` refuses LIVE unless the definition is DOCUMENTED, its timing is VALIDATED and device calibration is validated, and nothing qualifies. Manual lookup (`oc_diag_manual`) is independent of any capture session.
+
+**Approvals outstanding (Kacper).**
+- **Shared interfaces:** `oc_sample` status 7 IO_ERR; `oc_position` API and defaults; the hub's use of `oc_position`.
+- **Storage format, provisional:** emitter values 3 (`OC_EMIT_HUB_DIAG`) and 4 (`OC_EMIT_MANUAL_ENTRY`); manual entry as kind SYSTEM with origin NONE; the 192-byte v1 `OC_REC_RESULT` payload (`include/oc_diag_fmt.h`).
+- **No oc_store changes:** no opener lock and no redesign without coordination.
+- **SHARK:** DOCUMENTED status for the transcription.
+
+**Controller: Dynamic Controls SHARK** (`docs/controllers/shark.md`).
+- **Registry:** `OC_CTRL_ID_SHARK`, table rev 1, PROPOSED, timing NONE.
+- **Scope:** power modules DK-PMA/PMB/PMC; candidate remotes DK-REMD01/11/21/31 and their B variants. The target is the red wrench-shaped fault indicator.
+- **Protocol:** one group of N short flashes, then a pause, repeating (GBK80262 Issue 7, s6.4 p.75).
+- **Codes**, all eleven verified by independent visual review of the Quick Start Guide Issue 1:
+
+  | Pattern | Category | Page |
+  |---|---|---|
+  | [1] | User | p.22 |
+  | [2] | Battery | p.22 |
+  | [3] | Motor 1 | p.23 |
+  | [4] | Motor 2 | p.23 |
+  | [5] | Park brake 1 | p.24 |
+  | [6] | Park brake 2 | p.24 |
+  | [7] | Remote | p.26 |
+  | [8] | Power module | p.26 |
+  | [9] | Communication | pp.26-27 |
+  | [10] | Unspecified controller fault | p.27 (printed "Internal fault"; GBK80262 prints "Unknown Fault") |
+  | [11] | Wrong remote | p.27 |
+
+- **Code 7** can also be a start-up safety check.
+- **Categories only:** sub-codes need manufacturer tools, and no repair advice is stored.
+- **Outstanding before any SHARK automatic diagnosis:**
+  - flash on-time, inter-flash gap, inter-cycle pause and their tolerances;
+  - a group-gap band (required by `oc_flash_cfg_check`);
+  - hardware/firmware applicability;
+  - optical isolation of the indicator (#38);
+  - Pi sampling accuracy (#11, #41);
+  - device position and optical calibration (#12, #38);
+  - team DOCUMENTED approval;
+  - then a timing evidence reference (PROVISIONAL, then VALIDATED).
+
+  Never fabricate any of these. Other controller families are future expansion only.
+
+**Hardware measurements outstanding [MEASURE].**
+- ADS1115/ALS-PT19 rate, gain, polarity, saturation and noise (#11).
+- VL6180X distances, placement thresholds and the 150 ms period (#12, PR #32).
+- Shared-I2C coexistence (#13).
+- Shroud geometry (#38).
+- Every fusion threshold: `max_arrival_age` 300 ms, `dist_max_gap` 400 ms, `optic_max_silence` 200 ms, drift 8 mm, guidance freshness 1 s.
+- Loaded-CPU timing on the Pi.
+
+**Known limitations kept open.**
+- DP-1/DP-2 (section 10): queued datagrams are lost at a reader's exit. They are not fixed. Fusion's correctness argument relies on per-source order plus SOURCE_DOWN (section 14).
+- History readback scans the whole evidence stream (bounded by its 64 MiB cap) and is not yet measured on the Pi. There is no offline reader, because `oc_store` has no opener lock.
+- Wall time is not stored.
+- Per-attempt raw-sample persistence is deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11 and #41.
+- The F6 hub has no Valgrind verdict: its file-size limit truncates Valgrind's log. That path is covered by ASan.
+
+**Verification still required before integration PRs.** A full integrated regression on the merged base:
+- `make test`, `make asan`, `make memcheck`, including the S4 supervisor suites and `test_supervisor`, which were deliberately not run during S6/S7;
+- the multiprocess suites `test-fusion-mp`, `test-m3a`, `test-multiproc`, `test-live`, `test-ctl-child`;
+- a fresh-context review.
+
+**Remaining project work.**
+- S8 (#36), PiTFT and buttons: **paused until hardware is installed**.
+- S9 (#37): UI, manual entry via `oc_diag_manual`, history via `oc_diag_history`, the production start/cancel trigger as an in-hub `oc_dsess` call.
+- #51: lighting/quality guidance in the UI, from `FUSSTAT`/`oc_diag` guidance.
+- #39-#41: evaluations.
+- #42: integration, fault injection and freeze.
+- #43: the 48 h soak.
+- #44-#49: EVALUATION, as-built docs, prompt logs, reflections, submission and demo.
+
+**Transcripts.** Completed sessions are committed as separate evidence commits after `cmp` and a credential scan; the active session is refreshed but not committed until it ends (memory: slice-workflow-conventions). The current session `01f71c22-aff4-46fe-b833-7e66baebc087` was committed as a snapshot at the S7 stop point. Later turns of that session exist only in `~/.claude/projects/` until copied again.
+
+**Draft PRs (opened 2026-12-02).** Both request review from kacperm37. Neither closes an issue: the hardware acceptance criteria are outstanding.
+
+| PR | Branches | URL | Notes |
+|---|---|---|---|
+| #53 S6 | `YL626-S6-fusion` → `main` | https://github.com/YL626/OpenChair/pull/53 | The diff against main includes the unmerged #32, #50 and #52. S6-only changes: `git diff 1072a5c..YL626-S6-fusion`. |
+| #54 S7 | `YL626-S7-lookup` → `YL626-S6-fusion` (stacked) | https://github.com/YL626/OpenChair/pull/54 | The diff shows only the S7 commits. Needs Kacper's approval of the storage format and of SHARK's DOCUMENTED status. |
+
+Both depend on #32, #50 and #52 being approved and merged, a clean replay onto main and the full integrated regression. Do not merge, rebase or force-push them without explicit approval.
+
+**Workflow from 2026-12-02 (approved).** Stacked development branches and draft PRs are allowed. A later stage may build on earlier unmerged work when its dependencies require it. Commit, push and open a draft PR at each meaningful subsystem boundary instead of waiting for all upstream reviews. Keep each PR focused and disclose its dependencies (base commit, upstream PRs). One PR may cover several related issues, but each issue stays open until its acceptance criteria are met.

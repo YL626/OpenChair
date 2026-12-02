@@ -1,0 +1,331 @@
+== test_round_trip
+FAIL tests/test_diag_fmt.c:90: oc_diag_encode(&src[k], buf, sizeof buf) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_fmt.c:93: oc_diag_prov(&src[k], &p) == 0
+FAIL tests/test_diag_fmt.c:95: oc_diag_decode(buf, OC_DIAG_FMT_SIZE, &p, &back) == 0
+FAIL tests/test_diag_fmt.c:96: memcmp(&back, &src[k], sizeof back) == 0
+FAIL tests/test_diag_fmt.c:97: oc_diag_decode(buf, OC_DIAG_FMT_SIZE, nullptr, &back) == 0
+FAIL tests/test_diag_fmt.c:90: oc_diag_encode(&src[k], buf, sizeof buf) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_fmt.c:93: oc_diag_prov(&src[k], &p) == 0
+FAIL tests/test_diag_fmt.c:95: oc_diag_decode(buf, OC_DIAG_FMT_SIZE, &p, &back) == 0
+FAIL tests/test_diag_fmt.c:96: memcmp(&back, &src[k], sizeof back) == 0
+FAIL tests/test_diag_fmt.c:97: oc_diag_decode(buf, OC_DIAG_FMT_SIZE, nullptr, &back) == 0
+== test_golden_bytes
+FAIL tests/test_diag_fmt.c:105: oc_diag_encode(&r, b, sizeof b) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_fmt.c:106: b[0] == 1 && b[1] == OC_DIAG_AUTO && b[2] == OC_DIAG_TEST_MATCH
+FAIL tests/test_diag_fmt.c:107: b[3] == OC_GUIDE_NONE && b[4] == OC_ORIGIN_SIMULATED
+FAIL tests/test_diag_fmt.c:108: b[5] == OC_CTRL_DOC_SYNTHETIC && b[6] == OC_CTRL_TIMING_SYNTHETIC
+FAIL tests/test_diag_fmt.c:109: b[7] == 0x02
+FAIL tests/test_diag_fmt.c:110: b[8] == 0x01 && b[9] == 0xF0 && b[10] == 0x01 && b[11] == 0x00
+FAIL tests/test_diag_fmt.c:111: b[12] == 0xC7 && b[13] == 0x7C && b[14] == 0x0C && b[15] == 0x90
+FAIL tests/test_diag_fmt.c:112: b[16] == 0x00 && b[17] == 0x00
+FAIL tests/test_diag_fmt.c:113: b[18] == 2 && b[19] == 2 && b[20] == 3 && b[21] == 0 && b[26] == 0
+FAIL tests/test_diag_fmt.c:114: b[27] == OC_FUS_ACCEPTED && b[31] == OC_POS_STABLE
+FAIL tests/test_diag_fmt.c:115: b[32] == 0x01 && b[39] == 0x53
+FAIL tests/test_diag_fmt.c:116: b[40] == 11 && b[44] == 3
+FAIL tests/test_diag_fmt.c:117: b[48 + 8] == 7 && b[48 + 12] == 2 && b[48 + 17] == 1
+FAIL tests/test_diag_fmt.c:118: b[116] == 0xF9 && b[117] == 0xFF && b[118] == 0xFF && b[119] == 0xFF
+FAIL tests/test_diag_fmt.c:119: b[132] == 0xFD && b[135] == 0xFF
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:121: b[152 + i] == (uint8_t)(8 - i)
+FAIL tests/test_diag_fmt.c:123: oc_diag_encode(&m, b, sizeof b) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_fmt.c:124: b[1] == OC_DIAG_MANUAL && b[2] == OC_DIAG_MANUAL_UNVERIFIED && b[4] == OC_ORIGIN_NONE
+FAIL tests/test_diag_fmt.c:125: b[16] == 0xFF && b[17] == 0xFF && b[18] == 0 && b[7] == 0
+FAIL tests/test_diag_fmt.c:126: b[27] == 0
+FAIL tests/test_diag_fmt.c:127: b[184] == 0x09 && b[185] == 0x03
+== test_provenance
+FAIL tests/test_diag_fmt.c:134: oc_diag_prov(&a, &p) == 0
+FAIL tests/test_diag_fmt.c:135: p.kind == OC_KIND_DERIVED && p.origin == OC_ORIGIN_SIMULATED && p.emitter == OC_EMIT_HUB_DIAG && p.flags == 0 && p.instance == 11 && p.session_id == 0x5333c0de00000001ull
+FAIL tests/test_diag_fmt.c:138: oc_diag_prov(&m, &p) == 0
+FAIL tests/test_diag_fmt.c:139: p.kind == OC_KIND_SYSTEM && p.origin == OC_ORIGIN_NONE && p.emitter == OC_EMIT_MANUAL_ENTRY
+FAIL tests/test_diag_fmt.c:142: oc_diag_prov(&bad, &p) == -EINVAL
+FAIL tests/test_diag_fmt.c:143: oc_diag_prov(nullptr, &p) == -EINVAL
+FAIL tests/test_diag_fmt.c:144: oc_diag_prov(&a, nullptr) == -EINVAL
+== test_encode_rejects
+FAIL tests/test_diag_fmt.c:151: oc_diag_encode(nullptr, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:152: oc_diag_encode(&a, nullptr, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:153: oc_diag_encode(&a, b, OC_DIAG_FMT_SIZE - 1) == -ENOSPC
+FAIL tests/test_diag_fmt.c:160: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:161: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:162: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:163: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:164: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:165: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:166: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:167: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:168: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:169: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:170: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:171: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:172: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:173: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:174: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:175: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:176: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:177: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:178: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:179: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:180: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:181: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:182: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:183: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:184: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:185: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:186: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+FAIL tests/test_diag_fmt.c:187: oc_diag_encode(&r, b, sizeof b) == -EINVAL
+== test_decode_rejects
+FAIL tests/test_diag_fmt.c:195: oc_diag_encode(&a, good, sizeof good) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_fmt.c:197: oc_diag_prov(&a, &p) == 0
+FAIL tests/test_diag_fmt.c:201: oc_diag_decode(good, OC_DIAG_FMT_SIZE - 1, &p, &out) == -EMSGSIZE
+FAIL tests/test_diag_fmt.c:202: oc_diag_decode(good, OC_DIAG_FMT_SIZE + 1, &p, &out) == -EMSGSIZE
+FAIL tests/test_diag_fmt.c:203: oc_diag_decode(nullptr, OC_DIAG_FMT_SIZE, &p, &out) == -EINVAL
+FAIL tests/test_diag_fmt.c:204: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &p, nullptr) == -EINVAL
+FAIL tests/test_diag_fmt.c:207: oc_diag_decode(b, OC_DIAG_FMT_SIZE, &p, &out) == -EPROTONOSUPPORT
+  corruption at 1=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 1=3: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 2=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 2=12: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 3=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 3=7: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 4=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 4=6: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 4=5: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 5=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 5=4: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 6=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 6=5: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 7=4: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 7=128: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 7=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 9=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 10=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 17=128: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 18=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 18=9: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 19=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 20=17: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 21=1: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 26=1: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 27=0: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 27=8: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 64=9: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 65=2: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 66=1: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+  corruption at 87=1: rc -38
+FAIL tests/test_diag_fmt.c:229: rc == -EBADMSG
+FAIL tests/test_diag_fmt.c:240: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:241: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:242: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:243: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:244: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:245: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:246: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+FAIL tests/test_diag_fmt.c:247: oc_diag_decode(good, OC_DIAG_FMT_SIZE, &q, &out) == -EBADMSG
+test_diag_fmt: 122 failure(s) [SYNTHETIC]
+test_diag_fmt exit=1
+== test_append_and_history
+FAIL tests/test_diag_store.c:91: oc_diag_append(st, &a, &s1) == 0
+FAIL tests/test_diag_store.c:92: oc_diag_append(st, &m, &s2) == 0
+FAIL tests/test_diag_store.c:93: s2 == s1 + 1
+FAIL tests/test_diag_store.c:96: ss.stream[OC_STREAM_EVIDENCE].has_durable && ss.stream[OC_STREAM_EVIDENCE].durable_seq >= s2
+FAIL tests/test_diag_store.c:102: oc_diag_history(st, h, 8, &info) == 0
+FAIL tests/test_diag_store.c:103: info.n == 2 && info.results_valid == 2 && info.results_invalid == 0
+FAIL tests/test_diag_store.c:104: h[0].store_seq == s2 && h[1].store_seq == s1
+FAIL tests/test_diag_store.c:105: memcmp(&h[0].result, &m, sizeof m) == 0
+FAIL tests/test_diag_store.c:106: memcmp(&h[1].result, &a, sizeof a) == 0
+FAIL tests/test_diag_store.c:108: h[0].prov.kind == OC_KIND_SYSTEM && h[0].prov.origin == OC_ORIGIN_NONE && h[0].prov.emitter == OC_EMIT_MANUAL_ENTRY && h[0].result.method == OC_DIAG_MANUAL
+FAIL tests/test_diag_store.c:110: h[1].prov.kind == OC_KIND_DERIVED && h[1].prov.origin == OC_ORIGIN_SIMULATED && h[1].prov.emitter == OC_EMIT_HUB_DIAG && h[1].result.outcome == OC_DIAG_TEST_MATCH
+FAIL tests/test_diag_store.c:113: oc_diag_code(&h[1].result) == &oc_ctrl_find(OC_CTRL_ID_SYNTHETIC_TEST, 1)->codes[0]
+FAIL tests/test_diag_store.c:121: oc_diag_history(st, h2, 8, &info) == 0
+FAIL tests/test_diag_store.c:122: info.n == 2 && memcmp(&h2[0].result, &m, sizeof m) == 0 && memcmp(&h2[1].result, &a, sizeof a) == 0
+== test_bounded_newest_first
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:135: oc_diag_append(st, &r, nullptr) == 0
+FAIL tests/test_diag_store.c:139: oc_diag_history(st, h, 8, &info) == 0
+FAIL tests/test_diag_store.c:140: info.n == 8 && info.results_valid == 40
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:142: h[i].result.attempt == 40 - i
+FAIL tests/test_diag_store.c:143: oc_diag_history(st, h, 1, &info) == 0 && info.n == 1 && h[0].result.attempt == 40
+FAIL tests/test_diag_store.c:144: oc_diag_history(st, h, OC_DIAG_HIST_MAX, &info) == 0 && info.n == 40
+FAIL tests/test_diag_store.c:145: h[39].result.attempt == 1
+FAIL tests/test_diag_store.c:147: oc_diag_history(st, h, 0, &info) == -EINVAL
+FAIL tests/test_diag_store.c:148: oc_diag_history(st, h, OC_DIAG_HIST_MAX + 1, &info) == -EINVAL
+FAIL tests/test_diag_store.c:149: oc_diag_history(nullptr, h, 8, &info) == -EINVAL
+FAIL tests/test_diag_store.c:150: oc_diag_history(st, nullptr, 8, &info) == -EINVAL
+FAIL tests/test_diag_store.c:151: oc_diag_history(st, h, 8, nullptr) == -EINVAL
+FAIL tests/test_diag_store.c:152: oc_diag_append(nullptr, &h[0].result, nullptr) == -EINVAL
+FAIL tests/test_diag_store.c:153: oc_diag_append(st, nullptr, nullptr) == -EINVAL
+FAIL tests/test_diag_store.c:156: oc_diag_append(st, &bad, nullptr) == -EINVAL
+== test_foreign_and_invalid_records
+FAIL tests/test_diag_store.c:168: oc_diag_encode(&a, pay, sizeof pay) == (int)OC_DIAG_FMT_SIZE
+FAIL tests/test_diag_store.c:170: oc_diag_prov(&a, &good) == 0
+FAIL tests/test_diag_store.c:178: oc_store_append(st, OC_STREAM_EVIDENCE, OC_REC_RESULT, &good, pay, sizeof pay - 1, 0, nullptr) == 0
+FAIL tests/test_diag_store.c:182: oc_store_append(st, OC_STREAM_EVIDENCE, OC_REC_RESULT, &liar, pay, sizeof pay, 0, nullptr) == 0
+FAIL tests/test_diag_store.c:185: oc_store_append(st, OC_STREAM_TRACE, OC_REC_RESULT, &good, pay, sizeof pay, 0, nullptr) == 0
+FAIL tests/test_diag_store.c:186: oc_diag_append(st, &a, nullptr) == 0
+FAIL tests/test_diag_store.c:189: oc_diag_history(st, h, 8, &info) == 0
+FAIL tests/test_diag_store.c:190: info.n == 1 && info.results_valid == 1 && info.results_invalid == 3
+FAIL tests/test_diag_store.c:191: info.records_seen == 6
+FAIL tests/test_diag_store.c:192: memcmp(&h[0].result, &a, sizeof a) == 0
+== test_revision_safety
+FAIL tests/test_diag_store.c:207: oc_diag_append(st, &future, nullptr) == 0
+FAIL tests/test_diag_store.c:208: oc_diag_append(st, &tampered, nullptr) == 0
+FAIL tests/test_diag_store.c:211: oc_diag_history(st, h, 4, &info) == 0 && info.n == 2
+FAIL tests/test_diag_store.c:212: h[1].result.table_rev == 2 && oc_diag_code(&h[1].result) == nullptr
+FAIL tests/test_diag_store.c:213: h[0].result.attempt == 2 && oc_diag_code(&h[0].result) == nullptr
+== test_torn_tail_never_fabricates
+FAIL tests/test_diag_store.c:239: waitpid(pid, &ws, 0) == pid && WIFEXITED(ws) && WEXITSTATUS(ws) == 0
+FAIL tests/test_diag_store.c:249: rep.stream[OC_STREAM_EVIDENCE].torn_bytes > 0
+FAIL tests/test_diag_store.c:252: oc_diag_history(st, h, 8, &info) == 0
+FAIL tests/test_diag_store.c:253: info.n == 2 && info.results_invalid == 0
+FAIL tests/test_diag_store.c:254: h[0].result.attempt == 2 && h[1].result.attempt == 1
+== test_storage_failure_reported
+FAIL tests/test_diag_store.c:294: WEXITSTATUS(ws) == 0
+FAIL tests/test_diag_store.c:300: oc_diag_history(st, h, 4, &info) == 0 && info.n >= 1 && h[info.n - 1].result.attempt == 1
+test_diag_store: 97 check(s) failed
+test_diag_store exit=1
+== test_init_rules
+FAIL tests/test_dsess.c:80: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:81: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:82: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:83: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:87: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:88: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:89: oc_dsess_init(&S, &c) == (-1)
+FAIL tests/test_dsess.c:90: oc_dsess_init(&S, &c) == (-22)
+FAIL tests/test_dsess.c:91: oc_dsess_init(&S, &c) == (-22)
+FAIL tests/test_dsess.c:93: oc_dsess_init(nullptr, &c) == -EINVAL
+FAIL tests/test_dsess.c:94: oc_dsess_init(&S, nullptr) == -EINVAL
+FAIL tests/test_dsess.c:96: oc_dsess_init(&S, &c) == -EINVAL
+FAIL tests/test_dsess.c:99: oc_dsess_init(&S, &c) == (-22)
+FAIL tests/test_dsess.c:101: oc_dsess_init(&S, &c) == (0)
+FAIL tests/test_dsess.c:102: memcmp(&S.fus.cfg.flash.prof, &syn->profile, sizeof syn->profile) == 0
+FAIL tests/test_dsess.c:103: S.fus.cfg.required_origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_dsess.c:104: oc_dsess_init(&S, &c) == (0)
+FAIL tests/test_dsess.c:105: S.fus.cfg.required_origin == OC_ORIGIN_LIVE
+== test_lifecycle_cancel_timeout_repeat
+FAIL tests/test_dsess.c:113: oc_dsess_init(&S, &c) == 0
+FAIL tests/test_dsess.c:115: oc_dsess_poll(&S, &r) == 0
+FAIL tests/test_dsess.c:116: oc_dsess_cancel(&S, 10) == -EALREADY
+FAIL tests/test_dsess.c:117: oc_dsess_begin(&S, 100 * MS) == 0
+FAIL tests/test_dsess.c:118: oc_dsess_begin(&S, 101 * MS) == -EBUSY
+FAIL tests/test_dsess.c:119: oc_dsess_poll(&S, &r) == 0
+FAIL tests/test_dsess.c:120: oc_dsess_cancel(&S, 200 * MS) == 0
+FAIL tests/test_dsess.c:121: oc_dsess_poll(&S, &r) == 1
+FAIL tests/test_dsess.c:122: r.outcome == OC_DIAG_CANCELLED && r.attempt == 1 && r.method == OC_DIAG_AUTO
+FAIL tests/test_dsess.c:123: r.ctrl_id == syn->id && r.table_rev == syn->table_rev && r.profile_digest == oc_ctrl_profile_digest(&syn->profile)
+FAIL tests/test_dsess.c:125: r.session_id == SESSION && r.hub_instance == 5 && !r.calibration_validated
+FAIL tests/test_dsess.c:126: oc_dsess_poll(&S, &r) == 0
+FAIL tests/test_dsess.c:129: oc_dsess_begin(&S, 300 * MS) == 0
+FAIL tests/test_dsess.c:131: oc_dsess_poll(&S, &r) == 1
+FAIL tests/test_dsess.c:132: r.outcome == OC_DIAG_RETRY && r.fusion_reason == OC_FUR_ARM_TIMEOUT && r.attempt == 2
+FAIL tests/test_dsess.c:133: r.quality_age_ns == UINT64_MAX && r.guidance == OC_GUIDE_RETRY
+FAIL tests/test_dsess.c:134: oc_dsess_poll(&S, &r) == 0
+FAIL tests/test_dsess.c:135: oc_dsess_begin(&S, 20000 * MS) == 0
+FAIL tests/test_dsess.c:136: oc_fusion_result(oc_dsess_fusion(&S))->attempt == 3
+FAIL tests/test_dsess.c:137: oc_dsess_poll(nullptr, &r) == -EINVAL && oc_dsess_poll(&S, nullptr) == -EINVAL
+FAIL tests/test_dsess.c:138: oc_dsess_begin(nullptr, 1) == -EINVAL && oc_dsess_cancel(nullptr, 1) == -EINVAL
+== test_accepted_capture_and_repeat
+FAIL tests/test_dsess.c:192: oc_dsess_init(&S, &c) == 0
+FAIL tests/test_dsess.c:195: oc_fusion_on_event(oc_dsess_fusion(&S), &up[0], 1) == 0
+FAIL tests/test_dsess.c:196: oc_fusion_on_event(oc_dsess_fusion(&S), &up[1], 1) == 0
+FAIL tests/test_dsess.c:199: run_attempt(&S, 1000 * MS, P23, 2, &r) == 1
+FAIL tests/test_dsess.c:200: r.outcome == OC_DIAG_TEST_MATCH && r.attempt == 1 && !oc_diag_is_diagnosis(&r)
+FAIL tests/test_dsess.c:201: r.origin == OC_ORIGIN_SIMULATED && r.fusion_state == OC_FUS_ACCEPTED
+FAIL tests/test_dsess.c:202: r.pattern.n_groups == 2 && r.pattern.groups[0] == 2 && r.pattern.groups[1] == 3
+FAIL tests/test_dsess.c:203: oc_diag_code(&r) == &syn->codes[0]
+FAIL tests/test_dsess.c:204: r.profile_digest == oc_ctrl_profile_digest(&syn->profile)
+FAIL tests/test_dsess.c:205: r.light.instance == 7 && r.distance.instance == 9
+FAIL tests/test_dsess.c:207: run_attempt(&S, 40000 * MS, P4, 1, &r) == 1
+FAIL tests/test_dsess.c:208: r.attempt == 2 && r.outcome == OC_DIAG_UNKNOWN_PATTERN && r.code_index == -1
+FAIL tests/test_dsess.c:209: r.guidance == OC_GUIDE_RETRY_OR_MANUAL
+== test_manual_through_session
+FAIL tests/test_dsess.c:216: oc_dsess_init(&S, &c) == 0
+FAIL tests/test_dsess.c:218: oc_dsess_manual(&S, "SYN-2-3", 555, &r) == 0
+FAIL tests/test_dsess.c:219: r.method == OC_DIAG_MANUAL && r.origin == OC_ORIGIN_NONE && r.fusion_state == 0
+FAIL tests/test_dsess.c:220: r.outcome == OC_DIAG_MANUAL_UNVERIFIED
+FAIL tests/test_dsess.c:221: r.session_id == SESSION && r.hub_instance == 5 && r.t_entered_ns == 555
+FAIL tests/test_dsess.c:222: oc_dsess_manual(&S, "nope", 556, &r) == 0 && r.outcome == OC_DIAG_MANUAL_UNKNOWN
+FAIL tests/test_dsess.c:223: oc_dsess_manual(nullptr, "x", 1, &r) == -EINVAL
+FAIL tests/test_dsess.c:224: oc_dsess_poll(&S, &r) == 0
+test_dsess: 60 failure(s) [SYNTHETIC]
+test_dsess exit=1

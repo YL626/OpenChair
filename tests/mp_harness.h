@@ -86,6 +86,13 @@ struct child {
     char fus_line[LINE_CAP], fus_stat[LINE_CAP], fus_result[LINE_CAP];
     unsigned fus_stat_n;
     unsigned fus_states;               /* bit (1 << state) for every FUSION state= seen */
+    /* S7.2 result lines (hub): the first 4 DIAGRESULT lines, the DIAGHIST summary and entries */
+    char diag[4][LINE_CAP];
+    unsigned diag_n;
+    char diaghist[LINE_CAP];
+    char diaghist_e[8][LINE_CAP];
+    unsigned diaghist_n;
+    char store_close[LINE_CAP];
     char recent[RECENT_N][LINE_CAP];
     unsigned recent_n;
 };
@@ -230,6 +237,18 @@ static void store_line(struct child *c, const char *line)
         c->fus_stat_n++;
     } else if (strncmp(line, "FUSRESULT ", 10) == 0) {
         copy_line(c->fus_result, line);
+    } else if (strncmp(line, "DIAGRESULT ", 11) == 0) {
+        if (c->diag_n < 4)
+            copy_line(c->diag[c->diag_n], line);
+        c->diag_n++;
+    } else if (strncmp(line, "DIAGHIST_ENTRY ", 15) == 0) {
+        if (c->diaghist_n < 8)
+            copy_line(c->diaghist_e[c->diaghist_n], line);
+        c->diaghist_n++;
+    } else if (strncmp(line, "DIAGHIST ", 9) == 0) {
+        copy_line(c->diaghist, line);
+    } else if (strncmp(line, "STORE_CLOSE ", 12) == 0) {
+        copy_line(c->store_close, line);
     } else if (strncmp(line, "SRC ", 4) == 0) {
         int idx = kv_eq(line, "src", "light") ? SRC_LIGHT
                   : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;

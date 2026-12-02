@@ -1,0 +1,20 @@
+== test_registry_contents
+== test_registry_shark
+== test_registry_synthetic
+== test_find
+== test_check_rejects
+== test_lookup
+== test_digest
+== test_names
+test_ctrl: all passed [SYNTHETIC fixtures]
+== test_diagnosed_requires_everything
+== test_synthetic_definition_never_diagnoses
+== test_unknown_keeps_outcome
+== test_profile_binding
+== test_cancel_and_rejections
+== test_identity_preserved
+== test_invalid_inputs
+== test_manual
+== test_revision_identity
+== test_determinism_and_names
+test_diag: all passed [SYNTHETIC fixtures]

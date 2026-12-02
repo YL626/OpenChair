@@ -1,0 +1,358 @@
+== test_registry_contents
+FAIL tests/test_ctrl.c:69: r != nullptr && n >= 2
+== test_registry_shark
+FAIL tests/test_ctrl.c:86: d != nullptr
+== test_registry_synthetic
+FAIL tests/test_ctrl.c:115: d != nullptr
+== test_find
+FAIL tests/test_ctrl.c:128: oc_ctrl_find(OC_CTRL_ID_SHARK, 1) != nullptr
+== test_check_rejects
+FAIL tests/test_ctrl.c:141: oc_ctrl_check(&ok, &PULSE) == 0
+FAIL tests/test_ctrl.c:142: oc_ctrl_check(nullptr, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:143: oc_ctrl_check(&ok, nullptr) == -EINVAL
+FAIL tests/test_ctrl.c:151: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:152: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:153: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:154: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:155: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:156: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:157: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:158: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:159: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:160: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:161: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:162: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:163: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:164: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:165: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:166: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:167: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:168: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:169: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:170: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:171: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:172: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:173: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:174: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:188: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:189: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:190: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:191: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:192: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:193: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:194: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:195: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:196: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:197: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:198: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:199: oc_ctrl_check(&b, &PULSE) == -EINVAL
+FAIL tests/test_ctrl.c:210: oc_ctrl_check(&s, &PULSE) == 0
+FAIL tests/test_ctrl.c:216: oc_ctrl_check(&z, &PULSE) == 0
+== test_lookup
+FAIL tests/test_ctrl.c:224: oc_ctrl_lookup(&d, &a, &c) == 0 && c == &FIX_CODES[0]
+FAIL tests/test_ctrl.c:225: oc_ctrl_lookup(&d, &b, &c) == 0 && c == &FIX_CODES[1]
+FAIL tests/test_ctrl.c:227: oc_ctrl_lookup(&d, &u, &c) == -ENOENT && c == nullptr
+FAIL tests/test_ctrl.c:228: oc_ctrl_lookup(&d, &v, &c) == -ENOENT
+FAIL tests/test_ctrl.c:231: oc_ctrl_lookup(&d, &junk, &c) == 0 && c == &FIX_CODES[1]
+FAIL tests/test_ctrl.c:232: oc_ctrl_lookup(nullptr, &a, &c) == -EINVAL
+FAIL tests/test_ctrl.c:233: oc_ctrl_lookup(&d, nullptr, &c) == -EINVAL
+FAIL tests/test_ctrl.c:234: oc_ctrl_lookup(&d, &a, nullptr) == -EINVAL
+FAIL tests/test_ctrl.c:236: oc_ctrl_lookup_id(&d, "B", &c) == 0 && c == &FIX_CODES[1]
+FAIL tests/test_ctrl.c:237: oc_ctrl_lookup_id(&d, "b", &c) == -ENOENT
+FAIL tests/test_ctrl.c:238: oc_ctrl_lookup_id(&d, "", &c) == -ENOENT
+FAIL tests/test_ctrl.c:239: oc_ctrl_lookup_id(&d, nullptr, &c) == -EINVAL
+== test_digest
+FAIL tests/test_ctrl.c:253: oc_ctrl_profile_digest(&TEST_PROF) == 0x900c7cc7u
+FAIL tests/test_ctrl.c:255: oc_ctrl_profile_digest(&zero) == 0xe4a5accdu
+== test_names
+FAIL tests/test_ctrl.c:278: strcmp(oc_ctrl_doc_status_name(OC_CTRL_DOC_PROPOSED), "PROPOSED") == 0
+FAIL tests/test_ctrl.c:279: strcmp(oc_ctrl_timing_status_name(OC_CTRL_TIMING_VALIDATED), "VALIDATED") == 0
+test_ctrl: 61 failure(s) [SYNTHETIC fixtures]
+test_ctrl exit=1
+== test_diagnosed_requires_everything
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:128: o.method == OC_DIAG_AUTO && o.outcome == OC_DIAG_DIAGNOSED
+FAIL tests/test_diag.c:129: oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:130: o.code_index == 0 && o.have_pattern && o.pattern.n_groups == 2
+FAIL tests/test_diag.c:131: o.guidance == OC_GUIDE_NONE
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:137: o.outcome == OC_DIAG_UNVALIDATED_MATCH && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:138: o.code_index == 0
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:143: o.outcome == OC_DIAG_UNVALIDATED_MATCH
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:148: o.outcome == OC_DIAG_UNVALIDATED_MATCH
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:153: o.outcome == OC_DIAG_TEST_MATCH && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:154: o.origin == org
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:153: o.outcome == OC_DIAG_TEST_MATCH && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:154: o.origin == org
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:153: o.outcome == OC_DIAG_TEST_MATCH && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:154: o.origin == org
+== test_synthetic_definition_never_diagnoses
+FAIL tests/test_diag.c:161: s != nullptr
+== test_unknown_keeps_outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:182: o.outcome == OC_DIAG_UNKNOWN_PATTERN
+FAIL tests/test_diag.c:183: o.code_index == -1 && o.have_pattern
+FAIL tests/test_diag.c:184: o.guidance == OC_GUIDE_RETRY_OR_MANUAL
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:182: o.outcome == OC_DIAG_UNKNOWN_PATTERN
+FAIL tests/test_diag.c:183: o.code_index == -1 && o.have_pattern
+FAIL tests/test_diag.c:184: o.guidance == OC_GUIDE_RETRY_OR_MANUAL
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:182: o.outcome == OC_DIAG_UNKNOWN_PATTERN
+FAIL tests/test_diag.c:183: o.code_index == -1 && o.have_pattern
+FAIL tests/test_diag.c:184: o.guidance == OC_GUIDE_RETRY_OR_MANUAL
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:182: o.outcome == OC_DIAG_UNKNOWN_PATTERN
+FAIL tests/test_diag.c:183: o.code_index == -1 && o.have_pattern
+FAIL tests/test_diag.c:184: o.guidance == OC_GUIDE_RETRY_OR_MANUAL
+== test_profile_binding
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:195: decide(&fr, &x, &d, 0).outcome == OC_DIAG_PROFILE_MISMATCH
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:198: decide(&fr, &x, &d, 0).outcome == OC_DIAG_PROFILE_MISMATCH
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:202: o.outcome == OC_DIAG_PROFILE_MISMATCH && o.code_index == -1
+FAIL tests/test_diag.c:203: o.profile_digest == x.profile_digest
+== test_cancel_and_rejections
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:221: o.outcome == OC_DIAG_CANCELLED && o.guidance == OC_GUIDE_NONE && !o.have_pattern
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 0: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 1: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 2: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 3: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 4: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 5: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 6: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 7: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 8: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 9: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 10: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 11: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 12: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 13: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 14: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 15: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 16: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 17: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 18: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 19: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 20: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 21: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 22: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 23: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 24: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+FAIL tests/test_diag.c:118: rc == want_rc
+  case 25: got ?/?
+FAIL tests/test_diag.c:270: o.outcome == T[i].outcome && o.guidance == T[i].guidance
+FAIL tests/test_diag.c:271: o.fusion_reason == T[i].reason && o.fusion_detail == T[i].detail
+FAIL tests/test_diag.c:272: o.code_index == -1 && !o.have_pattern && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:275: decide(&r, &x, &d, 0).outcome == T[i].outcome
+== test_identity_preserved
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:288: o.outcome == OC_DIAG_DIAGNOSED && o.code_index == 1
+FAIL tests/test_diag.c:289: d.codes[o.code_index].kind == OC_CTRL_CODE_CATEGORY
+FAIL tests/test_diag.c:290: o.ctrl_id == d.id && o.table_rev == d.table_rev
+FAIL tests/test_diag.c:291: o.doc_status == d.doc_status && o.timing_status == d.timing_status
+FAIL tests/test_diag.c:292: o.profile_digest == x.profile_digest && o.calibration_validated
+FAIL tests/test_diag.c:293: o.session_id == 0xABCDu && o.hub_instance == 4 && o.attempt == 7
+FAIL tests/test_diag.c:294: o.light.instance == 7 && o.distance.instance == 9 && o.light.origin == OC_ORIGIN_LIVE
+FAIL tests/test_diag.c:295: o.fusion_state == OC_FUS_ACCEPTED && o.fusion_reason == OC_FUR_NONE
+FAIL tests/test_diag.c:296: o.t_request_ns == 1000 * MS && o.t_capture_ns == 1250 * MS && o.t_candidate_ns == 20000 * MS && o.t_decided_ns == 20051 * MS
+FAIL tests/test_diag.c:298: o.quality.contrast == 2900 && o.quality.flags == OC_PQ_SNR_LOW && o.quality_age_ns == 17 * MS
+FAIL tests/test_diag.c:300: o.position_state == OC_POS_STABLE && o.dist_min_mm == 38 && o.dist_max_mm == 42 && o.dist_covering == 380 && o.dist_max_spacing_ns == 50 * MS
+FAIL tests/test_diag.c:302: o.t_entered_ns == 0
+== test_invalid_inputs
+FAIL tests/test_diag.c:315: oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:315: oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:315: oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:315: oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:318: oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:320: oc_diag_from_fusion(nullptr, &fr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:321: oc_diag_from_fusion(&CFG, nullptr, &x, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:322: oc_diag_from_fusion(&CFG, &fr, nullptr, &d, &o) == -EINVAL
+FAIL tests/test_diag.c:323: oc_diag_from_fusion(&CFG, &fr, &x, nullptr, &o) == -EINVAL
+FAIL tests/test_diag.c:324: oc_diag_from_fusion(&CFG, &fr, &x, &d, nullptr) == -EINVAL
+FAIL tests/test_diag.c:327: oc_diag_from_fusion(&CFG, &fr, &x, &bad, &o) == -EINVAL
+FAIL tests/test_diag.c:329: oc_diag_manual(nullptr, "A", 1, &o) == -EINVAL
+FAIL tests/test_diag.c:330: oc_diag_manual(&d, nullptr, 1, &o) == -EINVAL
+FAIL tests/test_diag.c:331: oc_diag_manual(&d, "A", 1, nullptr) == -EINVAL
+FAIL tests/test_diag.c:332: oc_diag_manual(&bad, "A", 1, &o) == -EINVAL
+== test_manual
+FAIL tests/test_diag.c:342: oc_diag_manual(&d, "B", 5555, &o) == 0
+FAIL tests/test_diag.c:343: o.method == OC_DIAG_MANUAL && o.outcome == OC_DIAG_MANUAL_DOCUMENTED
+FAIL tests/test_diag.c:344: o.code_index == 1 && o.have_pattern && o.pattern.groups[0] == 4
+FAIL tests/test_diag.c:345: o.origin == OC_ORIGIN_NONE && !oc_diag_is_diagnosis(&o)
+FAIL tests/test_diag.c:346: o.t_entered_ns == 5555 && o.t_request_ns == 0 && o.t_decided_ns == 0
+FAIL tests/test_diag.c:347: o.session_id == 0 && o.attempt == 0 && !o.light.valid && !o.distance.valid
+FAIL tests/test_diag.c:348: o.fusion_state == 0 && o.profile_digest == 0 && !o.calibration_validated
+FAIL tests/test_diag.c:349: o.quality_age_ns == UINT64_MAX
+FAIL tests/test_diag.c:350: o.ctrl_id == d.id && o.table_rev == d.table_rev
+FAIL tests/test_diag.c:352: oc_diag_manual(&d, "Z", 1, &o) == 0
+FAIL tests/test_diag.c:353: o.outcome == OC_DIAG_MANUAL_UNKNOWN && o.code_index == -1 && !o.have_pattern
+== test_revision_identity
+FAIL tests/test_diag.c:375: s != nullptr
+== test_determinism_and_names
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:118: rc == want_rc
+FAIL tests/test_diag.c:398: strcmp(oc_diag_outcome_name(OC_DIAG_UNVALIDATED_MATCH), "UNVALIDATED_MATCH") == 0
+FAIL tests/test_diag.c:399: strcmp(oc_diag_outcome_name(OC_DIAG_MANUAL_UNVERIFIED), "MANUAL_UNVERIFIED") == 0
+FAIL tests/test_diag.c:401: strcmp(oc_diag_guidance_name(OC_GUIDE_OPTICAL_UNRELIABLE), "OPTICAL_UNRELIABLE") == 0
+FAIL tests/test_diag.c:405: c.guidance_quality_max_age_ns == 1000 * MS
+test_diag: 249 failure(s) [SYNTHETIC fixtures]
+test_diag exit=1

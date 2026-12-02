@@ -45,6 +45,11 @@
  * results are labelled profile=SYNTHETIC-TEST diagnosis=NONE and can never be
  * a LIVE diagnosis.
  *
+ * S7.2 (hub): --store-dir DIR keeps diagnostic results durably in oc_store
+ * (evidence stream) and prints recent history at start-up; it is mutually
+ * exclusive with --capture-dir (one store per hub process).
+ * --fusion-test-attempts N repeats the test attempt N times.
+ *
  * Capture mode (hub only, --capture-dir): see oc_capture.h. The capture
  * directory holds persistent evidence and must be separate from the runtime
  * (socket) directory, which test code deletes. */
@@ -109,6 +114,9 @@ struct oc_role_opts {
     uint32_t sim_move_after_ms;      /* distance: 0 = off, else oc_sim_moving_reading after N ms */
     uint32_t fusion_test_begin_ms;   /* hub: 0 = fusion off, else one oc_fusion attempt N ms
                                       * after READY with the SYNTHETIC test flash profile */
+    uint32_t fusion_test_attempts;   /* hub: attempts to run, N ms apart (default 1) */
+    /* S7.2: hub-owned result store (evidence stream), mutually exclusive with capture_dir */
+    const char *store_dir;           /* NULL = results are shown but not stored */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

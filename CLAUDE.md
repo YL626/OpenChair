@@ -857,6 +857,38 @@ forcing a diagnosis.
 
 
 
+## Current status and resume point (2026-12-02)
+
+Full record: docs/IMPLEMENTATION_NOTES.md section 19. In short:
+
+- Software development is PAUSED. S8 (PiTFT + buttons, #36) waits until the physical
+  display and buttons are installed and verified; the next session is hardware
+  installation, pinout, display, GPIO buttons and SPI/I2C coexistence.
+
+- Branches: S4 = YL626-S4-supervisor (PR #50), S5 = YL626-S5-optical (PR #52),
+  Kacper's VL6180X = kacperm37-vl6180x-full (PR #32, changes requested; never modify).
+  local/s6-base (local only, 1072a5c) merges S4 + S5 + #32 for development.
+  YL626-S6-fusion and YL626-S7-lookup are pushed and stacked on it, with draft PRs
+  #53 (S6 -> main) and #54 (S7 -> YL626-S6-fusion), reviewer kacperm37. Do not merge,
+  rebase or force-push; after #32/#50/#52 merge, replay S6 then S7 onto clean main.
+
+- Workflow: stacked branches and draft PRs are approved. Push and open a draft PR at each
+  meaningful subsystem boundary, disclosing dependencies. Issues stay open until their
+  acceptance criteria are met (no closing keywords while hardware criteria are pending).
+
+- S6 (fusion) and S7 (controller lookup, results, storage, history) are complete as
+  host-side SIMULATED integration only. LIVE automatic diagnosis stays DISABLED.
+
+- First controller: Dynamic Controls SHARK (docs/controllers/shark.md), PROPOSED, with
+  eleven verified category mappings and no documented timing. Timing, calibration and
+  team DOCUMENTED approval are outstanding. Other controller families are future work.
+
+- Awaiting Kacper: shared interfaces (IO_ERR, oc_position), the provisional result
+  storage format (emitters 3/4, manual = SYSTEM, payload v1), SHARK DOCUMENTED status.
+
+- Before integration PRs: full integrated regression (make test/asan/memcheck incl.
+  supervisor suites) on the merged base, plus a fresh-context review.
+
 ## Current unresolved decisions
 
 - final ALS-PT19 / ADS1115 sampling rate, gain, calibration, and optical-shroud geometry
