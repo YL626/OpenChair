@@ -24,6 +24,14 @@ ASAN_LIB_OBJ := $(addprefix $(ASAN)/,$(LIB_NAMES))
 # oc_store tests (docs/oc_store_tests.md). Run by test/asan/memcheck, and on
 # their own by test-store/asan-store/memcheck-store.
 STORE_TESTS := test_store test_store_faults test_store_kill
+# oc_spawn tests (S4 slice 1); rules and seams are with test-spawn below.
+SPAWN_TESTS := test_spawn test_spawn_faults
+# __read_chk: the -O1 ASan tree gets _FORTIFY_SOURCE by default, turning read() into __read_chk.
+SPAWN_WRAP := -Wl,--wrap=fork,--wrap=waitpid,--wrap=read,--wrap=__read_chk,--wrap=dup2,--wrap=oc_fd_sys_close_range,--wrap=execv,--wrap=kill,--wrap=_exit
+# oc_spawn has no timeout by design, so a regression could hang: bound each run.
+SPAWN_TIMEOUT := 120
+# oc_fallback_log test (S4 slice 2): fault seams for its file syscalls; rules with test-flog below.
+FLOG_WRAP := -Wl,--wrap=write,--wrap=fdatasync,--wrap=fsync,--wrap=openat,--wrap=renameat,--wrap=fstat,--wrap=pread,--wrap=__pread_chk
 # Fault-injection seam: the faults binary routes oc_store's write/sync calls
 # through __wrap_* functions in tests/test_store_faults.c.
 STORE_WRAP := -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync
@@ -45,7 +53,8 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_backoff $(PLAIN)/test_role_args $(PLAIN)/test_multiproc \
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
-		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair test-store
+		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -63,13 +72,21 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 	./$(PLAIN)/test_distance
 	./$(PLAIN)/test_reader_backend
 	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_multiproc_live
+	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_spawn
+	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_spawn_faults
+	timeout $(SPAWN_TIMEOUT) ./$(PLAIN)/test_fallback_log
+	./$(PLAIN)/test_ctl_msg
+	./$(PLAIN)/test_ctl_chan
+	./$(PLAIN)/test_recovery
+	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_ctl_child
+	timeout $(MP_TIMEOUT) ./$(PLAIN)/test_supervisor
 
 asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c_linux \
 		$(ASAN)/test_ipc_msg $(ASAN)/test_ipc $(ASAN)/test_hub_seq $(ASAN)/test_hub \
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair asan-store
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -88,6 +105,14 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 	$(ASAN_ENV) ./$(ASAN)/test_distance
 	$(ASAN_ENV) ./$(ASAN)/test_reader_backend
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_multiproc_live
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_spawn
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_spawn_faults
+	$(ASAN_ENV) timeout $(SPAWN_TIMEOUT) ./$(ASAN)/test_fallback_log
+	$(ASAN_ENV) ./$(ASAN)/test_ctl_msg
+	$(ASAN_ENV) ./$(ASAN)/test_ctl_chan
+	$(ASAN_ENV) ./$(ASAN)/test_recovery
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_ctl_child
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_supervisor
 
 
 
@@ -303,6 +328,134 @@ probe-light: $(PLAIN)/light_probe
 $(PLAIN)/light_probe: tools/light_probe.c $(PLAIN_LIB_OBJ) | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
 
+# S4 slice 1: oc_spawn (fork/exec with the control channel on fd 3) over REAL
+# fork/exec of tests/spawn_helper, which reports its post-exec descriptors and
+# signal state over fd 3. No hardware. test_spawn_faults wraps fork, waitpid and
+# the close_range wrapper (src/oc_fd_sys.c) to force failure and fallback paths.
+# The helper is a fixture, built uninstrumented and shared by both trees so that
+# sanitizer runtimes cannot add descriptors to what it reports. Valgrind does not
+# trace the exec'd helper (it would add its own descriptors).
+.PHONY: test-spawn asan-spawn memcheck-spawn
+
+test-spawn: $(addprefix $(PLAIN)/,$(SPAWN_TESTS))
+	@rc=0; for t in $^; do timeout $(SPAWN_TIMEOUT) ./$$t || rc=1; done; exit $$rc
+
+asan-spawn: $(addprefix $(ASAN)/,$(SPAWN_TESTS))
+	@rc=0; for t in $^; do $(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(SPAWN_TIMEOUT) ./$$t || rc=1; done; exit $$rc
+
+memcheck-spawn: $(addprefix $(PLAIN)/,$(SPAWN_TESTS))
+	@command -v valgrind >/dev/null || { echo "memcheck-spawn: valgrind not installed" >&2; exit 1; }
+	@rc=0; for t in $^; do OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=$(VALGRIND_SCALE) \
+		timeout $$(( $(SPAWN_TIMEOUT) * 4 )) valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+		./$$t || rc=1; done; exit $$rc
+
+$(PLAIN)/test_spawn_faults $(ASAN)/test_spawn_faults: LDWRAP := $(SPAWN_WRAP)
+
+$(PLAIN)/spawn_helper: $(TEST)/spawn_helper.c | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) $< -o $@
+
+$(PLAIN)/test_spawn $(PLAIN)/test_spawn_faults: $(PLAIN)/test_%: $(TEST)/test_%.c $(TEST)/test_util.h $(PLAIN)/spawn_helper $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -DSPAWN_HELPER='"./$(PLAIN)/spawn_helper"' $< $(PLAIN_LIB_OBJ) \
+		$(LDWRAP) -o $@
+
+$(ASAN)/test_spawn $(ASAN)/test_spawn_faults: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/test_util.h $(PLAIN)/spawn_helper $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DSPAWN_HELPER='"./$(PLAIN)/spawn_helper"' $< $(ASAN_LIB_OBJ) \
+		$(LDWRAP) -o $@
+
+# S4 slice 2: oc_fallback_log over a real temporary directory, deterministic
+# injected clocks, link-time seams for write/fdatasync/fsync/openat/renameat
+# (pass-through unless armed) and a real RLIMIT_FSIZE failure. No hardware.
+.PHONY: test-flog asan-flog memcheck-flog
+$(PLAIN)/test_fallback_log $(ASAN)/test_fallback_log: LDWRAP := $(FLOG_WRAP)
+
+test-flog: $(PLAIN)/test_fallback_log
+	timeout $(SPAWN_TIMEOUT) ./$<
+
+asan-flog: $(ASAN)/test_fallback_log
+	$(ASAN_ENV) timeout $(SPAWN_TIMEOUT) ./$<
+
+memcheck-flog: $(PLAIN)/test_fallback_log
+	@command -v valgrind >/dev/null || { echo "memcheck-flog: valgrind not installed" >&2; exit 1; }
+	timeout $$(( $(SPAWN_TIMEOUT) * 4 )) valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$<
+
+# S4 slice 3: supervisor <-> child control-message codec (pure; one scenario
+# uses a real SOCK_SEQPACKET socketpair to check the MSG_TRUNC receive rule).
+.PHONY: test-ctl asan-ctl memcheck-ctl
+# S4 slice 4A adds the control-channel transport (test_ctl_chan, real
+# socketpairs plus pass-through recvmsg/ioctl/send seams).
+CTL_TESTS := test_ctl_msg test_ctl_chan
+test-ctl: $(addprefix $(PLAIN)/,$(CTL_TESTS))
+	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
+
+asan-ctl: $(addprefix $(ASAN)/,$(CTL_TESTS))
+	@rc=0; for t in $^; do $(ASAN_ENV) ./$$t || rc=1; done; exit $$rc
+
+memcheck-ctl: $(addprefix $(PLAIN)/,$(CTL_TESTS))
+	@command -v valgrind >/dev/null || { echo "memcheck-ctl: valgrind not installed" >&2; exit 1; }
+	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
+
+# S4 slice 5A: the recovery policy (pure, deterministic timestamps).
+.PHONY: test-recovery asan-recovery memcheck-recovery
+test-recovery: $(PLAIN)/test_recovery
+	./$<
+
+asan-recovery: $(ASAN)/test_recovery
+	$(ASAN_ENV) ./$<
+
+memcheck-recovery: $(PLAIN)/test_recovery
+	@command -v valgrind >/dev/null || { echo "memcheck-recovery: valgrind not installed" >&2; exit 1; }
+	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
+
+# S4 slice 4B: real supervised hub/reader processes driven over fd 3.
+.PHONY: test-ctl-child asan-ctl-child
+test-ctl-child: $(PLAIN)/test_ctl_child
+	timeout $(MP_TIMEOUT) ./$<
+
+asan-ctl-child: $(ASAN)/test_ctl_child
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$<
+
+# S4 slices 4C/4D: the supervisor role end to end (real processes; the fake
+# child misbehaves for one role and execs the real openchair for the others).
+.PHONY: test-supervisor asan-supervisor memcheck-supervisor
+test-supervisor: $(PLAIN)/test_supervisor
+	timeout $(MP_TIMEOUT) ./$<
+
+asan-supervisor: $(ASAN)/test_supervisor
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$<
+
+# Valgrind traces the supervisor and every child it execs (per-pid logs).
+memcheck-supervisor: $(PLAIN)/test_supervisor $(PLAIN)/openchair $(PLAIN)/openchair_killseam $(PLAIN)/ctl_fake_child
+	@command -v valgrind >/dev/null || { echo "memcheck-supervisor: valgrind not installed" >&2; exit 1; }
+	rm -f $(BUILD)/valgrind-sup-*.log
+	OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=$(VALGRIND_SCALE) timeout $$(( $(MP_TIMEOUT) * 6 )) \
+		valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+		--trace-children=yes --trace-children-skip='*/test_supervisor' --log-file=$(BUILD)/valgrind-sup-%p.log \
+		./$(PLAIN)/test_supervisor
+	@! grep -l "ERROR SUMMARY: [1-9]" $(BUILD)/valgrind-sup-*.log || { echo "memcheck-supervisor: errors (see logs above)" >&2; exit 1; }
+	@echo "memcheck-supervisor: no errors; logs in $(BUILD)/valgrind-sup-*.log"
+
+$(PLAIN)/ctl_fake_child: $(TEST)/ctl_fake_child.c $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
+
+# S4.5B: openchair_killseam is openchair plus tests/sup_kill_seam.c with
+# kill() and execv() wrapped (delayed-termination and delayed-spawn tests only;
+# never installed or deployed).
+$(PLAIN)/openchair_killseam: $(PLAIN)/main.o $(TEST)/sup_kill_seam.c $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -Wl,--wrap=kill,--wrap=execv $(PLAIN)/main.o $(TEST)/sup_kill_seam.c $(PLAIN_LIB_OBJ) -o $@
+
+$(ASAN)/openchair_killseam: $(ASAN)/main.o $(TEST)/sup_kill_seam.c $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -Wl,--wrap=kill,--wrap=execv $(ASAN)/main.o $(TEST)/sup_kill_seam.c $(ASAN_LIB_OBJ) -o $@
+
+$(PLAIN)/test_supervisor: $(TEST)/test_supervisor.c $(PLAIN)/openchair $(PLAIN)/openchair_killseam $(PLAIN)/ctl_fake_child $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -DOPENCHAIR_BIN='"./$(PLAIN)/openchair"' -DKILLSEAM_BIN='"./$(PLAIN)/openchair_killseam"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(PLAIN_LIB_OBJ) -o $@
+
+$(ASAN)/test_supervisor: $(TEST)/test_supervisor.c $(ASAN)/openchair $(ASAN)/openchair_killseam $(PLAIN)/ctl_fake_child $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' -DKILLSEAM_BIN='"./$(ASAN)/openchair_killseam"' -DFAKE_CHILD_BIN='"./$(PLAIN)/ctl_fake_child"' $< $(ASAN_LIB_OBJ) -o $@
+
+$(PLAIN)/test_ctl_chan $(ASAN)/test_ctl_chan: LDWRAP := -Wl,--wrap=recvmsg,--wrap=ioctl,--wrap=send
+
 run:
 	@echo "NOT AVAILABLE: no application exists yet (only a scaffold CLI)." >&2; exit 1
 
@@ -321,7 +474,7 @@ $(PLAIN)/openchair: $(PLAIN)/main.o $(PLAIN_LIB_OBJ)
 
 # S3C multiprocess suites exec the real openchair binary (OPENCHAIR_BIN) and
 # are given the openchair target as a prerequisite so it is always current.
-$(PLAIN)/test_multiproc $(PLAIN)/test_multiproc_stress $(PLAIN)/test_multiproc_capture $(PLAIN)/test_multiproc_live: $(PLAIN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(PLAIN)/openchair $(PLAIN_LIB_OBJ) | $(PLAIN)
+$(PLAIN)/test_multiproc $(PLAIN)/test_multiproc_stress $(PLAIN)/test_multiproc_capture $(PLAIN)/test_multiproc_live $(PLAIN)/test_ctl_child: $(PLAIN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(PLAIN)/openchair $(PLAIN_LIB_OBJ) | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) -DOPENCHAIR_BIN='"./$(PLAIN)/openchair"' $< $(PLAIN_LIB_OBJ) -o $@
 
 $(PLAIN)/test_smoke: $(TEST)/test_smoke.c $(PLAIN_LIB_OBJ) | $(PLAIN)
@@ -337,7 +490,7 @@ $(ASAN)/openchair: $(ASAN)/main.o $(ASAN_LIB_OBJ)
 $(ASAN)/test_smoke: $(TEST)/test_smoke.c $(ASAN_LIB_OBJ) | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' $< $(ASAN_LIB_OBJ) -o $@
 
-$(ASAN)/test_multiproc $(ASAN)/test_multiproc_stress $(ASAN)/test_multiproc_capture $(ASAN)/test_multiproc_live: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(ASAN)/openchair $(ASAN_LIB_OBJ) | $(ASAN)
+$(ASAN)/test_multiproc $(ASAN)/test_multiproc_stress $(ASAN)/test_multiproc_capture $(ASAN)/test_multiproc_live $(ASAN)/test_ctl_child: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(ASAN)/openchair $(ASAN_LIB_OBJ) | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' $< $(ASAN_LIB_OBJ) -o $@
 
 # --- oc_store test binaries (LDWRAP is set per target for fault injection) ---

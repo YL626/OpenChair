@@ -16,6 +16,7 @@
 #include "oc_capture.h"
 #include "oc_clock.h"
 #include "oc_hub.h"
+#include "oc_role_ctl.h"
 #include "oc_runlog.h"
 
 #define MS_NS 1000000ull
@@ -30,6 +31,7 @@ struct src_acc {
 
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
+    bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
@@ -39,7 +41,25 @@ struct hub_run {
     bool cap_reported;          /* final CAPRESULT lines emitted */
     bool store_fail_reported;
     int cap_report_rc;          /* nonzero if a critical capture report was not delivered */
+    /* S4 supervised mode (oc_role_ctl.h); ctl.enabled is false otherwise */
+    struct oc_role_ctl ctl;
+    struct oc_clock *clk;
+    struct oc_hub *hub;         /* for the AUTHORIZE handler (never called from a hub callback) */
+    uint64_t session_id;
+    uint64_t lost[OC_SOURCE_DISTANCE + 1];   /* sequence gaps summed over every instance */
+    bool last_ok[OC_SOURCE_DISTANCE + 1];    /* latest accepted sample on the connection was OK */
+    /* S4.5D: VALID heartbeat bits: latest accepted sample OK AND passed the checks, and when */
+    bool last_good[OC_SOURCE_DISTANCE + 1];
+    uint64_t good_ns[OC_SOURCE_DISTANCE + 1];
 };
+
+static uint64_t ev_now(struct hub_run *h)
+{
+    uint64_t t = 0;
+    if (h->clk != nullptr)
+        (void)h->clk->now_ns(h->clk->ctx, &t);
+    return t;
+}
 
 static const char *src_name(unsigned s)
 {
@@ -84,6 +104,24 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
         bad = true;
     if (bad)
         a->check_fail++;
+    if (!i->first_of_instance)
+        h->lost[i->source] += i->gap;        /* a first sample's gap is the unobserved prefix */
+    if (h->ctl.enabled) {
+        /* Pipeline evidence (FIRST_SAMPLE) and sensor evidence (SOURCE_VALID) are separate. */
+        const uint8_t stv = i->sample->status;
+        if (i->first_on_connection) {
+            (void)oc_role_ctl_event(&h->ctl, i->hub_rx_ns, OC_CTL_EV_FIRST_SAMPLE, 0,
+                                    (uint64_t)i->source | ((uint64_t)stv << 8), i->instance);
+            h->last_ok[i->source] = false;
+        }
+        if (stv == OC_ST_OK && !h->last_ok[i->source])
+            (void)oc_role_ctl_event(&h->ctl, i->hub_rx_ns, OC_CTL_EV_SOURCE_VALID, 0, i->source,
+                                    i->instance);
+        h->last_ok[i->source] = stv == OC_ST_OK;
+    }
+    h->last_good[i->source] = i->sample->status == OC_ST_OK && !bad;   /* hub-side validity evidence */
+    if (h->last_good[i->source])
+        h->good_ns[i->source] = i->hub_rx_ns;
 }
 
 static void on_event(void *ctx, const struct oc_hub_event *e)
@@ -95,10 +133,15 @@ static void on_event(void *ctx, const struct oc_hub_event *e)
     case OC_HUB_EV_SOURCE_UP:
         (void)oc_runlog_line(&h->log, "EVENT ev=SOURCE_UP src=%s inst=%u gen=%u reconnect=%d reset=%d",
                              src_name(e->source), e->instance, e->generation, e->reconnect, e->reset);
+        (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_UP, 0, e->source, e->instance);
         break;
     case OC_HUB_EV_SOURCE_DOWN:
+        if (e->source >= OC_SOURCE_LIGHT && e->source <= OC_SOURCE_DISTANCE)
+            h->last_good[e->source] = false;   /* validity belongs to the closed connection */
         (void)oc_runlog_line(&h->log, "EVENT ev=SOURCE_DOWN src=%s inst=%u gen=%u reason=%s",
                              src_name(e->source), e->instance, e->generation, close_name(e->reason));
+        (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_DOWN, 0,
+                                (uint64_t)e->source | ((uint64_t)e->reason << 8), e->instance);
         break;
     case OC_HUB_EV_CONN_REJECTED:
         (void)oc_runlog_line(&h->log, "EVENT ev=CONN_REJECTED src=%s reject=%u",
@@ -325,6 +368,9 @@ static void note_store_failure(struct hub_run *h)
     oc_capture_flags_str(oc_capture_flags(h->cap), fl, sizeof fl);
     CRIT(h, "STORE_FAIL origin=%s flags=%s errno=%d (sensing continues; nothing is retried or reported durable)",
          h->origin_name, fl, oc_capture_result(h->cap)->store_errno);
+    int se = oc_capture_result(h->cap)->store_errno;
+    (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_STORE_FAIL, 0,
+                            se > 0 && se <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)se : (uint64_t)EIO, 0);
     fprintf(stderr, "openchair: hub: storage failed (%s); samples are no longer being stored\n", fl);
 }
 
@@ -344,6 +390,95 @@ static void emit_store_recover(struct hub_run *h, const char *dir, const struct 
          t->removed_segments, (unsigned long long)t->seq_gaps, (unsigned long long)t->next_seq,
          (unsigned long long)e->records_kept, (unsigned long long)e->torn_bytes,
          (unsigned long long)e->next_seq);
+    /* arg1: segments damaged or removed (bits 0..31) | torn bytes (bits 32..63), saturated. */
+    uint64_t segs = (uint64_t)t->damaged_segments + t->removed_segments + e->damaged_segments + e->removed_segments;
+    uint64_t torn = t->torn_bytes + e->torn_bytes;
+    if (segs > UINT32_MAX)
+        segs = UINT32_MAX;
+    if (torn > UINT32_MAX)
+        torn = UINT32_MAX;
+    (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_STORE_RECOVER, 0,
+                            t->records_kept + e->records_kept, segs | (torn << 32));
+}
+
+/* ---------- supervised mode (S4) ---------- */
+
+static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c5[5])
+{
+    struct oc_hub_stats st;
+    oc_hub_stats(hub, &st);
+    c5[0] = h->acc[OC_SOURCE_LIGHT].cb_samples;
+    c5[1] = h->acc[OC_SOURCE_DISTANCE].cb_samples;
+    c5[2] = h->lost[OC_SOURCE_LIGHT] + h->lost[OC_SOURCE_DISTANCE];
+    c5[3] = st.malformed + st.oversized + st.violations;
+    c5[4] = 0;
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available)
+            c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_ACTIVE : OC_CTL_HUB_DISTANCE_ACTIVE;
+    }
+    if (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0)
+        c5[4] |= OC_CTL_HUB_STORE_FAILED;
+    else if (h->cap != nullptr && h->store_open)
+        c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
+    const uint64_t now = ev_now(h);
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available && h->last_good[s] &&
+            now >= h->good_ns[s] && now - h->good_ns[s] <= OC_HUB_ROLE_VALID_FRESH_NS)
+            c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_VALID : OC_CTL_HUB_DISTANCE_VALID;
+    }
+}
+
+static uint8_t hub_state(struct hub_run *h, const struct oc_hub *hub)
+{
+    const bool store_failed = h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0;
+    return oc_hub_degraded(hub) || store_failed ? OC_CTL_STATE_DEGRADED : OC_CTL_STATE_READY;
+}
+
+static const char *auth_name(uint8_t r)
+{
+    static const char *const N[] = {"?", "APPLIED", "ALREADY", "STALE", "SESSION_MISMATCH", "ERROR",
+                                    "ORIGIN_MISMATCH"};
+    return r < sizeof N / sizeof N[0] ? N[r] : "?";
+}
+
+/* AUTHORIZE -> checks (session, configured origin), then oc_hub_authorize ->
+ * AUTHORIZE_ACK echoing source, instance, session and auth_seq. Runs from the
+ * loop, never from a hub callback. */
+static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m)
+{
+    struct hub_run *h = ctx;
+    if (m->type != OC_CTL_AUTHORIZE || h->hub == nullptr)
+        return;
+    const struct oc_ctl_authorize *a = &m->u.auth;
+    struct oc_ctl_msg r = {.type = OC_CTL_AUTHORIZE_ACK};
+    r.u.ack = (struct oc_ctl_authorize_ack){.source = a->source, .instance = a->instance,
+                                            .session_id = a->session_id, .auth_seq = a->auth_seq};
+    if (a->session_id != h->session_id) {
+        r.u.ack.result = OC_CTL_AUTH_SESSION_MISMATCH;
+    } else if (a->origin != h->origin) {
+        r.u.ack.result = OC_CTL_AUTH_ORIGIN_MISMATCH;      /* never reconfigures the hub */
+    } else {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(h->hub, a->source, &ss) == 0 && ss.authorized &&
+            ss.authorized_instance == a->instance) {
+            r.u.ack.result = OC_CTL_AUTH_ALREADY;
+        } else {
+            int rc = oc_hub_authorize(h->hub, a->source, a->instance);
+            if (rc == 0) {
+                r.u.ack.result = OC_CTL_AUTH_APPLIED;
+            } else if (rc == -ESTALE) {
+                r.u.ack.result = OC_CTL_AUTH_STALE;
+            } else {
+                r.u.ack.result = OC_CTL_AUTH_ERROR;
+                r.u.ack.err = -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint32_t)-rc : EIO;
+            }
+        }
+    }
+    int src = oc_role_ctl_send(&h->ctl, &r);
+    (void)oc_runlog_line(&h->log, "EVENT ev=AUTHORIZE src=%s inst=%u auth_seq=%u result=%s ack_send=%d",
+                         src_name(a->source), a->instance, a->auth_seq, auth_name(r.u.ack.result), src);
 }
 
 static int timeout_until(uint64_t now, uint64_t deadline)
@@ -409,17 +544,21 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             dl = backoff_until;
         if (h->cap != nullptr && !h->cap_reported && next_cap_tick < dl)
             dl = next_cap_tick;             /* oc_store_tick is due even if no sample arrives */
+        if (oc_role_ctl_next_ns(&h->ctl) < dl)
+            dl = oc_role_ctl_next_ns(&h->ctl);
         int tmo = dl == UINT64_MAX ? 1000 : timeout_until(now, dl);
 
-        struct pollfd fds[1 + OC_HUB_MAX_POLLFDS];
+        struct pollfd fds[2 + OC_HUB_MAX_POLLFDS];
         fds[0] = (struct pollfd){.fd = sfd, .events = POLLIN};
         size_t n = oc_hub_poll_setup(hub, fds + 1, OC_HUB_MAX_POLLFDS, &tmo);
         if (n == 0)
             return OC_ROLE_EXIT_RUNTIME;
         if (in_backoff)
             fds[1].fd = -1;              /* listener entry: poll ignores it until the backoff ends */
+        /* Control channel last (-1 when unsupervised or finished: poll ignores it). */
+        fds[n + 1] = (struct pollfd){.fd = oc_role_ctl_fd(&h->ctl), .events = POLLIN};
 
-        int prc = poll(fds, (nfds_t)(n + 1), tmo);
+        int prc = poll(fds, (nfds_t)(n + 2), tmo);
         if (prc < 0) {
             if (errno == EINTR)
                 continue;
@@ -480,6 +619,19 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             emit_periodic(h, hub);
             next_stat = now + (uint64_t)o->stat_ms * MS_NS;
         }
+        if (h->ctl.enabled) {
+            if (fds[n + 1].fd >= 0 && fds[n + 1].revents != 0) {
+                enum oc_role_ctl_stop cs = oc_role_ctl_service(&h->ctl, on_ctl_msg, h);
+                if (cs != OC_ROLE_CTL_RUN) {
+                    (void)oc_runlog_line(&h->log, "EVENT ev=CONTROL_STOP reason=%s", oc_role_ctl_stop_name(cs));
+                    return cs == OC_ROLE_CTL_STOP_FATAL ? OC_ROLE_EXIT_RUNTIME : OC_ROLE_EXIT_OK;
+                }
+            }
+            uint64_t c5[5], tnow = now;
+            (void)clk->now_ns(clk->ctx, &tnow);
+            hub_counters(h, hub, c5);
+            oc_role_ctl_tick(&h->ctl, tnow, hub_state(h, hub), c5);
+        }
     }
     return OC_ROLE_EXIT_OK;
 }
@@ -511,6 +663,18 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         fprintf(stderr, "openchair: hub: signalfd failed (%d)\n", sfd);
         return OC_ROLE_EXIT_RUNTIME;
     }
+    h.clk = &clk;
+    h.session_id = o->session_id;
+    {
+        uint64_t t0 = 0;
+        (void)clk.now_ns(clk.ctx, &t0);
+        rc = oc_role_ctl_open(&h.ctl, o, t0);
+        if (rc != 0) {
+            fprintf(stderr, "openchair: hub: --supervised but fd 3 is not a control socket (%d)\n", rc);
+            close(sfd);
+            return OC_ROLE_EXIT_CONFIG;
+        }
+    }
 
     struct oc_hub_cfg cfg = {.socket_path = path,
                              .session_id = o->session_id,
@@ -533,11 +697,13 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         char rc_dir[PATH_MAX], rd_dir[PATH_MAX];
         if (realpath(o->capture_dir, rc_dir) == nullptr || realpath(o->runtime_dir, rd_dir) == nullptr) {
             fprintf(stderr, "openchair: hub: --capture-dir and --runtime-dir must both exist\n");
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return OC_ROLE_EXIT_CONFIG;
         }
         if (oc_role_paths_overlap(rc_dir, rd_dir)) {
             fprintf(stderr, "openchair: hub: capture dir %s overlaps runtime dir %s\n", rc_dir, rd_dir);
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return OC_ROLE_EXIT_CONFIG;
         }
@@ -553,10 +719,12 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         rc = oc_capture_new(&ccfg, &h.cap, &srep);
         if (h.cap == nullptr) {
             fprintf(stderr, "openchair: hub: capture setup failed (%d)\n", rc);
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
         }
         emit_store_recover(&h, rc_dir, &srep, rc);      /* STORE_RECOVER or STORE_OPEN_FAILED */
+        h.store_open = rc == 0;
         if (o->test_fsize_limit != 0 && rc == 0) {
             /* Testing control: real EFBIG from the kernel. SIGXFSZ must not kill the hub. */
             struct sigaction ign = {.sa_handler = SIG_IGN};
@@ -574,9 +742,19 @@ int oc_role_hub_run(const struct oc_role_opts *o)
     }
 
     static struct oc_hub hub;            /* large; zero-initialized, one per process */
+    if (o->supervised) {
+        /* Authorization arrives only as AUTHORIZE over fd 3. */
+        cfg.initial[OC_SOURCE_LIGHT].authorized = false;
+        cfg.initial[OC_SOURCE_DISTANCE].authorized = false;
+    }
     rc = oc_hub_init(&hub, &cfg);
+    h.hub = &hub;
     if (rc != 0) {
         fprintf(stderr, "openchair: hub: oc_hub_init failed (%d)\n", rc);
+        (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0,
+                                rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME,
+                                -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)-rc : 0);
+        oc_role_ctl_close(&h.ctl);
         oc_capture_free(h.cap);
         close(sfd);
         return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
@@ -598,11 +776,20 @@ int oc_role_hub_run(const struct oc_role_opts *o)
             snprintf(li, sizeof li, "%u", o->light_instance);
         if (o->have_distance_instance)
             snprintf(di, sizeof di, "%u", o->distance_instance);
-        rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
-                                "READY role=hub origin=%s pid=%d socket=%s "
-                                "authz=TEST-CONFIG-NOT-SUPERVISOR session=%llx light_inst=%s "
-                                "dist_inst=%s",
-                                h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id, li, di);
+        if (o->supervised)
+            rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                    "READY role=hub origin=%s pid=%d socket=%s authz=SUPERVISOR "
+                                    "session=%llx inst=%u",
+                                    h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id,
+                                    o->instance);
+        else
+            rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                    "READY role=hub origin=%s pid=%d socket=%s "
+                                    "authz=TEST-CONFIG-NOT-SUPERVISOR session=%llx light_inst=%s "
+                                    "dist_inst=%s",
+                                    h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id, li, di);
+        if (rc == 0)
+            (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_READY, 0, 0, 0);
         if (rc != 0) {
             fprintf(stderr, "openchair: hub: READY not delivered (%d)\n", rc);
             code = OC_ROLE_EXIT_RUNTIME;
@@ -639,6 +826,14 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         if (code == OC_ROLE_EXIT_OK)
             code = OC_ROLE_EXIT_RUNTIME;
     }
+    if (h.ctl.enabled) {
+        uint64_t c5[5] = {0};
+        hub_counters(&h, &hub, c5);
+        oc_role_ctl_heartbeat_now(&h.ctl, ev_now(&h), OC_CTL_STATE_STOPPING, c5);
+        if (code != OC_ROLE_EXIT_OK)
+            (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0, (uint64_t)code, 0);
+    }
+    oc_role_ctl_close(&h.ctl);
     close(sfd);
     oc_capture_free(h.cap);
     oc_runlog_restore(&h.log);

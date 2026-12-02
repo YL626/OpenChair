@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). Not implemented: the supervisor and control channel, storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED), orderly shutdown with SHUTDOWN and bounded escalation, parent-death handling and test-harness process cleanup (S4 slice 6, section 9l; host-tested, SIMULATED). Not implemented: storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -57,7 +57,7 @@ REJECT reasons: 1 MALFORMED, 2 BAD_SOURCE, 3 BAD_ORIGIN, 4 SESSION_MISMATCH, 5 P
 
 **Source states.** UNAUTHORIZED -> (authorize) -> AWAITING -> (valid HELLO, ACK sent) -> ACTIVE -> (EOF, reset, BYE, abuse, version error) -> DISCONNECTED -> (HELLO, same instance, ACK sent) -> ACTIVE. Authorizing a higher instance moves ACTIVE or DISCONNECTED to AWAITING and closes an active connection (SUPERSEDED). A source is **available** only in ACTIVE; the hub is **degraded** while any authorized source is not ACTIVE (a startup grace period is policy for S4/UI). A source becomes ACTIVE only after its HELLO_ACK was sent successfully; if that nonblocking send fails the connection is closed and the source, tracker and generation stay as they were.
 
-**Authorization.** The supervisor runs in another process, so it will send the hub an authorization *command* over the control channel (not defined yet); the hub process then calls `oc_hub_authorize(source, instance)` locally. A HELLO is accepted only if its instance equals the authorized one (otherwise STALE_INSTANCE, whether lower or higher); an unauthorized source answers NOT_READY. Authorizing the same instance again is a no-op, a lower one than any authorized before is `-ESTALE`, instance 0 is valid. The tracker is reset only when the first HELLO of a new instance is ACKed (`generation` + 1); until then the old history stays readable.
+**Authorization.** The supervisor runs in another process, so it sends the hub an AUTHORIZE command over the control channel (format in section 9f; the hub-side handling is slice 4); the hub process then calls `oc_hub_authorize(source, instance)` locally. A HELLO is accepted only if its instance equals the authorized one (otherwise STALE_INSTANCE, whether lower or higher); an unauthorized source answers NOT_READY. Authorizing the same instance again is a no-op, a lower one than any authorized before is `-ESTALE`, instance 0 is valid. The tracker is reset only when the first HELLO of a new instance is ACKed (`generation` + 1); until then the old history stays readable.
 
 **HELLO check order.** `oc_ipc_hello_check` (peer, session, source, origin), NOT_READY, STALE_INSTANCE, DUPLICATE_SOURCE, then ACK. Duplicate resolution is bounded: the incumbent connection is serviced only within its own remaining per-step budget; if it is then conclusively closed the newcomer is admitted, otherwise it is rejected with DUPLICATE_SOURCE and retries later. REJECT `detail` stays 0.
 
@@ -72,9 +72,9 @@ REJECT reasons: 1 MALFORMED, 2 BAD_SOURCE, 3 BAD_ORIGIN, 4 SESSION_MISMATCH, 5 P
 ## 4. Descriptor handling across fork and exec
 
 - The supervisor opens every descriptor with `CLOEXEC`/`O_CLOEXEC`.
-- For each child it creates a control `socketpair(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC)`. After `fork`, the child `dup2`s its end onto fd 3 (which clears `CLOEXEC` on fd 3), closes all other descriptors above 3 (`close_range` where available, otherwise a `/proc/self/fd` sweep), then calls `exec`.
+- For each child it creates a control `socketpair(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC)`. After `fork`, the child puts its end on fd 3 without `CLOEXEC` (`dup2`, or an explicit `fcntl` clear when that end already is fd 3; section 9d), closes all other descriptors above 3 (`close_range` where available, otherwise a `/proc/self/fd` sweep), then calls `exec`.
 - A child therefore starts with exactly fds 0, 1, 2 and 3, and opens its own sensor, socket and file descriptors afterwards. The supervisor closes its end of the pair when it reaps the child.
-- The control channel carries the 1 Hz heartbeat (RSS, counters, state) and events from child to supervisor.
+- The control channel carries the 1 Hz heartbeat (RSS, counters, state) and events from child to supervisor, and AUTHORIZE (hub only) and SHUTDOWN from supervisor to child; message formats in section 9f.
 - Test: after `exec`, a child lists `/proc/self/fd` and the set must equal {0,1,2,3}; across 100 restarts the supervisor's own descriptor count must not grow.
 
 ## 5. Storage layout
@@ -115,7 +115,7 @@ Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (p
 ## 8. Batching and fallback log
 
 - **Batching:** `fdatasync` after 32 records or 500 ms, whichever first **[MEASURE]**; `FORCE_SYNC` records sync immediately.
-- **Fallback log:** supervisor-owned plain text, independent of `oc_store` code. One line per event, appended with `O_APPEND`, `fdatasync`ed per line, rate-limited to 10 lines/s with a suppressed-count line, rotated at 4 MiB across at most 4 files. If writing fails the line goes to stderr. Lines carry the same provenance fields as store records, in text.
+- **Fallback log:** supervisor-owned plain text, independent of `oc_store` code. One line per event, appended with `O_APPEND`, `fdatasync`ed per line, rate-limited to 10 **events**/s (burst 10) with a suppressed-count line, rotated at 4 MiB across at most 4 files **including the active one** (hard bound 16 MiB). **[REVIEW: deviation from the earlier wording "10 lines/s".]** The bookkeeping lines (SUPPRESSED, LOG_OPEN, LOG_CLOSE) are not counted against the limit, so the physical rate is up to about 20 lines/s sustained (section 9e). DESIGN.md §4 only requires "rate-limited", so this needs partner agreement, not a design change; a strict 10 lines/s would require bookkeeping lines to spend tokens, delaying the SUPPRESSED accounting. If writing fails the line goes to stderr. Lines carry the same provenance fields as store records, in text. Implemented as `oc_fallback_log` (section 9e).
 
 ## 9. M3 live-capture procedure
 
@@ -187,6 +187,966 @@ Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (p
 
 **Tests.** `test_role_args` (modes, conflicts, restrictions), `test_reader_backend` (selection, seq ownership across failures and recovery, origin from the bus, clock failure, no descriptor left after a failed open; fakes only), and `test_multiproc_live`: L1 LIVE hub rejects a SIMULATED reader; L2/L3 LIVE reader refuses a missing or non-I2C device; L4 labels; L5/L6 run the real reader loop (`oc_role_reader_run_backend`) over a **fake** bus whose origin is set to LIVE **only to exercise enforcement mechanics**: accepted by a LIVE hub, reconnect keeps the adapter and sequence, a scripted NACK stream stays honest, and a LIVE-labelled capture passes. Nothing in these tests is hardware evidence.
 
+## 9d. S4 slice 1: `oc_spawn` (host-tested; no supervisor yet)
+
+**Scope.** The fork/exec primitive the supervisor will use (`include/oc_spawn.h`, `src/oc_spawn.c`, `src/oc_fd_sys.c`). It implements section 4 for one child. It does not decide what to launch, restart policy, heartbeats or control messages; it has no caller in `openchair` yet. The manual `--role hub|light|distance` entry points are unchanged.
+
+**Sequence.** Check that fds 0-2 are open (`-EBADF`, stage STDIO); `socketpair(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC)`; an `O_CLOEXEC` exec-status pipe; block all signals; `fork`; restore the parent's mask. Child, async-signal-safe only: control end onto fd 3 without `FD_CLOEXEC`; close every fd >= 4 except the status pipe; default dispositions and an empty mask; `execv`. Parent: read the status pipe to EOF.
+
+**Descriptor collisions.** The child receives the lower-numbered socketpair end, so with fd 3 free that end *is* fd 3. `dup2(3, 3)` would leave `SOCK_CLOEXEC` set and exec would close the channel, so that case clears `FD_CLOEXEC` with `fcntl`. If the parent holds an unrelated fd 3, `dup2` replaces it in the child only. The status pipe's write end is always >= 6 when 0-2 are open (socketpair then pipe2 take the lowest free slots); the child would move it to >= 5 otherwise, a defensive guard that does not run in practice. Before sweeping, the child closes its copy of the parent's end and, if it was not fd 3, the original socket number, so the fallback's `open("/proc/self/fd")` has a free slot whenever the parent could create its four descriptors. It also clears `FD_CLOEXEC` on 0-2, so a caller that set it still gives the child open stdio.
+
+**Closing inherited descriptors.** `close_range(2)` through a raw syscall (glibc only wraps it from 2.34; Raspberry Pi OS releases differ). On any failure, including `ENOSYS` on kernels before 5.9, a `getdents64` sweep of `/proc/self/fd` (no `opendir`: it allocates), repeated until a pass releases nothing, at most 8 passes (`-ELOOP` beyond). Only a `close` that released a descriptor counts (anything but `EBADF`), so a descriptor an instrumentation tool protects cannot spin the loop. Both close descriptors inherited without `CLOEXEC` and descriptors above a lowered `RLIMIT_NOFILE`, which a loop up to the limit would miss. If `/proc` cannot be opened the spawn fails (stage CHILD_SETUP) rather than leaking.
+
+**What success means.** `oc_spawn` returns 0 on EOF from the status pipe with no failure record: `execv` succeeded (its write end was closed by exec), or the child died from a signal before it could exec or report (external `SIGKILL`, OOM, a signal pending when its mask is cleared). The two cannot be told apart at that point, as with glibc's `posix_spawn`; the second shows up immediately as a signal death in `oc_spawn_wait`. Success does not mean the program initialized or is alive; a child that exits immediately is a successful spawn, seen later through `oc_spawn_wait` and control EOF. Startup health is supervisor policy (a later slice).
+
+**Startup failures.** Negative errno plus `struct oc_spawn_result {stage, err, status}`. Stages: ARGS, STDIO, SOCKETPAIR, PIPE, SIGMASK, FORK (no child exists), CHILD_SETUP and EXEC (the child wrote `{stage, errno}` and `_exit(127)`; `oc_spawn` has reaped it, `status` is its wait status), REPORT (the status pipe was unreadable or held a short record; the child's state is unknown, so it is `SIGKILL`ed and reaped). On every failure no descriptor, child or zombie remains and the caller's mask is unchanged.
+
+**Ownership.** On success the caller owns `pid` (must reap it exactly once; `oc_spawn` never reaps a successful child) and `ctl_fd` (parent end: `SOCK_SEQPACKET`, `FD_CLOEXEC`, blocking; release with `oc_spawn_close_ctl`, which never retries `close`). The caller's own descriptors are never modified in the parent. `oc_spawn_wait` retries `EINTR`, reports termination only, and rejects pid <= 0.
+
+**Limits.** Single-threaded callers only: a fork by another thread during `oc_spawn` would inherit the status pipe and, if it did not exec, block `oc_spawn` forever. Nothing else may reap these children (`SIGCHLD` set to `SIG_IGN`, a `waitpid(-1)` handler). The parent blocks until the child execs or fails, bounded by exec time unless the child is stopped from outside before exec (no timeout). Linux-specific. Parent stdio is inherited as is.
+
+**Tests.** `tests/test_spawn.c` (real fork/exec of `tests/spawn_helper`, which reports over fd 3 its post-exec fd list excluding its own enumeration fd, `FD_CLOEXEC` flags, fd 3's socket type, blocked and ignored signals): exact {0,1,2,3}; unrelated non-`CLOEXEC` descriptors at 100 and 250 plus a `CLOEXEC` one; collision with the child end already at fd 3; the parent holding an unrelated fd 3; `ENOENT` and `EACCES` exec failures (status 127, no zombie, no fd change); exec success followed by immediate exit (EOF, status 7); a real `SIGALRM` without `SA_RESTART` interrupting `oc_spawn_wait`; `WNOHANG` and `-ECHILD` after reaping; bidirectional echo over fd 3; 100 spawn cycles with no parent descriptor growth; real `EMFILE` at socketpair (no free slot) and at pipe2 (two free slots: the socketpair is closed again); an fd above a lowered `RLIMIT_NOFILE`; bad arguments; closed stdin; signal mask and disposition reset with the parent's state preserved. `tests/test_spawn_faults.c` (`--wrap=fork,waitpid,oc_fd_sys_close_range`): fork `EAGAIN` (fds and mask restored); `EINTR` from `waitpid` in `oc_spawn_wait` and in the exec-failure reap; `close_range` forced to `ENOSYS` (a marker pipe proves the wrapper ran in the child; fd 500 above a lowered limit is still closed) and to `EINVAL`; exec failure reported correctly under the fallback sweep. After the fresh-context review: stdio with `FD_CLOEXEC` in the caller (child still gets open 0-2); an unreadable status pipe (`--wrap=read`, stage REPORT: the child is `SIGKILL`ed and reaped); `EINTR` on the status pipe, for success and for an exec failure; a child-side `dup2` failure (stage CHILD_SETUP, status 127); the fallback sweep with exactly four free descriptors below the limit. `test_spawn` parks an inherited fd 3 for the run and restores it, and closes only descriptors it opened. RLIMIT scenarios are skipped under Valgrind. Every spawn test run is bounded by `timeout` (120 s; 480 s under Valgrind) because `oc_spawn` itself has none. Targets: `test-spawn`, `asan-spawn`, `memcheck-spawn`; both binaries are part of `make test` and `make asan`.
+
+**Mutation checks (development machine).** Each of these made the suites fail: not clearing `FD_CLOEXEC` when the child end is fd 3; no descriptor sweep; no signal reset; no `EINTR` retry in `oc_spawn_wait`; leaking the socketpair when pipe2 fails; the fallback sweep closing the status pipe; the fallback sweep disabled; not reaping after a failed exec; leaking fds when fork fails; not restoring the parent's mask; (after review) not killing the child on the REPORT path; not clearing `FD_CLOEXEC` on stdio; not closing the extra socket ends before the fallback sweep.
+
+**Raspberry Pi.** Not run on the Pi. The code uses only Linux syscalls present on the Pi's 32- and 64-bit kernels (`close_range` since 5.9, with the sweep below that; `getdents64`; `/proc`) and no architecture-specific types. No ARM or 32-bit toolchain was available on the development machine, so this is reasoning from the code, not a test result. **Required before relying on it:** run `make test-spawn` (and `make asan-spawn` if the Pi toolchain has ASan) on the Raspberry Pi and keep the raw output.
+
+**Carried forward to later slices (noted, not implemented).**
+- *Synchronous fallback logging can block.* An `fdatasync` per line on an SD card can stall for tens or hundreds of milliseconds **[MEASURE]**; on the supervisor's event loop that delays child-death handling and heartbeat checks. Slice 2 must bound or measure it, and slice 5 must not let a slow log turn into missed detections.
+- *Authorization ordering.* The hub must hold a reader's (session, instance) authorization before that reader's HELLO arrives, or it answers NOT_READY / STALE_INSTANCE (both retried). Slice 4 orders spawn hub → authorize → spawn readers, and re-sends current authorizations after a hub restart before readers reconnect.
+- *Monotonic deadlines.* Heartbeat, backoff, restart-window and grace timers must use `CLOCK_MONOTONIC` absolute deadlines that re-evaluate after `EINTR` (as `oc_ipc` does), never wall time.
+- *Startup grace period.* A successful spawn is not recovery: a child counts as recovered only after its first heartbeat (and, for a reader, the hub reporting its source ACTIVE with a fresh sample). The grace period before a missing first heartbeat counts as a failure is a policy value **[REVIEW]**.
+- *Kernel-blocked processes.* A child in uninterruptible sleep (for example inside an I2C transfer) cannot be killed until the call returns. Approved policy: send `SIGKILL`, enter KILL_PENDING, keep supervising the other children, keep the system degraded, and do not restart until `waitpid` confirms termination.
+- *Parent death.* Children currently learn of supervisor death only through control EOF; whether to add `PR_SET_PDEATHSIG` is slice 6. *(Resolved in slice 6: `PR_SET_PDEATHSIG(SIGTERM)` next to control EOF, section 9l.)*
+- *`oc_spawn` can block the supervisor.* The parent reads the exec-status pipe with no timeout. A child stuck before exec (stopped from outside, or in uninterruptible sleep during exec) would therefore stall the supervisor's whole loop, including detection for the other children. Slices 4/5 must evaluate this against the responsiveness and recovery requirements (DESIGN.md §2 detection targets) and decide whether a bounded wait (e.g. `poll` with a deadline, then `SIGKILL` + KILL_PENDING) is needed. Not redesigned in slice 1.
+- *No reported exec failure is not readiness.* `oc_spawn` returning 0 must never be logged or treated as RECOVERED; readiness needs the child's own evidence (first heartbeat, and for a reader an ACTIVE source with a fresh sample).
+
+## 9e. S4 slice 2: `oc_fallback_log` (host-tested; no supervisor yet)
+
+**Scope.** The supervisor's plain-text event log of section 8 (`include/oc_fallback_log.h`, `src/oc_fallback_log.c`). Library only; nothing calls it yet (slice 4). It depends on libc alone: no `oc_store` or hub code or types (checked with `nm -u`: only libc symbols). Provenance is passed as validated text tokens.
+
+**Line format.** `OCFL1 seq= mono= wall= sess= ev= comp= inst= pid= kind= origin= inj= msg=`, one line per event, at most 512 bytes including `\n`. `seq` counts every formatted line (file, stderr, or LOST, which leaves a visible gap; including the log's own LOG_OPEN / SUPPRESSED / LOG_CLOSE lines) and restarts at each open; identity is `(sess, seq)` with the supervisor's per-run session id, unique only with a nonzero session and one open per session. When a write succeeds but its `fdatasync` fails, the line is in the file and also on stderr with the same `seq` (outcome STDERR); evaluation must de-duplicate by `(sess, seq)`. `mono` is the monotonic clock (`-` if it failed), `wall` the real-time clock (`-` if it failed; possibly unsynchronized on the Pi, never used for decisions). Token fields must match `[A-Za-z0-9_.-]{1,32}` or the event is rejected (`-EINVAL`, counted, nothing written). `msg` has every byte outside 0x20..0x7e replaced by `?`, so caller text cannot end a line or forge one; an over-long line is cut to exactly 512 bytes ending in `...[trunc]`.
+
+**Rate limit and suppressed accounting.** Token bucket on the monotonic clock only (capacity 10, 10 tokens/s, in units of 1e-9 token so refill is exact). A suppressed event is counted (`suppressed_pending`, `suppressed_total`) with its first and last monotonic time, gets no `seq`, and is written nowhere. The next admitted event is preceded by `SUPPRESSED count= first_mono= last_mono= total=`; close flushes a pending count the same way. If the SUPPRESSED line is itself LOST its count stays pending for the next one. LOG_OPEN, SUPPRESSED and LOG_CLOSE bypass the bucket, so the bucket limits events, not physical lines. **Physical bound** over T seconds: admitted events <= burst + rate x T; SUPPRESSED lines <= admitted events; LOG_OPEN <= 1 + rotations + successful reopens (reopens at most one per retry delay, rotations at most one per `max_file_bytes` - 1 KiB written); LOG_CLOSE <= 1. At the defaults that is about 20 lines/s sustained; measured on the development machine: 2008 lines in 100 s with 100 events/s offered (1009 events, 998 SUPPRESSED, 1 LOG_OPEN; bound 2021), every offered event accounted for as written or suppressed. `rate_per_s` and `burst` are limited to 1,000,000 so the exact refill (`full_ns = burst x 1e9 / rate`; shorter gaps add `dt x rate < 1e15`) cannot overflow. A failed monotonic clock admits the event (never lost to a clock fault) and leaves the bucket unchanged.
+
+**Files and the disk bound.** `max_files` (default 4) counts the active file: `fallback.log`, `.1` (newest rotated) ... `.3` (oldest). Rotation is decided before a line is formatted, using the 512-byte maximum (at open, two lines' worth), so the active file never exceeds `max_file_bytes` (default 4 MiB) and a rotation header never takes a `seq` out of order. Rotation renames `.k -> .k+1` downwards (renaming onto the oldest name discards it), then `fallback.log -> .1`, creates a new file with `O_EXCL`, and fsyncs the directory. Bound: every file the log writes stays within `max_file_bytes`, and the managed files within `max_files x max_file_bytes` = 16 MiB by default. Exception: a managed file already larger than `max_file_bytes` when the log opens (earlier configuration) is never truncated; it is rotated out unmodified within `max_files - 1` rotations. Other names (including `.k` for `k >= max_files` left by an older configuration) are never touched and are outside the bound. At the 20 lines/s worst case and the 512-byte maximum line, 16 MiB holds about 16 MiB / 10 KiB/s = 1638 s, roughly **27 minutes** of continuous worst-case logging; far longer at the expected event rate **[MEASURE]**. The fallback log is therefore NOT a complete 48-hour evidence archive (see the carry-forward list).
+
+**Failure handling.** Writes continue after partial writes and retry `EINTR`; a zero-byte write counts as `EIO` and `EAGAIN` is a failure (no spinning). Every line is `fdatasync`ed; OC_FLOG_FILE means write and sync both succeeded. Creating a file fsyncs the directory. Any failure of open, write, `fdatasync`, rename, directory sync, `fstat` or the torn-tail read closes the descriptor (a failed sync is never retried on the same descriptor), marks the file side FAILED, writes one notice to stderr (`op`, `errno`, path), and sends that line and later ones to stderr. A reopen is attempted on a later event once the retry delay has passed (1 s doubling to 60 s, monotonic). The delay resets only when a LOG_OPEN line reaches the file, so a file that opens but cannot be written (`ENOSPC`) keeps backing off (1, 3, 7, 15 s ...). The reopened file starts with `LOG_OPEN reason=reopen` (or `reason=rotate via=reopen`) carrying the failure counters; LOG_OPEN `start` is emitted exactly once. Files are opened with `O_NOFOLLOW` (a symlink in place of the log is `ELOOP`, not followed); names are limited to `[A-Za-z0-9_.-]` and the directory path is sanitized in the stderr notice. `stderr_fd = 0` means fd 2, so a zeroed configuration never writes to stdin. A failed rename does not append (keeping the bound). On reopen, a file whose last byte is not `\n` gets a synced one first, so a line torn by a crash or a failed write cannot merge with the next, even if a rotation follows at once. `oc_flog_open` returns 0 even if the file cannot be opened (the log runs on stderr and keeps retrying); it fails only for bad configuration or an unopenable directory, and then holds nothing.
+
+**SIGPIPE.** If stderr is a pipe whose reader has exited, a write would raise SIGPIPE and, by default, kill the supervisor. Each stderr write blocks SIGPIPE in the thread's mask for its duration only; on `EPIPE`, a SIGPIPE it generated (none pending before) is consumed with a zero-timeout `sigtimedwait`; the mask is then restored. The process-wide disposition is never changed, a caller's already-pending SIGPIPE stays pending, and a caller's handler is not invoked by the log's writes. Caller contract for slice 4: this covers only the log's own writes; the supervisor must still block SIGPIPE for its own writes (as `oc_signalfd_open` does) and use `MSG_NOSIGNAL` on sockets.
+
+**No recursion.** The log's own failures go to stderr and counters only, never back through the log. A failed stderr write is counted (`stderr_fail`; the line is counted as `lost_lines`, outcome LOST) and not reported further.
+
+**Blocking.** Every emitted line does synchronous I/O: `write` + `fdatasync` (and sometimes renames and a directory fsync), or a blocking write to stderr, which stalls if stderr is a full pipe. On an SD card a sync can take tens to hundreds of milliseconds or more **[MEASURE]**. No latency bound is claimed; the supervisor's responsiveness with this log in its loop must be measured in slices 4/5 (see the section 9d carry-forward).
+
+**Tests.** `tests/test_fallback_log.c`, one binary with injected fake clocks (the production `cfg.clock` hook, no test-only code in the module) and pass-through `--wrap` seams for `write`, `fdatasync`, `fsync`, `openat`, `renameat`: exact line format; sanitization (an embedded newline and a forged `OCFL1` prefix stay inside `msg`) and truncation to exactly 512 bytes; invalid tokens; burst, suppression, SUPPRESSED line contents and position, `seq` contiguous across a suppressed run, capped refill after a 5 s and a 1 h idle, flush at close; clock failure; rotation with the disk bound checked after every event, `max_files` including the active file, oldest discarded, unrelated files untouched, `seq` contiguous across files; torn tail and full file at open; write failure (stderr notice, fd released, no reopen before the retry time, reopen with LOG_OPEN reason=reopen); reopen backoff at 1, 3, 7, 11, 15 s with a 4 s cap; short writes and `EINTR`; `fdatasync` failure not retried on the same descriptor; rename failure keeps the bound and recovers; directory fsync failure; file and stderr both failing (LOST, no recursion); a real `EFBIG` from `RLIMIT_FSIZE`; bad configuration, a zeroed never-opened log, idempotent close, no descriptor left. After the fresh-context review (seams added for `fstat`, `pread` and `__pread_chk`): backoff with opens succeeding and every write failing; the failed `fdatasync` descriptor proven closed and a successful `openat` proven to precede the next sync; the file/stderr duplicate with the same `seq`; a pre-existing oversized file; a single LOG_OPEN when the first one fails; rate/burst limits and exact refill at both extremes; capped partial refill; SUPPRESSED and LOG_CLOSE each starting a new file after one filled to exactly `max_file_bytes`; directory fsync failure during rotation; a failed rename of an older file; `fstat` and `pread` failures at open; `stderr_fd = 0`; a LOST SUPPRESSED line; the torn-tail newline synced before a rotation; name validation and `O_NOFOLLOW`. Focused checks before commit: SIGPIPE from a reader-less stderr pipe in three forked cases (default disposition unblocked: the process survives; the caller's SIGPIPE blocked and pending: still pending afterwards; a caller handler: not invoked, still installed); the physical line bound under 100 events/s for 100 s. Each scenario starts with a clean stderr capture and fault state. Targets `test-flog`, `asan-flog`, `memcheck-flog`; part of `make test` and `make asan`.
+
+**Mutation checks (development machine).** 33 mutants, each made the test fail (3 for SIGPIPE: not blocking, not consuming, consuming the caller's pending signal; the 11 added after the review cover: the backoff reset on open, both new room checks, the rotation directory fsync, a failed rename of an older file, the torn-tail sync, `O_NOFOLLOW`, the LOST SUPPRESSED count, a duplicate LOG_OPEN, the exact full-refill threshold, `stderr_fd = 0`). The original 19: no `fdatasync`; a failed `fdatasync` treated as success; no `EINTR` retry; a partial write treated as complete; no sanitization; never rotating; rotation not shifting older files; no SUPPRESSED line on resume; no flush at close; rate limiting on the wall clock; no backoff doubling; reopen without waiting; torn tail not terminated; a rename failure ignored; refill not capped; a clock failure suppressing; the descriptor kept after a failure; no directory fsync after create; suppressed events consuming `seq`. Three survived at some point and led to added assertions (capped incremental refill, twice; `seq` across a suppressed run).
+
+**Raspberry Pi.** Not run on the Pi. Only POSIX/Linux file calls; 64-bit quantities are formatted with `PRIu64` / `PRId64` over explicitly `uint64_t` constants (a `-Werror` format failure on x86-64 caught a constant typed `unsigned long long`, which would have been silently right on 32-bit ARM and wrong on 64-bit). The module also builds clean at `-O2` and `-O3` (the review found a `-Wformat-truncation` failure there, now fixed); note that `src/oc_ipc.c` still fails `-O2 -Werror` the same way, outside this slice. **Required:** run `make test-flog` on the Pi and keep the output; the `fdatasync` latency there is the number slices 4/5 need.
+
+**Carried forward (noted, not implemented in slice 2).**
+- Run `make test-spawn` and `make test-flog` on the Raspberry Pi and keep the raw output.
+- Measure real `fdatasync` latency on the Pi's SD card (distribution, not one number) before deciding whether synchronous logging is acceptable inside the supervisor loop; if not, slices 4/5 must move it off the detection path.
+- `oc_spawn` blocks on the exec-status pipe with no timeout (section 9d).
+- `src/oc_ipc.c` fails `-O2 -Werror` (`-Wformat-truncation`, 4 errors on GCC 15, pre-existing). Track it for optimized-build verification; not fixed here because it is unrelated IPC code.
+- The rotating fallback log keeps about 27 minutes at its worst-case rate and is not a complete 48-hour evidence archive. Integration and soak work must: preserve full evidence through `oc_store`'s evidence stream (DESIGN.md §4) with the fallback log as backup only; keep critical lifecycle events (child death, restart, degraded, recovered, injected fault, shutdown) visible even during suppression, for example through a reserved budget or a separate unsuppressed path, since today they can be suppressed like any other event (counted, never silently lost); and avoid an `fdatasync` per heartbeat (heartbeats belong in the evidence stream's batching, not in per-line synced fallback writes).
+
+## 9f. S4 slice 3: control-message codec `oc_ctl_msg` (host-tested; no transport yet)
+
+**Scope.** The byte format of the supervisor <-> child control channel on fd 3 (`include/oc_ctl_msg.h`, `src/oc_ctl_msg.c`). Pure codec: no socket I/O, no supervisor or child loop, no restart policy (slice 4 and later). The sensor-data plane (`oc_ipc`, `oc_ipc_msg`, `oc_sample`) and the manual `--role` entry points are unchanged; nothing existing calls the new code yet.
+
+**Conventions.** Same as `oc_ipc_msg`: the 4-byte envelope (version u8, type u8, payload length u16 LE), explicit little-endian shifts at fixed offsets (no struct is ever copied to the wire), exactly one legal payload length per type, every reserved byte 0, version checked first for any non-empty datagram, including oversized ones through the receive rule below (`-EPROTONOSUPPORT`, connection-fatal), output untouched on any error, encoders refusing to emit anything the decoder would reject. Differences: the control protocol has its own version constant (`OC_CTL_VERSION` = 1) and its own type range 0x41..0x45, so a data-plane datagram (types 1..5) on a control channel is rejected (`-EBADMSG`) and the two protocols can be versioned separately; channel-policy violations get their own error (`-EPERM`); and an unknown type whose length disagrees with its header is `-EMSGSIZE` here but `-EBADMSG` in `oc_ipc_msg` (the length mismatch is checked before the type; the full precedence is in the header). Both mean "malformed, consumed, counted".
+
+| Type | Code | Direction | Roles | Payload | Datagram |
+|---|---|---|---|---|---|
+| HEARTBEAT | 0x41 | child -> supervisor | hub, light, distance | 80 B | 84 B |
+| EVENT | 0x42 | child -> supervisor | hub, light, distance (code-dependent) | 48 B | 52 B |
+| AUTHORIZE | 0x43 | supervisor -> child | hub only | 24 B | 28 B |
+| AUTHORIZE_ACK | 0x44 | child -> supervisor | hub only | 24 B | 28 B |
+| SHUTDOWN | 0x45 | supervisor -> child | any | 24 B | 28 B |
+
+Field offsets, enum values and argument rules are in the header comment of `include/oc_ctl_msg.h` (the single source of truth); every message carries `session_id` (nonzero) and an `instance`.
+
+**Semantics.** *HEARTBEAT* (1 Hz **[TARGET]**): the child's own state (STARTING, READY, DEGRADED, STOPPING), `hb_seq` per instance (gaps = lost heartbeats), its declared pid (1..INT32_MAX, informational only), its monotonic send time, RSS in KiB and five role-specific counters. Readers: attempted, sent, not sent, non-OK, overruns (`sent + not sent <= attempted` and `non-OK <= attempted` are checked). Hub: samples accepted from LIGHT, accepted from DISTANCE, lost to sequence gaps, datagrams rejected, and status bits (LIGHT ACTIVE, DISTANCE ACTIVE, STORE FAILED). The per-source counts let the supervisor see whether a restarted reader is actually delivering. The status bits repeat level state every second, so a lost event is corrected within one heartbeat. Only READY or DEGRADED is evidence of a working child; a successful spawn is not.
+
+*EVENT*: discrete events for the supervisor to relay to its fallback log: READY, SENSOR_FAIL, SENSOR_OK, SOURCE_UP, SOURCE_DOWN, STORE_FAIL, STORE_RECOVER, FATAL, FIRST_SAMPLE, HELLO_REJECTED.
+- Each code is restricted to the roles that can produce it, has fixed-width arguments, and requires unused arguments and bits to be 0; no free text crosses the channel.
+- A flags byte marks events caused by a fault the child injected itself (`INJECTED`, DESIGN §4).
+- SOURCE_DOWN carries the hub's close reason (`oc_hub_close_reason` 1..8) and the instance that went down, so a SUPERSEDED close of an old instance is distinguishable from the current instance failing.
+- FIRST_SAMPLE (source, that sample's status, reader instance) is the hub's evidence that a (re)started reader delivers data. SOURCE_VALID (source, reader instance) means the hub accepted a sample with status OK from that instance, and it is the first OK sample on the connection or the first after non-OK samples.
+- HELLO_REJECTED (reader; the reject reason, e.g. NOT_READY) is direct evidence of an authorization-ordering fault.
+- STORE_RECOVER carries the records kept, the segments damaged or removed, and the torn bytes truncated (DESIGN §3 "STORE_RECOVER counts").
+
+**Readiness and recovery are three different claims.** A successful spawn (exec succeeded) is none of them.
+
+| Claim | Established by | It does not mean |
+|---|---|---|
+| **Process readiness** of a child instance | A HEARTBEAT passing `oc_ctl_identity_check` (session, instance, spawn pid) with state READY or DEGRADED, or the READY event | That any data flows |
+| **Data-pipeline recovery** of reader instance I, source S | The hub's SOURCE_UP(S, I) followed by FIRST_SAMPLE(S, I), **whatever its status** | A working sensor: a FIRST_SAMPLE with an error status establishes communication only |
+| **Sensor recovery** of source S | The hub's SOURCE_VALID(S, I): a fresh OK sample from that instance, accepted by the hub. A FIRST_SAMPLE with status OK is always accompanied by SOURCE_VALID. | — |
+
+The reader's SENSOR_OK is reader-side corroboration: it is sent when an OK reading follows a run of failures.
+- SENSOR_OK without SOURCE_VALID means the sensor reads again but its data is not reaching the hub.
+- A reader that never failed sends no SENSOR_OK, so SOURCE_VALID is the defining evidence.
+- A later SENSOR_FAIL from that reader, or the hub's DEGRADED state for that source, ends sensor recovery until the next SOURCE_VALID.
+
+*AUTHORIZE*: "accept HELLO from this source only with this session, reader instance and origin".
+- The hub checks the session (SESSION_MISMATCH), then that the origin equals its configured origin for that source (ORIGIN_MISMATCH; AUTHORIZE never changes the configuration), then calls `oc_hub_authorize`.
+- It answers with *AUTHORIZE_ACK* (APPLIED, ALREADY, STALE, SESSION_MISMATCH, ERROR + errno, ORIGIN_MISMATCH), echoing source, instance, session and `auth_seq`.
+- `auth_seq` is supervisor-assigned and strictly increasing within the session, across hub restarts. It is never reused for a different authorization, and an unacknowledged AUTHORIZE is re-sent with the same value.
+- The supervisor must hold an APPLIED/ALREADY ACK before spawning that reader, and must re-send current authorizations (with new `auth_seq`) to a restarted hub (the ordering requirement carried forward in section 9d).
+
+*SHUTDOWN*: stop cleanly within `grace_ms` (1..60000) or be killed; reasons NORMAL, RESTART, HANG, INJECTED. There is no reply: the exit is observed through `waitpid` and control EOF.
+
+**Delivery.** All control sends are nonblocking. A child that gets `-EAGAIN` drops that heartbeat or event but still consumes its sequence number, so the loss shows as a gap (never silent). A version error (`-EPROTONOSUPPORT`) is connection-fatal: the supervisor treats the child as failed (logged, stopped, restarted under the restart policy), and a child sends FATAL best effort and exits. Other decode errors leave the channel usable and are counted; what repeated errors mean is slice 4 policy.
+
+**Structural validation vs stateful authorization.** `oc_ctl_decode` checks only that a datagram is well formed and may appear on this channel: envelope and exact length, reserved bytes, enums and argument rules, `session_id != 0`, then the channel policy (direction, roles allowed for the type, a child's self-declared role equal to the channel's role, which is fixed at spawn). Structural errors are reported before channel errors. Single-message counter invariants (reader `sent + not sent <= attempted`, `non-OK <= attempted`) are structural and checked there. Whether the message belongs to the current session, instance and process is NOT decided there: `oc_ctl_identity_check` compares a decoded message with the receiver's expected session, and checks two more fields. For HEARTBEAT, EVENT and SHUTDOWN it also checks the child's spawn instance; for AUTHORIZE/ACK the instance names the reader, so only the session is compared. For HEARTBEAT it also checks the declared pid against the pid `oc_spawn` returned. The supervisor never signals a pid taken from a message. Everything else stateful (heartbeat timing, `hb_seq`/`ev_seq` continuity, counters never decreasing, matching an ACK to a pending AUTHORIZE, restart policy) belongs to the supervisor and child loops in slice 4.
+
+**Receiving on SOCK_SEQPACKET (integration rule for slice 4).** One `recvmsg` returns one datagram, and a short buffer silently drops the rest unless asked. The receiver must use `recvmsg(fd, &mh, MSG_DONTWAIT | MSG_TRUNC)` with an `OC_CTL_RECV_CAP` (128-byte) buffer and no ancillary buffer, so no descriptor can ever be received. A descriptor sent with `SCM_RIGHTS` is discarded by the kernel; `MSG_CTRUNC` is set and ignored. With `MSG_TRUNC` the return value `n` is the datagram's real length.
+- **`n > 0`:** call `oc_ctl_decode_received(buf, sizeof buf, n, mh.msg_flags, ch, &m)`, which implements the rule.
+  - **Truncated datagram** (`n` larger than the buffer, or `MSG_TRUNC` set): it is **never decoded**, not even the prefix the buffer holds, which can look like a complete valid message. It returns `-EPROTONOSUPPORT` if its first byte is not `OC_CTL_VERSION` (connection-fatal at any size) and `-EMSGSIZE` otherwise. The datagram was consumed whole, so the channel stays aligned.
+  - **Untruncated datagram:** passed to `oc_ctl_decode` with its real length, which is then within the buffer. No length beyond the allocated buffer ever reaches the decoder.
+- **`n == 0`:** EOF only if `poll` reports `POLLHUP`/`POLLERR` **and** `ioctl(SIOCINQ)` reports 0 bytes queued. The kernel raises `POLLHUP` while datagrams sent before the close are still queued, and those must be read (e.g. a final FATAL). Anything else is a zero-length datagram (malformed, counted).
+- **`ECONNRESET`:** the peer is gone, but this is not EOF. A child that exits with supervisor data still unread (an unread SHUTDOWN, SIGKILL after SHUTDOWN(HANG), a crash) makes the next `recvmsg` fail once with `ECONNRESET` while its last datagrams are still queued. The receiver records the reset and keeps reading until the EOF condition above. `EAGAIN`: nothing queued. `EINTR`: retry.
+
+The test checks these kernel behaviours on a real socketpair:
+- `MSG_TRUNC`: the real length and the flag, both classifications, and alignment after an oversized datagram;
+- without `MSG_TRUNC`, the return value is capped at the buffer size, so the length alone cannot reveal truncation;
+- `SCM_RIGHTS` without an ancillary buffer installs nothing;
+- `oc_ctl_decode_received`: a truncated datagram whose buffered prefix is a complete valid SHUTDOWN is still rejected, `MSG_TRUNC` alone is enough, a bad version stays fatal (even with a 1-byte buffer), and exact-size heap buffers show no overread under ASan/Valgrind;
+- the sequence zero-length datagram, heartbeat, close: `POLLHUP` arrives with 84 bytes still queued, and the heartbeat is still delivered;
+- a child that closes with a SHUTDOWN unread after sending an event: `ECONNRESET` first, then the event, then EOF;
+- real EOF.
+
+The data plane's `oc_ipc_recv` decides EOF by `POLLHUP` alone, and `oc_hub` ends a connection on the first `-ECONNRESET` (`src/oc_hub.c`, `OC_HUB_CLOSE_RESET`). Either can drop datagrams queued before a reader's exit. The `ECONNRESET` case contradicts `oc_hub.h`'s statement that every queued datagram is read for EOF or reset. That is pre-existing and not changed in this slice (see the carry-forward list below).
+
+**Tests.** `tests/test_ctl_msg.c`: hand-written golden datagrams for all five types plus a hub event with the INJECTED flag and a packed argument (byte order and offsets) in both directions; decoded messages compared field by field (the structs have padding); round trips including extremes (instance 0 and `UINT32_MAX`, the largest pid, full 64-bit counters at the invariant limits, every hub status bit) and every counter at its own offset; every truncation length, a trailing byte, oversized datagrams with self-consistent headers; a header-consistent but wrong payload length per type; bad versions at any length; unknown types including every data-plane type, and real `HELLO`/`SAMPLE` datagrams from the data-plane encoders; every reserved byte and undefined flag bit; every enum and constrained field (pid range, reader counter invariants including the overflow cases, hub status bits, ORIGIN_MISMATCH); 61 event code/role/argument cases checked against both decoder and encoder; channel policy (direction, hub-only types, self-declared role) and structural-before-channel ordering; encoder refusals leave the buffer and length untouched, capacity one byte short; every single-bit flip of every golden datagram (1433 accepted, all canonical; 743 rejected); 200,000 deterministic fuzz inputs (41,469 accepted, 0 non-canonical, 0 outputs modified on error); identity checks (session, instance, pid, and their order); the `SOCK_SEQPACKET` receive rule on a real socketpair. Targets `test-ctl`, `asan-ctl`, `memcheck-ctl`; part of `make test` and `make asan`.
+
+**Mutation checks (development machine).** 45 mutants, each detected:
+- **Envelope and lengths:** version not checked; oversized not rejected as such; length mismatch not checked.
+- **Reserved bytes and flags:** reserved bytes not checked (heartbeat, event, shutdown); event flag bits unchecked; the encoder dropping the flags; the encoder leaving reserved bytes nonzero.
+- **Heartbeat fields:** zero session; zero pid; pid above INT32_MAX; hub status bits unbounded; the hub held to the reader invariant; each reader invariant removed; the invariant written as an overflowing sum; the encoder omitting c4.
+- **Event rules:**
+  - SENSOR_FAIL allowed for the hub; READY with nonzero arguments; an unbounded FATAL exit code;
+  - SOURCE_UP instance unbounded;
+  - SOURCE_DOWN accepting reason 0 or connection-only close reasons; SOURCE_DOWN instance unbounded;
+  - packed-argument high bits unchecked; FIRST_SAMPLE status 0 accepted;
+  - HELLO_REJECTED allowed for the hub; SOURCE_VALID allowed for readers.
+- **Receive rule:** a truncated prefix decoded; `MSG_TRUNC` ignored; a truncated datagram's version not checked.
+- **AUTHORIZE / ACK:** MIXED origin accepted; ACK `err` consistency; ORIGIN_MISMATCH rejected.
+- **SHUTDOWN:** grace upper bound.
+- **Channel policy and ordering:** direction not checked; self-declared role not compared; AUTHORIZE for any child; channel checked before structure; the encoder skipping the channel policy; output written before the channel check.
+- **Byte order:** big-endian fields.
+- **Identity:** ignoring the heartbeat instance; ignoring the heartbeat pid.
+
+Three mutants first failed to compile and were rewritten (not counted as detected).
+
+**Raspberry Pi.** Not run on the Pi. Fixed-width integers and explicit shifts only; no architecture-dependent layout. **Required:** run `make test-ctl` on the Pi.
+
+**Carried forward (noted, not implemented in slice 3).**
+- The hub process must compute the new heartbeat fields itself (slice 4):
+  - c0/c1: count accepted samples per source in the sample callback, summed over instances.
+  - c2 (lost): also summed over instances, because `oc_seq` resets with each new instance. From the callback, exclude the gap on a `first_of_instance` sample (that is the unobserved prefix, not loss).
+  - c3: `oc_hub_stats` malformed + oversized + violations.
+  - c4: the ACTIVE bits from `oc_hub_source_status.available`, and STORE_FAILED from the store state.
+  - It must also emit FIRST_SAMPLE from `first_on_connection`, and use `oc_hub_source_status` to answer ALREADY vs APPLIED. Comparing the origin needs the hub's configured origin.
+- Data plane: two confirmed loss paths when a reader exits (section 10, items DP-1 and DP-2). They are separate regression work and are not fixed in the codec slice.
+- Policy for repeated non-fatal decode errors on a control channel (slice 4/5).
+
+## 9g. S4 slice 4: supervisor integration (host-tested, SIMULATED; no restart policy yet)
+
+**Scope.** `openchair --role supervisor` starts the hub and both readers, authorizes the readers over the control channel, watches the children and logs lifecycle evidence. Not in this slice (5/6): automatic restart, hang detection and termination from missed heartbeats, restart-storm bounds, SHUTDOWN with grace, parent-death signals. A child that dies after startup is logged, the system is marked DEGRADED, and nothing is restarted.
+
+**Architecture (four internal checkpoints).**
+- **4A, transport (`oc_ctl_chan`).** One nonblocking `SOCK_SEQPACKET` control channel:
+  - receives with `recvmsg(MSG_DONTWAIT|MSG_TRUNC)`, no ancillary buffer, decoded by `oc_ctl_decode_received`;
+  - EOF only when `POLLHUP` and `SIOCINQ == 0`; `ECONNRESET` is recorded and reading continues;
+  - budgeted draining: every datagram counts against the budget, and after EOF/FATAL no further system call is made;
+  - sends with `MSG_DONTWAIT|MSG_NOSIGNAL`; a full buffer drops the message and counts it.
+- **4B, child side (`oc_role_ctl`, `--supervised`).** Used by the hub and both readers.
+  - The role attaches fd 3; anything other than an AF_UNIX SEQPACKET socket is exit 3.
+  - It sends a HEARTBEAT every `--heartbeat-ms` (default 1000) from its first loop iteration, with state, RSS from `/proc/self/statm` (opened once) and five role counters.
+  - It sends events as they happen.
+  - It stops on control EOF or on SHUTDOWN for its own instance (identity checked); a version error is FATAL and exit 4.
+  - **Hub specifics:**
+    - authorization comes only from AUTHORIZE: no `--unsupervised-test`, no `--light-instance`/`--distance-instance`;
+    - session mismatch → SESSION_MISMATCH; origin ≠ configured → ORIGIN_MISMATCH; same instance already authorized → ALREADY; otherwise `oc_hub_authorize` → APPLIED / STALE / ERROR. The ACK echoes the request.
+  - **Hub heartbeat:**
+    - c0/c1: accepted samples per source, from the sample callback, over all instances;
+    - c2: sequence gaps summed over instances, excluding a first sample's unobserved prefix;
+    - c3: malformed + oversized + violations;
+    - c4: ACTIVE bits plus STORE_FAILED.
+  - **Hub events:**
+    - SOURCE_UP/DOWN carry the reader instance, and DOWN carries the close reason;
+    - FIRST_SAMPLE on the first sample of each connection;
+    - SOURCE_VALID on the first OK sample of a connection or after non-OK samples;
+    - STORE_RECOVER / STORE_FAIL from the capture store;
+    - READY and FATAL.
+  - **Reader events:** READY (first HELLO_ACK), SENSOR_FAIL/SENSOR_OK on status transitions, HELLO_REJECTED, FATAL.
+  - The manual roles are unchanged without `--supervised`.
+- **4C, supervisor (`oc_role_supervisor`).** The startup sequence, deadlines, validation, logging and teardown below. `oc_spawn_timed` bounds every spawn.
+- **4D, end to end.** `tests/test_supervisor.c` runs the supervised SIMULATED pipeline into the real hub and the real `oc_store` (capture read-back PASS), plus the failure paths.
+
+**Startup sequence** (each step has a `CLOCK_MONOTONIC` deadline):
+1. Draw a nonzero `getrandom` session id. Allocate instances light=1, distance=2, then hub=3: reader identities exist before anything is authorized.
+2. Spawn the hub with `oc_spawn_timed` (`--spawn-timeout-ms`, default 2000). SPAWN is logged as "exec=ok (spawn success is not readiness)".
+3. Wait for hub process readiness: a heartbeat with state READY or DEGRADED passing the identity check (session, instance, spawn pid), within `--startup-timeout-ms` (default 10000).
+4. Send AUTHORIZE for each reader with fresh `auth_seq` values.
+   - An unacknowledged AUTHORIZE is re-sent every 500 ms with the same `auth_seq`; deadline `--ack-timeout-ms` (default 2000).
+   - An ACK counts only if it matches the pending request exactly (source, instance, `auth_seq`) and passes decode and identity; anything else is ACK_UNMATCHED and ignored.
+   - APPLIED or ALREADY authorizes; any other result is STARTUP_FAILED.
+5. Spawn each reader only after its own matching successful ACK.
+6. Wait for both readers' process readiness and both sources' data-pipeline recovery (SOURCE_UP, then FIRST_SAMPLE for the current instance), within `--startup-timeout-ms` from the last reader spawn. Then STARTUP_COMPLETE.
+   - SENSOR_VALID (from SOURCE_VALID) is logged but not required, so a LIVE session without working sensors does not pretend to be valid.
+
+**Startup failure** (any missed deadline, child exit, spawn failure, rejected authorization or protocol error):
+- STARTUP_FAILED with a reason; every child launched so far is torn down and reaped; exit 4.
+- Control EOF from a still-running child during startup gets a 200 ms grace (`OC_SUP_EOF_GRACE_MS`), so its exit status, not just the EOF, is the reported reason.
+- After startup, control EOF from a child that stays alive is reported once as DEGRADED `reason=control_eof` (the child is no longer supervised; it is killed at teardown). No deadline is left pending. A fresh-context review found that an earlier version kept an expired grace deadline in the poll timeout and spun at 100% CPU (reproduced: 200 ticks in 2 s). Fixed and covered by a regression test.
+
+**Validation before applying a message.**
+- Decode: framing, version, direction, role.
+- Identity: session, the child's current instance, its spawn pid.
+- State: nothing is applied from a child that is not RUNNING.
+- Hub events naming another reader instance are STALE_INSTANCE_EVENT and change nothing.
+- Heartbeats with a repeated or older `hb_seq` are ignored; gaps are counted.
+
+**Readiness vs recovery** (section 9f): process readiness = heartbeat READY/DEGRADED; data-pipeline recovery = PIPELINE_UP (FIRST_SAMPLE, any status, which establishes communication only); sensor recovery = SENSOR_VALID (an OK sample accepted by the hub). The supervisor keeps the three separate and logs each.
+
+**Backpressure, delivery and reconciliation.**
+- All control I/O is nonblocking.
+- A child that cannot send drops the heartbeat or event but still consumes its sequence number, so the supervisor counts the gap (`hb_gaps`, `ev_gaps` in HB_SUMMARY/SUMMARY).
+- Level state (child state, hub status bits) is repeated in every heartbeat, so it is never lost for longer than one period. The slice-4 supervisor records it (HB_SUMMARY, CHILD_STATE) but does **not** yet derive pipeline state from the hub's ACTIVE bits. A lost FIRST_SAMPLE can only make startup fail by deadline (`readers_not_ready`), never pass falsely. A lost SOURCE_DOWN leaves `pipeline`/`valid` stale until that child's CHILD_EXIT or another event. Reconciling from the bits is slice-5 work.
+- The supervisor re-sends an unacknowledged AUTHORIZE with the same `auth_seq`.
+- Nothing is queued in user space on either side.
+
+**Logging policy.**
+- **Fallback log lifecycle lines** (synced per line): SUPERVISOR_START, INSTANCES, SPAWN/SPAWN_FAILED, CHILD_READY, AUTHORIZE, AUTH_ACK/AUTH_REJECTED/ACK_UNMATCHED, SOURCE_UP, PIPELINE_UP, SENSOR_VALID, SENSOR_FAIL/OK, SOURCE_DOWN, STORE_RECOVER/STORE_FAIL, CHILD_EXIT (pid, `exit:N`/`signal:N`), DEGRADED (every cause), CONTROL_EOF, ID_MISMATCH (first 3 per child), STARTUP_COMPLETE/FAILED, SUPERVISOR_STOPPING, CHILD_STOP_REQUESTED, CHILD_KILLED, KILL_PENDING, SUPERVISOR_STOP.
+- **Routine heartbeats are not written one by one:** one HB_SUMMARY line per child every `--hb-log-ms` (default 60000).
+- **Rate limit:** 10 events/s with a burst of 64 (`OC_SUP_LOG_BURST`), so a normal startup (about 25 lifecycle lines) is never suppressed; suppressed events remain counted (SUPPRESSED lines, `log_suppressed=` in SUMMARY).
+- **SIGPIPE:** the supervisor blocks SIGPIPE for its own writes (signalfd setup) and sends with `MSG_NOSIGNAL`; the log protects its own stderr writes (section 9e). SIGCHLD is reset to SIG_DFL so nothing reaps behind `oc_spawn`'s back.
+
+**Teardown** (SIGTERM/SIGINT, `--lifetime-ms`, startup failure):
+1. Readers first: close their control channels (they observe EOF and send BYE), reap within `--teardown-ms` (default 3000).
+2. Then the hub the same way, so it reads the readers' BYEs first (hub log `SOURCE_DOWN ... reason=BYE`).
+3. SIGKILL whatever remains and wait `OC_SPAWN_KILL_WAIT_MS`.
+4. A child still alive after that (blocked in the kernel) is logged KILL_PENDING and left unreaped when the supervisor exits; init adopts it. This is the documented kernel-blocked exception.
+
+**`oc_spawn` blocking (carried forward from section 9d, resolved here).**
+- **The problem:** `oc_spawn` reads the exec-status pipe with no timeout, so a child stopped or blocked in the kernel before exec would stall the supervisor loop indefinitely.
+- **The remedy:** `oc_spawn_timed(path, argv, timeout_ms, ...)` waits with `poll` against one monotonic deadline (EINTR re-evaluated). On timeout it SIGKILLs the child and waits up to `OC_SPAWN_KILL_WAIT_MS` (1000 ms) for the status pipe to close, then reaps it (stage TIMEOUT, status set).
+- **If the child does not die in time,** it returns `-ETIMEDOUT` with the pid handed to the caller (KILL_PENDING; the supervisor never replaces such a child before `waitpid` confirms it).
+- **Bound on waiting:** at most spawn_timeout + 100 + 1000 ms per spawn. `oc_spawn` itself is unchanged; it is the same code with no deadline.
+- **Focused check after slice-4 approval.** The remaining blocking `waitpid` paths were inspected:
+  - after a failure record;
+  - on the REPORT path;
+  - after the status pipe closed.
+  A child that wrote its exec-failure record and was then stopped (or blocked in the kernel) before `_exit` held the timed spawn indefinitely; reproduced with a `--wrap=_exit` seam (the test hung until `timeout` killed it).
+  Every reap in timed mode is now deadline-aware:
+  1. wait on a `pidfd` (or a 10 ms check without one) until the spawn deadline (at least 100 ms after the record);
+  2. SIGKILL;
+  3. at most 1000 ms more.
+  If termination still cannot be confirmed, the original failure code is returned with the pid handed to the caller (KILL_PENDING). The supervisor now treats any spawn failure that returns a pid as KILL_PENDING.
+  Regression test: the stopped-after-report child returns in 301 ms (deadline 300) and is reaped; with SIGKILL swallowed, the pid is handed over and reaped by the test.
+- **Tests** (`--wrap=execv` stops the child before exec, `--wrap=kill` swallows SIGKILL): timeout honoured within ±0 ms in the run; 10 EINTRs neither extend nor shorten the deadline; KILL_PENDING hand-over; no descriptor or child left.
+
+**What is bounded and what is not.**
+- **Bounded waits:** startup phases, ACK wait, spawn, teardown, each `oc_runlog` critical line (500 ms).
+- **No unconditional latency bound is claimed.**
+  - The fallback log's per-line `fdatasync` is synchronous and unmeasured on the Pi's SD card **[MEASURE]**.
+  - System calls such as `fork` can block in the kernel.
+  - A child blocked in the kernel is KILL_PENDING (tracked, not waited for).
+
+**Tests.**
+- **`tests/test_ctl_chan.c`:** attach checks; both directions and the policy on each end; malformed, truncated (real length recorded), short and zero-length datagrams; a fatal version error with no further system calls; POLLHUP with data still queued; ECONNRESET draining; SIOCINQ failure; budgeted draining (24 datagrams exactly at three budgets; no recvmsg after EOF in 100 calls); backpressure (278 heartbeats queued before `-EAGAIN`, then counted drops, never blocking); EINTR/EIO; SCM_RIGHTS discarded.
+- **`tests/test_ctl_child.c`** (the test acts as the supervisor, with real `--supervised` processes; every message identity-checked):
+  - a reader with no hub: heartbeats every 200 ms, STARTING, `c1 + c2 == c0`, RSS > 0; exit 0 about 51 ms after control EOF while in reconnect backoff;
+  - every AUTHORIZE outcome with echoed fields, and SHUTDOWN for another instance ignored, for its own obeyed;
+  - the pipeline: SOURCE_UP / FIRST_SAMPLE / SOURCE_VALID per source with instances, per-source counts (light > distance), status bits, STORE_RECOVER, a reader leaving → SOURCE_DOWN(BYE) with its bit cleared and its count frozen;
+  - a reader before authorization → HELLO_REJECTED(NOT_READY) then connects;
+  - SENSOR_FAIL/SENSOR_OK with `--fault-every`;
+  - malformed input survived; a version error → FATAL event then exit 4;
+  - fd 3 not a socket or closed → exit 3.
+- **`tests/test_supervisor.c`:**
+  - **the supervised pipeline:**
+    - order: instances → hub spawn → hub ready → each AUTH_ACK before its reader's SPAWN → PIPELINE_UP → STARTUP_COMPLETE;
+    - one nonzero session in every line; children's command lines carry `--supervised` and never `--unsupervised-test` or instance flags; hub READY says `authz=SUPERVISOR`;
+    - CAPRESULT PASS with both sources stored and read back after reopen;
+    - 0 CPU ticks over 3 s of idle supervision; HB_SUMMARY lines only;
+    - SIGTERM teardown in about 50 ms, every child `exit:0` via control EOF, readers before the hub;
+  - **a reader killed after startup:** CHILD_EXIT `signal:9`, DEGRADED `reason=child_exit`, SOURCE_DOWN, no respawn, the supervisor's descriptor count down by one, exit 0 with `degraded=1`;
+  - **startup failures, each bounded and with everything reaped:**
+    - hub never ACKs (authorization_timeout, 851 ms with an 800 ms deadline);
+    - ACK with the wrong `auth_seq` (ACK_UNMATCHED, then timeout);
+    - ACK rejected (immediate);
+    - hub heartbeats with a wrong session or pid (hub_not_ready);
+    - a reader exits at once (two readers spawned, all reaped);
+    - the hub dies after the readers are spawned;
+    - child executable missing (`SPAWN_FAILED stage=EXEC errno=2`);
+  - **SIGTERM during startup;**
+  - **a hub that ignores control EOF and SIGTERM:** CHILD_KILLED after `--teardown-ms` 500, `hub=signal:9`, teardown 501 ms;
+  - **a running child that closes its control channel but stays alive** (fake proxy around the real reader): DEGRADED `reason=control_eof` exactly once, 0 CPU ticks over 2 s, CHILD_KILLED at teardown. With the bug restored the test fails (200 ticks, no DEGRADED line);
+  - **noise from the hub** (malformed, oversized, zero-length, a stale-instance event, an unsolicited ACK): counted and ignored, startup succeeds;
+  - **LIVE wiring on a host without sensors:** the readers exit 3 and STARTUP_FAILED is reported honestly. **No hardware was read; this is not hardware verification.**
+- **Targets:** `test-ctl` / `asan-ctl` / `memcheck-ctl` (codec + transport), `test-ctl-child` / `asan-ctl-child`, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (Valgrind traces the supervisor and every child it execs; 39 processes, 0 errors). All are part of `make test` / `make asan`.
+
+**Mutation checks (development machine).** 82 mutants:
+- **Transport:** 19, all detected.
+- **`oc_spawn_timed`:** 7, all detected.
+- **Child side** (`oc_role_ctl`, hub, reader): 8 + 13 + 8, 28 detected. One equivalent: clearing the hub's test authorizations in supervised mode, which the parser already forbids.
+- **Supervisor:** 17, 16 detected. One equivalent: the SIGCHLD-handler reap, duplicated by the per-iteration reap.
+- **Codec additions in slice 3 follow-up:** 4, all detected (section 9f).
+- **Rewritten:** five mutants first failed to compile and were rewritten (not counted until they built).
+- **Added assertions:** survivors that were real gaps got new assertions: the real oversized length; DEGRADED for every cause; the SIGKILL fallback; reader-first teardown.
+
+**Review (fresh context, Sonnet).**
+- **Confirmed and fixed:**
+  - MAJOR busy-spin after a running child's control EOF.
+  - MINOR: no DEGRADED for that case.
+  - MINOR: the reconciliation claim (docs corrected).
+  - NIT: a poll failure in RUNNING exited 0 (now 4).
+  - NIT: an older `ev_seq` inflated `ev_gaps` (now counted as stale).
+- **Plausible, carried forward:** lifecycle lines suppressed by a flapping sensor; `oc_spawn_timed`'s final `waitpid` after the status pipe closed is blocking. It is normally immediate, but a child entering uninterruptible sleep between closing its descriptors and becoming a zombie would hold it. This is documented, not bounded.
+
+**Fail-first record.** 4A, the timed spawn and 4B tests were run red first (183, 5 and initial failures respectively). The 4C/4D tests were written after the supervisor code; their first run had 6 failures, which exposed an imprecise startup-failure reason (fixed: the EOF grace above) and one test bug. The supervisor mutants are the red evidence for those tests.
+
+**Raspberry Pi.** Not run on the Pi. **Required:** `make test-spawn`, `make test-flog`, `make test-ctl`, `make test-ctl-child`, `make test-supervisor` on the Pi, and a measurement of the fallback log's `fdatasync` latency there before the supervisor's synchronous logging is accepted.
+
+**Carried forward.**
+- Restart policy, hang detection, KILL_PENDING handling during restart, and re-authorizing a restarted hub: slice 5.
+- SHUTDOWN with grace, parent death (`PR_SET_PDEATHSIG`), stronger shutdown tests: slice 6. *(Done, section 9l.)*
+- Data-plane DP-1/DP-2 (section 10): separate regression work.
+- A lifecycle-priority path in the fallback log, so a critical event is never suppressed. Today only the burst of 64 protects startup; in the running phase a flapping sensor (SENSOR_FAIL/OK) shares the token bucket with CHILD_EXIT and DEGRADED. Suppressed events are counted, but such a line could be suppressed (review finding, plausible).
+- Policy for repeated non-fatal decode errors and identity mismatches from a child (counted and logged today, never acted on).
+
+## 9h. S4 slice 5A: recovery policy and state machine (pure logic; readers wired in by 5B, section 9i)
+
+**Scope.** `include/oc_recovery.h`, `src/oc_recovery.c`: the per-child restart policy as a deterministic state machine.
+- It has no system calls and reads no clock: every input carries the caller's `CLOCK_MONOTONIC` time in nanoseconds.
+- It returns actions (SPAWN, or KILL of an owned pid) that the supervisor executes and reports back.
+- Readers use it since 5B (section 9i). The hub is 5C; reconciliation and logging are 5D.
+
+**Policy** (DESIGN.md §2 fixes 1 Hz, 3 missed heartbeats, 1-30 s backoff and 5 failures in 10 minutes; the other values (5 s grace, 10 s ready timeout, 60 s STABLE reset, 1 s kill wait) are provisionally approved by the slice owner and stay **[REVIEW]** until partner review and Pi measurements):
+
+| Item | Value |
+|---|---|
+| Heartbeat period P | 1000 ms |
+| Hang | no valid heartbeat for **more than** 3 × P since the last one: still alive at last + 3P, hung at last + 3P + 1 ns. Applies from the first heartbeat on, in every state. |
+| Startup grace | first valid heartbeat within 5000 ms of the spawn (hang detection needs a heartbeat to start from) |
+| Ready timeout | process readiness (heartbeat READY or DEGRADED) within 10000 ms of the spawn |
+| Kill wait | 1000 ms after SIGKILL, then KILL_PENDING |
+| Backoff | before the n-th consecutive restart: min(1 s × 2^(n-1), 30 s) = 1, 2, 4, 8, 16, 30, 30 … s, timed from the moment the old process is **reaped** |
+| Backoff reset | level back to 1 after 60 s of continuous process readiness (STABLE) |
+| Budget | the failure that makes the count reach 5 within the last 600 s ⇒ EXHAUSTED, no restart (at most 4 restarts per window) |
+
+**What counts as a failure** (exactly one count per incident, at detection):
+- CRASH: the owned child exited while expected to run, any status including 0;
+- CONTROL_EOF: its channel closed while it was alive;
+- HANG;
+- NO_HEARTBEAT: startup grace exceeded;
+- NOT_READY: ready timeout exceeded;
+- SPAWN_FAILED;
+- FATAL: a fatal report or protocol error.
+
+**What does not count:**
+- exits while the supervisor is stopping;
+- the later exit of a child already killed for a counted reason;
+- time spent KILL_PENDING;
+- stale reports.
+
+**Budget reset.** A sliding window: each failure stops counting exactly 600 s after detection. Nothing else resets it. EXHAUSTED is terminal for this supervisor run: the child stays down until the supervisor is restarted. Only the backoff level resets on STABLE.
+
+**States.** IDLE, BACKOFF, STARTING, UP, READY, KILLING, KILL_PENDING, EXHAUSTED, STOPPING, STOPPED. The full transition table is in the header comment.
+- Crash → BACKOFF (or EXHAUSTED).
+- Control EOF while alive, hang, startup failure or FATAL → KILLING with KILL(owned pid).
+- KILLING → KILL_PENDING after the kill wait.
+- KILLING or KILL_PENDING → BACKOFF or EXHAUSTED only when the reap is reported.
+- BACKOFF → SPAWN at `restart_at`; a successful spawn → STARTING.
+- A spawn failure → BACKOFF, or KILL_PENDING when `oc_spawn_timed` handed over an unconfirmed pid.
+- Stop → STOPPING / STOPPED, never restarting.
+
+**Safety rules.**
+- **Never replace an unreaped child:** SPAWN comes only from BACKOFF, which is entered only after the reap, or after a spawn that created no process.
+- **Signal only owned pids:** a KILL action carries the pid from the caller's own spawn result. Pids from control messages never enter the module, and an exit report for another pid is ignored.
+- **Stale input:** heartbeats and data claims for another instance are ignored and counted.
+- **Arithmetic:** time is clamped monotonic, deadline arithmetic saturates, counters saturate, and the backoff level and shift cannot overflow.
+
+**Three claims.** `proc_ready`, `pipeline` and `sensor_valid` are separate.
+- `pipeline` can be set only while process-ready.
+- `sensor_valid` can be set only while the pipeline is available.
+- Every failure, kill or restart clears all three, so no stale sensor or positioning validity survives a failure.
+- **Process health is not sensor health.** The restart budget and the STABLE reset follow process readiness only. A reader that keeps heartbeating while reporting a disconnected or failed sensor (DEGRADED, SENSOR_FAIL, SOURCE_DOWN) is process-ready: those reports change only `pipeline` / `sensor_valid`. They never count a failure, never kill and never block STABLE, because restarting a process cannot reconnect a sensor. The reader's own retry loop and the honest degraded report handle it. Test: `t_sensor_failure_not_counted`.
+
+**Tests** (`tests/test_recovery.c`, 18 deterministic scenarios). Red first: 192 failures against a stub.
+- Defaults and the backoff sequence, including levels 0, 64 and `UINT32_MAX`.
+- Startup grace, hang and ready-timeout boundaries at the exact nanosecond.
+- The crash backoff sequence 1/2/4/8 s, timed from the reap.
+- The budget window edge (5th failure 1 ns inside the window exhausts; exactly at 600 s it does not).
+- A restart storm: 5 spawns, then EXHAUSTED after 16 s of backoff.
+- STABLE reset at 60 s versus 60 s − 1 ns.
+- Control EOF and FATAL counted once.
+- Delayed termination: KILL_PENDING for 25 h with no replacement and no repeated signal, then a restart timed from the reap.
+- Spawn failure with and without an unconfirmed pid.
+- Stale pids and instances.
+- The three claims and their invalidation.
+- A failed or flapping sensor on a healthy reader: no failure counted, STABLE still applies.
+- Stop in every state.
+- EXHAUSTED decided after the reap of a killed child.
+- Clock regression and saturation at the end of `uint64` time.
+- Targets: `test-recovery`, `asan-recovery`, `memcheck-recovery`; part of `make test` / `make asan`.
+
+**Targeted mutation checks** (comprehensive integration mutation is reserved for 5D): 14 policy mutants, all detected:
+- the hang deadline off by one;
+- the window inclusive at 600 s;
+- exhausting at 4;
+- a reaped kill counted twice;
+- KILL_PENDING restarting;
+- a foreign pid accepted;
+- a stale heartbeat instance accepted;
+- no backoff doubling;
+- backoff timed from detection rather than the reap;
+- claims kept after a failure;
+- a sensor valid without a pipeline;
+- no clock clamp;
+- no STABLE reset;
+- a spawn accepted before `restart_at`.
+
+Two of them first failed to compile and were rewritten.
+
+**Carried forward to 5B-5D.**
+- Wire the policy into the supervisor:
+  - 5B readers: crash, hang and control-EOF recovery;
+  - 5C hub restart, with authorizations for the current reader instances re-sent before readers can reconnect;
+  - 5D integrated fault verification.
+- Reconcile per-source pipeline state from validated heartbeat information (the hub's ACTIVE bits), not only from events that may be dropped.
+- Invalidate stale sensor and positioning state after failures (the policy clears its claims; the supervisor's source state must follow).
+- An explicit policy for repeated malformed or identity-mismatched control messages (candidate: count them as FATAL after N within a window).
+- Preserve critical lifecycle evidence under rate limiting without unbounded logging.
+- Evaluate supervisor responsiveness during a spawn (bounded waits, section 9g) and during synchronous fallback logging (unmeasured on the Pi).
+- Previously recorded items stay open:
+  - the Pi runs of every S4 target and the `fdatasync` latency measurement;
+  - DP-1 and DP-2 (section 10);
+  - slice 6 (SHUTDOWN with grace, parent death). *(Done, section 9l.)*
+
+## 9i. S4 slice 5B: reader crash and hang recovery in the supervisor
+
+**Scope.** `src/oc_role_supervisor.c` now restarts a failed reader (light or distance) after STARTUP_COMPLETE. `oc_recovery` (section 9h) is the only place where restart decisions are made: the supervisor feeds it observations and executes the actions it returns. Not in 5B: hub restart and re-authorization of surviving readers (5C); heartbeat-bit reconciliation, critical-log priority and integrated fault verification (5D).
+
+**Inputs to the policy** (each observation is fed exactly once):
+
+| Observation | Policy input |
+|---|---|
+| a reader's pid reaped (SIGCHLD, nonblocking `waitpid`) | `oc_rec_exited`: CRASH, or the awaited reap of a killed child |
+| control EOF from a reader that is still alive 200 ms later (`OC_SUP_EOF_GRACE_MS`) | `oc_rec_control_eof`. A reader that is reaped within the grace is a CRASH. |
+| a validated heartbeat (decode, then session, instance and pid identity, then `hb_seq`) | `oc_rec_heartbeat`. Process readiness is heartbeat READY or DEGRADED. |
+| a FATAL report or a control protocol error from a live reader | `oc_rec_fatal`. Once the reader is reaped, its exit is the failure. |
+| time | `oc_rec_tick` once per loop iteration; `oc_rec_next_deadline` bounds the poll timeout. |
+
+**Actions.**
+- **KILL** goes to `policy_kill`. It signals only the reader's own spawn pid, and only while that pid is unreaped (state RUNNING or KILLED). The control channel is closed first, so nothing more is accepted from that instance. KILL_PENDING (not reaped within 1000 ms) is logged, and the reader is never replaced before the reap.
+- **SPAWN** goes to `begin_replacement`, at most one attempt at a time (`rs`). It:
+  1. allocates a **fresh instance** from the session counter (never reused; the hub accepts only a higher instance);
+  2. clears the source's hub reports;
+  3. sends AUTHORIZE with a fresh `auth_seq`, re-sent every 500 ms with the same `auth_seq`.
+  The replacement is spawned only after the **matching** APPLIED/ALREADY ACK (same source, instance and `auth_seq`).
+  - Repeated ticks return SPAWN again while the attempt is pending; they are absorbed.
+  - The result is reported back through `oc_rec_spawned` or `oc_rec_spawn_failed`. A pid that `oc_spawn_timed` hands over unconfirmed becomes KILL_PENDING.
+- **Hub unavailable** (not RUNNING, not process-ready, or its channel closed): the replacement is **deferred**. The policy stays in BACKOFF and nothing is counted. `RESTART_DEFERRED reason=hub_unavailable` is logged once per attempt. The expired backoff deadline is left out of the poll timeout, so nothing spins.
+- **No ACK:** after `--ack-timeout-ms`, `RESTART_DEFERRED reason=authorization_unacknowledged` is logged once. Re-sending continues and nothing is counted. *Since 5C the missed deadline is also charged to the hub (section 9j).*
+- **Rejection** (STALE, ERROR, ...) is a hub-side fault, not a reader failure. The reader stays down (`reason=authorization_rejected`, not counted) until the hub changes, which is 5C. *Superseded in 5C (section 9j): a refused or unacknowledged authorization is now a counted failure of the hub, which is restarted.*
+
+**Claims.**
+- The supervisor keeps the hub's reports per source as **facts** for the current instance: SOURCE_UP, FIRST_SAMPLE, SOURCE_VALID, SOURCE_DOWN, and the reader's SENSOR_FAIL.
+- `sync_claims` pushes them into `oc_rec_pipeline` and `oc_rec_sensor`. The policy's `proc_ready`, `pipeline` and `sensor_valid` are the claims; STAT reports these.
+- This works in any arrival order: a FIRST_SAMPLE that arrives before the reader's READY heartbeat is applied once the reader is process-ready.
+- Every counted failure clears the reader's readiness and the facts.
+- Once a replacement instance is allocated, events naming the old instance are logged `STALE_INSTANCE_EVENT` and claim nothing.
+- A healthy reader that reports a failed sensor (DEGRADED, SENSOR_FAIL) is not restarted and consumes no budget.
+
+**Lifecycle evidence** (fallback log):
+- `RECOVERY_STATE` for every policy transition, with from, to, reason, counted, `fails_in_window`, `next_delay_ms` and restarts.
+- `CHILD_KILLED reason=<HANG|CONTROL_EOF|NO_HEARTBEAT|NOT_READY|FATAL>`.
+- `KILL_PENDING`.
+- `RESTART_AUTHORIZE` (new and old instance).
+- `RESTART_DEFERRED`.
+- `RESTART_EXHAUSTED`.
+- `RECOVERED level=process`, then `level=pipeline`, then `level=sensor`: three separate lines, so process recovery, data-pipeline recovery and valid-sensor recovery are distinguishable.
+- `SUPERVISOR_STOP` and SUMMARY add per-reader restart counts and the final policy state.
+
+**Shutdown.**
+- `teardown` calls `oc_rec_stop` for both readers before any child is stopped. `oc_rec_stop` never returns an action.
+- Exits during teardown take the policy from STOPPING to STOPPED and are never counted.
+- `begin_replacement` and the spawn path refuse once a stop is requested.
+- A reader waiting in backoff when SIGTERM arrives is never spawned.
+
+**Unchanged.**
+- The initial startup is still fail-fast (section 9g). The policy adopts each reader's first instance at its spawn, but acts only from STARTUP_COMPLETE on [REVIEW].
+- A hub death after startup is still logged DEGRADED without restart (5C).
+- Manual `--role` entry points, SIMULATED/LIVE provenance (a replacement gets the same `--input`; tests check its cmdline), and storage behaviour are unchanged.
+
+**Options** ([REVIEW] tuning; 0 means the policy default):
+- `--restart-backoff-ms` (1000);
+- `--restart-backoff-cap-ms` (30000; must not be below the initial value);
+- `--restart-grace-ms` (5000);
+- `--restart-ready-ms` (10000).
+The kill wait is `OC_SPAWN_KILL_WAIT_MS` (1000). Hang detection uses the children's `--heartbeat-ms`.
+
+**Tests** (`tests/test_supervisor.c`, SIMULATED, real processes). Red first: 105 failures against the slice-4 supervisor, all in the new scenarios.
+- `e_reader_crash_recovers` (SIGKILL of light, then of distance):
+  - CRASH counted once;
+  - fresh instance 4 authorized and ACKed before the spawn;
+  - process, pipeline and sensor recovery in that order;
+  - the replacement's cmdline carries `--instance 4 --input sim --supervised`;
+  - the other reader and the hub keep running, and the hub's sample counter for the other source keeps rising;
+  - the supervisor's descriptor count is unchanged after the restart;
+  - no spawn during teardown.
+- `e_reader_sigstop_hang_recovers` (each reader): HANG detected 551-552 ms after SIGSTOP (heartbeat period 200 ms, so more than 600 ms after the last heartbeat), then SIGKILL of the stopped pid, reap and replacement.
+- `e_control_eof_recovers`: a live child closes fd 3. CONTROL_EOF is counted once, followed by a policy kill and a real replacement; 0 CPU ticks over 2 s afterwards.
+- `e_restart_storm_exhausts`: every replacement crashes. Exactly 5 counted failures and 5 light spawns (instances 1, 4, 5, 6, 7), EXHAUSTED after 1554 ms, no later spawn; distance and the hub keep running.
+- `e_replacement_startup_failures`: a silent replacement gives NO_HEARTBEAT, one stuck in STARTING gives NOT_READY. Each is killed by owned pid and reaped, and the next attempt gets instance 5.
+- `e_delayed_termination`: `openchair_killseam` (test-only, `--wrap=kill`) swallows the HANG SIGKILL. KILL_PENDING follows, with no replacement, no new authorization and no second signal for 2 s. When the test kills the reader, the reap leads to BACKOFF and then a replacement.
+- `e_hub_unavailable_defers`: hub killed, then light killed. One `RESTART_DEFERRED`, one counted failure, no authorization or spawn, no EXHAUSTED, no CPU spin.
+- `e_replacement_unacknowledged_defers`: a hub proxy drops replacement AUTHORIZEs. No spawn without the ACK, one deferral line, one count, distance keeps flowing.
+- `e_stale_instance_after_replacement`: a hub proxy replays the old instance's FIRST_SAMPLE and SOURCE_VALID after the new AUTHORIZE. Both are logged stale, and PIPELINE_UP and SENSOR_VALID appear only after the replacement spawn.
+- `e_shutdown_no_restart`: SIGTERM during backoff. No spawn, no count after SUPERVISOR_STOPPING, the light policy ends STOPPED and distance exits 0.
+- `e_parse`: the four options, their defaults and ranges, and cap below initial.
+- Two slice-4 scenarios asserted "no restart" (`e_reader_dies_no_restart`, `e_running_control_eof_no_spin`). That behaviour changes intentionally, so they were replaced by `e_reader_crash_recovers` and `e_control_eof_recovers`, which keep their checks (detection, DEGRADED, descriptor release, no spin, teardown).
+- The test heartbeat scales with `OC_TEST_TIME_SCALE`, so slow sanitizer and Valgrind children do not trip the 3-period hang check.
+
+**Known limits and risks** (carried forward):
+- A reader stuck in KILL_PENDING stays down for as long as the kernel holds it. That is correct, but nothing escalates.
+- The instance counter is 32-bit and never wraps in practice. A wrap would be refused by the hub as stale.
+- Log volume during a storm: about 10 lifecycle lines per cycle against the 10/s rate limit with a burst of 64. The storm test saw no suppression, but the critical-lifecycle priority path is 5D work.
+- Responsiveness during a replacement spawn is bounded by `oc_spawn_timed` (section 9g). The synchronous `fdatasync` per log line is unmeasured on the Pi.
+- Responsiveness during a spawn or a slow synchronous log write is unmeasured on the Pi. The heartbeat handling below keeps such a delay from causing a false HANG or masking a real one.
+
+**Heartbeats queued while the supervisor is blocked** (review regression, before the 5B commit):
+- A replacement spawn blocks the loop for up to the `oc_spawn_timed` bound, and the other reader's heartbeats queue unread meanwhile.
+- **Liveness time.** Hang detection uses each heartbeat's **generation time**: the child's `CLOCK_MONOTONIC` stamp, the same host clock as the supervisor's. `oc_rec_heartbeat_at` clamps it to [previous liveness or the spawn time, receipt time]. A heartbeat read late therefore proves liveness only up to when it was sent, so queued heartbeats cannot mask a hang. A future stamp gains nothing. Readiness and STABLE timing still use the receipt time.
+- **Drain before deciding.** Before every policy tick, `reader_step` reads the reader's channel completely (nonblocking, at most 64 × 16 datagrams). The newest available heartbeat is therefore always seen before a hang is judged. After a replacement spawn, no further tick runs in that loop iteration (poll timeout 0); this is defensive.
+- **What the test showed.** My first diagnosis was partly wrong. A tick right after a slow spawn still used the loop's pre-spawn `now`, so a false HANG did not occur that way. The real risk is generation-time liveness combined with a partial read: one loop iteration reads only 16 datagrams per channel, so the newest heartbeats can remain unread.
+- **Test** `e_heartbeats_queued_during_slow_spawn`. The test-only seam in `openchair_killseam` (`--wrap=execv`) delays the replacement light reader's exec, so the supervisor is really blocked in `oc_spawn_timed`.
+  - **Run 0:** a 4500 ms delay, about 22 distance heartbeats queued. The healthy distance reader is not killed or restarted, and light recovers. With the drain disabled, distance was falsely killed: 3 failed checks.
+  - **Run 1:** a 1500 ms delay; distance is SIGSTOPped 700 ms into it. HANG fires 0 ms after supervision resumes. With receipt-time liveness it fired 600 ms later: 1 failed check (red, recorded).
+  - Unit test: `t_heartbeat_generation_time` in `test_recovery` (19 scenarios).
+
+## 9j. S4 slice 5C: hub crash and hang recovery
+
+**Scope.** The hub is now under `oc_recovery` like the readers, with its **own** backoff and failure budget (5 failures in 10 minutes). Every recovery decision for the hub comes from that policy. Not in 5C: heartbeat-bit reconciliation, a priority path for critical log lines, and integrated fault verification (5D); SHUTDOWN with grace (slice 6).
+
+**Hub failures handled** (each counted once, against the HUB's budget):
+- CRASH;
+- HANG (more than 3 heartbeat periods since the last heartbeat was generated);
+- CONTROL_EOF while alive (after the 200 ms grace);
+- a FATAL report or protocol error;
+- startup failure of a replacement (NO_HEARTBEAT, NOT_READY, SPAWN_FAILED);
+- **refused or unacknowledged authorization**: see below.
+
+The policy's KILL goes only to the hub's own unreaped pid. A hub not reaped within 1 s is KILL_PENDING and is **never replaced before its reap**. After the budget is spent the hub is EXHAUSTED and stays down.
+
+**On a hub failure** (`hub_failed`, called from `rec_apply` for any counted hub failure):
+- **Claims voided.** Both sources' hub reports and the readers' `pipeline` and `sensor_valid` claims are cleared, and storage availability becomes `unknown`.
+- **Late ACKs.** Every pending authorization is marked unsent, so a late ACK from the dead hub is unmatched.
+- **Surviving readers** keep their process, pid and instance. Each live one waits in `RS_REAUTH`.
+- **Pending replacements.** A reader replacement waiting for its ACK (`RS_AUTH_WAIT`) keeps its new instance and is re-sent.
+
+**Replacement hub.**
+- It gets a fresh instance (`RESTART_HUB`) and is spawned at once (no authorization gate).
+- Its arguments are those of the first hub, including `--input`, so SIMULATED/LIVE provenance is unchanged.
+- Once it is **process-ready** (heartbeat READY or DEGRADED), each pending authorization is sent with a **fresh `auth_seq`** (`REAUTHORIZE` for survivors, the normal AUTHORIZE for a pending replacement).
+- The authorization is re-sent every 500 ms and is applied only on the matching APPLIED/ALREADY ACK (`REAUTHORIZED`).
+- Nothing is sent to a hub that is not process-ready.
+
+**Authorization deadline and refusal policy.**
+- An authorization not ACKed within `--ack-timeout-ms` (default 2000) of its first send to a ready hub produces `HUB_AUTH_FAILURE reason=unacknowledged`.
+- A refusal (STALE, ERROR, SESSION or ORIGIN mismatch) produces `HUB_AUTH_FAILURE reason=rejected`.
+- Either way it is a counted **FATAL failure of the hub**: the hub is killed and replaced, and the authorization is re-sent to the next hub with a fresh `auth_seq`.
+- Several timeouts against one hub count once, because the policy ignores FATAL when the hub is no longer live.
+- **A reader's budget is never charged for a hub problem.**
+- A hub that refuses deterministically (for example an origin mismatch) ends EXHAUSTED after 5 attempts. That outcome is bounded and reported.
+
+**Reader reconnects before authorization.** Readers whose hub vanished reconnect with their own backoff (100 ms to 2 s). A connection to the replacement hub before it is authorized is rejected NOT_READY. That rejection is transient for the reader (`permanent_reject` excludes it), so it keeps retrying and is accepted once authorized. A stale socket file left by a SIGKILLed hub is probed and removed by `oc_ipc` (it was already).
+
+**A reader failing during hub recovery.**
+- Its own failure is counted against its own budget.
+- A pending re-authorization is dropped (`RS_REAUTH` becomes `RS_NONE`, unsent), so the late ACK for its old instance is `ACK_UNMATCHED`.
+- Its replacement is deferred until the new hub is ready, then authorized with a fresh instance.
+
+**EXHAUSTED or KILL_PENDING readers** do not block hub recovery. They are simply not re-authorized.
+
+**Claims reported separately.** `SYSTEM_STATE` (fallback log) and `STAT` report:
+- hub process readiness (its policy state);
+- each reader's policy state;
+- per-source `pipeline` and `sensor_valid`;
+- **storage**: `n/a` without `--capture-dir`; `ok` only after a STORE_RECOVER from the **current** hub instance; `failed` on STORE_FAIL or the hub's STORE_FAILED heartbeat bit; `unknown` while the hub is down.
+
+`SYSTEM_STATE` ends `complete` or `partial`. It is written immediately when anything is lost, and improvements are coalesced to at most one line per second. `RECOVERED` lines distinguish the levels:
+- `level=process` (hub or reader);
+- `level=pipeline after=hub_restart|reader_restart`;
+- `level=sensor after=…`;
+- `level=storage` (replacement hub reopened and recovered the store, with records kept).
+
+**Storage recovery.** Each hub process opens the store with recovery, then captures one window once both sources are active and verifies the readback. After a hub SIGKILL, the replacement reopened the same store, keeping the first hub's 70 records (`trace_kept=70`). It then wrote a new window (store seq 70-139) whose readback passed (`CAPRESULT verdict=PASS`, `CAPRB pass=reopen`).
+
+**Shutdown.**
+- `teardown` stops all three policies first, recording each pre-stop state for SUPERVISOR_STOP, so an EXHAUSTED hub is reported as such.
+- Replacement spawns refuse once stopping, and a hub waiting in backoff is never spawned.
+
+**Unchanged.**
+- The initial startup is still fail-fast [REVIEW].
+- The manual role entry points are unchanged.
+- The hub needs no changes: it already accepts a higher instance per source and treats its first authorization as valid.
+
+**Logging.** A restart storm in testing exceeded the old burst of 64 lines. SYSTEM_STATE and the extra hub-policy lines pushed it over, and lifecycle lines were suppressed, including SUPERVISOR_STOP in one hub-recovery run.
+- The supervisor's burst is now 256; the rate stays 10/s [REVIEW].
+- SYSTEM_STATE improvements are coalesced, as described above.
+- A real priority path for critical lines remains 5D work. Until then, evidence under an extreme failure rate can still be suppressed (counted in SUPPRESSED lines).
+
+**5B semantics that changed intentionally.**
+- A hub that never comes back used to leave readers deferred forever. Now the hub is restarted until its own budget is spent; readers stay deferred meanwhile, uncounted.
+- An unacknowledged replacement authorization used to be deferred without action. Now it is charged to the hub.
+- `e_hub_unavailable_defers` (now with `hub_exit` replacements) and `e_hub_unacknowledged_authorization` (formerly `e_replacement_unacknowledged_defers`) assert the new behaviour.
+
+**Tests** (`tests/test_supervisor.c`, SIMULATED). Red first: 100 failures in the 12 new or rewritten scenarios; every other scenario passed.
+- `e_hub_sigkill_recovers`:
+  - CRASH counted for the hub only; fresh instance 4 with `--input sim --supervised`;
+  - both readers re-authorized with fresh `auth_seq` values and matching ACKs, after the new hub's readiness;
+  - both pipelines and sensors recovered;
+  - reader pids, instances and spawn counts unchanged, no reader failure counted;
+  - a voided-claims SYSTEM_STATE logged, then a `complete` one;
+  - supervisor descriptor count unchanged;
+  - `restarts_hub=1`.
+- `e_hub_sigstop_hang_recovers`, `e_hub_control_eof_recovers`: the same recovery after HANG and after CONTROL_EOF.
+- `e_hub_storage_recovers`: `RECOVERED level=storage` with `records_kept>0`; storage `unknown` while the hub was down, then `ok`; two `CAPRESULT verdict=PASS`, the second store recovery with `trace_kept>0`.
+- `e_hub_replacement_startup_failure`: a silent replacement gives NO_HEARTBEAT, a policy kill, and the next instance 5. Readers survive, and nothing is re-authorized at a hub that is not ready.
+- `e_hub_kill_pending`: the seam swallows the HANG kill. KILL_PENDING follows, with no replacement hub for 2 s; recovery comes after the reap.
+- `e_hub_reauth_reconnect_and_stale_ack`: a proxy holds replacement AUTHORIZEs for 1.5 s.
+  - Distance is rejected NOT_READY (`reject_reason=8`), keeps retrying, then is re-authorized and recovers.
+  - Light, killed while its re-authorization was pending, causes `ACK_UNMATCHED source=1 inst=1`. Its replacement (instance 5) recovers.
+  - Counted: light 1, distance 0, hub 1.
+- `e_hub_and_reader_simultaneous`: hub and distance killed together. Each is counted once against its own budget. The distance replacement is authorized only after the new hub is ready; light is re-authorized.
+- `e_hub_recovers_with_reader_exhausted`: light exhausted, then the hub killed. The hub recovers (instance 8) and only distance is re-authorized. `SYSTEM_STATE … light=EXHAUSTED … partial` is logged, and SUPERVISOR_STOP reports `light_policy=EXHAUSTED`.
+- `e_hub_unavailable_defers`: replacement hubs exit. The hub is EXHAUSTED after 5 counted failures; the light replacement is deferred, counted once, never authorized; distance survives.
+- `e_hub_unacknowledged_authorization`: the hub never ACKs. Every missed deadline is a hub failure (5, then EXHAUSTED). Light is counted 1 and distance 0, and there is no light spawn without an ACK.
+- `e_shutdown_during_hub_recovery`: SIGTERM while the hub is in backoff. No replacement hub; readers exit 0; `hub_policy=BACKOFF`.
+
+**Known limits** (carried forward):
+- No priority path for critical log lines (5D).
+- A hub that keeps refusing burns its budget in about 10 s with default timings.
+- Reader reconnect latency after a hub restart is bounded by the reader's 2 s backoff cap. It is unmeasured on the Pi.
+- While the hub is down, readers keep sampling and their samples are dropped (counted at the reader). There is no buffering across a hub restart, by design (S3A semantics).
+
+## 9k. S4 slice 5D: reconciliation, critical lifecycle logging, protocol failures
+
+**5D.1: Reconciliation from heartbeat level state** (`reconcile_hub`, `reconcile_reader` in `src/oc_role_supervisor.c`). Events can be lost: a nonblocking send can fail, and the hub's events then show a gap in `ev_seq`. Each validated heartbeat repeats level state, and the supervisor now derives claims from it as well as from events. The rules:
+
+| Claim | Removed when | Restored only when |
+|---|---|---|
+| pipeline (per source) | the hub heartbeat's ACTIVE bit for the source is clear (a lost SOURCE_DOWN) | all of: the ACTIVE bit is set; the **current** instance's authorization was ACKed by **this** hub instance (`auth_hub_inst`); the instance is not retired; the hub's per-source accepted-sample count has **risen** since a baseline taken from the first hub heartbeat after that ACK (a lost FIRST_SAMPLE) |
+| sensor validity | the hub's VALID bit for the source is clear (no fresh valid sample: a lost failure report, or stale validity expiring), the reader's heartbeat is DEGRADED, or the pipeline is void | **only hub-side evidence**: the hub's new `LIGHT_VALID` / `DISTANCE_VALID` bit, for a confirmed, non-retired instance with a pipeline (a lost SOURCE_VALID). The bit is set when the latest sample the hub accepted for that source on its current connection had status OK, passed the hub's origin and age checks, and arrived within `OC_HUB_ROLE_VALID_FRESH_NS` (2 s) [REVIEW] |
+| storage | the hub's STORE_FAILED bit (a lost STORE_FAIL) | the hub's new STORE_OK bit: this hub instance opened and recovered the store and it has not failed (a lost STORE_RECOVER) |
+
+- **Cumulative counters** are never read as absolute values, only as deltas between consecutive heartbeats of the same instance, after a confirming point. A large total is not evidence of current operation.
+- **Ordering.** The hub's control channel is FIFO. The hub applies an authorization (closing any older connection for that source) before it sends the ACK, so every hub heartbeat received after the ACK reflects it.
+- **Retired instances.** When a reader's failure is counted, its source is **retired**: hub events naming that instance are logged `STALE_INSTANCE_EVENT` and change nothing. Its authorization and baseline are void.
+  - This covers an authorization the hub applied just before the reader failed: the late ACK is unmatched (5C), and neither events nor reconciliation can claim anything for the old instance.
+  - Only the replacement's fresh instance ends retirement.
+- **Logging.** Every fact that reconciliation changes is logged (`RECONCILED fact=… value=… reason=…`, routine) and counted (`reconciled=`, since S4.7 in SUPERVISOR_COUNTERS). The counter means "facts first established by heartbeat evidence". That includes events that were merely **late**: for example, the STORE_FAILED bit can reach the supervisor before the STORE_FAIL event. It is therefore not a count of lost events.
+- **When it runs.** Reconciliation stops once the supervisor is stopping (review finding).
+- **Regained versus recovered.** A healthy process whose connection or sensor was lost and then regained is logged `REGAINED level=pipeline|sensor after=reconnect` (routine). `RECOVERED` (critical) is reserved for recovery after a counted process failure (`after=reader_restart|hub_restart`), so a flapping sensor cannot drain the critical budget (review finding).
+- **Codec.** The codec rejects a hub heartbeat that sets STORE_FAILED and STORE_OK together (review finding).
+- **Contract correction** (focused check after the 5D report). The first 5D rule restored validity from **reader-side** evidence: a READY reader whose sent count rose with no non-OK samples. Together with a rising hub count, that proves only that the reader is healthy and that the hub received *some* samples. The hub's count includes non-OK samples and samples that failed its origin or age checks, so this weakened the original contract: validity means "an OK sample accepted by the hub for the current instance" (SOURCE_VALID).
+  - **Now:** only the hub's VALID bit restores validity. Reader-side evidence can only void it.
+  - **Reader-side health** is reported separately in `SYSTEM_STATE` as `reader_l` / `reader_d` (`ok`, `failing`, `starting`, `down`), distinct from valid-measurement availability (`valid_l` / `valid_d`).
+  - **Tests:** `e_validity_requires_hub_evidence` (fail-first: with the old rule, light was marked valid while the hub reported no fresh valid sample) and `e_stale_validity_expires`.
+- **New hub heartbeat bits: STORE_OK (8), LIGHT_VALID (16), DISTANCE_VALID (32).** The codec's `c4` rule becomes `<= 63`, with STORE_FAILED and STORE_OK mutually exclusive. **[REVIEW: Kacper]** (byte-level change).
+- **Compatibility.** A decoder built before 5D rejects `c4 > 7`. Paired with a newer hub, it would treat every hub heartbeat as malformed and judge the hub hung, then restart it until EXHAUSTED.
+  - This is acceptable now only because every role in a session runs from the same executable, so mixed versions cannot occur.
+  - If components are ever built, upgraded or deployed separately, `OC_CTL_VERSION` must be bumped first. An older peer then rejects the newer version cleanly, instead of misreading it.
+  - The encoding is otherwise unchanged: the same field and size. The new bits are level state repeated every heartbeat, and no event semantics changed.
+
+**5D.2: Critical lifecycle logging** (`oc_fallback_log`).
+- **Second bucket.** Events flagged `critical` have their own bucket: burst 128, 5 per second for the supervisor **[REVIEW]**.
+- **Borrowing.** A critical event uses its own token, or borrows a routine token when its own bucket is empty. A routine event never takes a critical token.
+- **Bound.** Both classes stay bounded: admitted events over T seconds are at most (burst + critical_burst) + (rate + critical_rate) × T.
+- **No queue.** Nothing is queued: an event is written now or counted as suppressed.
+- **Accounting.** `SUPPRESSED` lines gain `critical=` and `critical_total=`; `LOG_CLOSE` gains `suppressed_critical=`.
+- **Unchanged.** Rotation and its disk bound are unchanged. The log is the supervisor's own file, independent of the hub.
+- **No persistence guarantee.** When every output fails, lines are counted LOST and no persistence is claimed. Complete 48-hour evidence archival stays a separate requirement (issue #43).
+
+**Classification in the supervisor** (`critical_ev`):
+- **Critical:**
+  - spawn, exit, kill, KILL_PENDING, EXHAUSTED;
+  - `RECOVERY_STATE`, `RECOVERED`;
+  - replacement and re-authorization lines, `HUB_AUTH_FAILURE`;
+  - control EOF and protocol violations;
+  - startup and shutdown;
+  - `DEGRADED` caused by a process failure.
+
+  All of these are bounded by the restart budgets (at most 5 counted failures per child per 10 minutes, about 15 lines each) or happen once per run.
+- **Routine:**
+  - `HB_SUMMARY`, `SYSTEM_STATE`;
+  - sensor and source events, `DEGRADED` for sensor, source or storage reports after the first;
+  - rejected or stale messages, `RECONCILED`.
+- **Burst.** The provisional 5C burst of 256 is no longer needed: the routine burst is back to 64.
+- **Measured.** A sensor alternating fault and OK at 200 samples/s exhausted the routine budget. A light restart storm then ended EXHAUSTED during that flood, and the run's shutdown kept every lifecycle line: 5 spawns, 5 exits, 5 counted failures, RESTART_EXHAUSTED, SUPERVISOR_STOPPING and SUPERVISOR_STOP, with `suppressed_critical=0`. Before this change, the same test lost the whole storm and both shutdown lines.
+
+**5D.3: Protocol failures and responsiveness.**
+
+| Input | Handling |
+|---|---|
+| isolated malformed, oversized or misdirected datagram | counted (`rx_bad`), ignored |
+| identity mismatch (session, instance, pid) | counted (`id_rejects`, first 3 logged), ignored |
+| stale identity (an older instance's events) or repeated or older seq | counted (`stale_events`, `hb_stale`, `ev_stale`), ignored; expected around restarts |
+| **sustained** invalid traffic: more than 20 invalid datagrams or identity mismatches from one instance within a 10 s window **[REVIEW]** | `PROTOCOL_VIOLATION`, then **one** counted FATAL failure: policy kill and restart |
+| wrong protocol version | fatal at once (unchanged), one counted FATAL |
+
+- **Counting once.** Each process failure is counted at most once. The policy ignores FATAL, control EOF and a second detection while the child is KILLING or KILL_PENDING. Its reap after a counted kill is not counted. Tests assert exactly one counted line per incident.
+- **Fixed windows.** The invalid-traffic window is fixed, not sliding, so a burst split across a window boundary can reach almost twice the limit before acting (documented, bounded).
+- **Drain fairness.** Each loop iteration reads at most 64 × 16 datagrams per child, then moves on. Signals, reaping, deadlines and the other children are therefore handled every iteration even under a flood.
+  - Measured: a light reader sent 400 stale duplicate heartbeats per heartbeat. Distance and the hub were not judged hung, and a killed distance reader was reaped, authorized and replaced. SIGTERM stopped the supervisor in 50 ms.
+- **Unchanged:** generation-time heartbeat liveness and the 5B slow-spawn regression (passing).
+
+**Fresh-context review** (Sonnet, read-only, run while the regression ran): no CONFIRMED major defect; seven PLAUSIBLE or NIT items.
+- **Fixed with regression tests:**
+  1. Critical RECOVERED lines from a flapping or reconnecting healthy reader. They are now routine REGAINED (`e_reconcile_dropped_source_down` asserts REGAINED and no RECOVERED). `e_flapping_sensor_is_routine` checks a sensor flapping once a second with SOURCE_VALID dropped: regains come from reconciliation only, nothing is counted, no RECOVERED is logged, and `suppressed_critical=0`.
+  2. A duplicate ACK could be accepted for a retired instance, because `auth_sent` was left set. It is now cleared on every counted reader failure, and the stale-ACK test asserts that no ACK is accepted for the dead instance.
+  4. The contradictory STORE_FAILED with STORE_OK combination is now rejected (`test_ctl_msg`).
+  5. Reconciliation during teardown is now gated on `!stopping`; `e_shutdown_no_restart` asserts no RECONCILED after SUPERVISOR_STOPPING. That assertion already passed before the fix, so it characterizes the behaviour rather than detecting the bug.
+- **Documented:**
+  - 3: the invalid-traffic window is fixed, not sliding (design limit, [REVIEW]);
+  - 6: the meaning of `reconciled=` (above).
+- **Test weaknesses fixed:**
+  - the stale-ACK assertion is now positive (the first light PIPELINE_UP after the crash carries the new instance);
+  - the last SUPPRESSED line is checked;
+  - the naps in the flood and isolated-invalid tests scale with `OC_TEST_TIME_SCALE` (the unscaled drain-fairness nap failed once under Valgrind: the flood had not started yet, and no memory error was involved);
+  - `rx_bad` is checked numerically;
+  - the numeric event codes in the drop lists are pinned by a `static_assert`.
+
+**Focused re-review** (the Sonnet `slice-reviewer` agent, once available in the session; read-only) covered the review fixes and the mutation-driven tests: no CONFIRMED defect.
+- **Fixed:**
+  - A pending counted recovery could be relabelled `after=reconnect` by a later connection loss, and so logged as routine REGAINED. Reconciliation now sets the reconnect cause only when no recovery log is pending. This fix has no deterministic test: the crash-then-disconnect window cannot be staged reliably.
+  - The flapping and clean-interval tests now scale their sample periods with `OC_TEST_TIME_SCALE`.
+  - The retired-events proxy replays 300 ms × scale after SOURCE_DOWN, so the replay cannot beat the reap.
+  - The clean-interval test now requires that reconciliation actually ran.
+  - The new-samples check waits instead of checking once.
+  - A redundant clear in `rec_apply` was removed.
+
+**Comprehensive Slice 5 mutation campaign** (5A-5D; 39 mutants: oc_recovery 4, fallback-log critical class 4, codec 2, hub 1, supervisor 28). Each mutant ran the scenarios aimed at it.
+- **First pass:** 27 detected, 9 survived, 3 did not build.
+- **Survivors that revealed real test gaps**, each closed by a new targeted test:
+
+| Mutant | Gap | New or changed test |
+|---|---|---|
+| S16 partial drain (16 datagrams per step) | the slow-spawn test queued only about 22 heartbeats | run 0 now queues about 45 |
+| S6 no retirement; S25 retired events accepted | no test delivered old-instance events between a crash and the replacement's authorization | `e_retired_instance_events_after_crash` |
+| S7 reconcile without confirmation | ACK and samples always coincided | `e_reconcile_waits_for_ack` (ACKs held 1.5 s by the hub proxy) |
+| S8 reconcile without new samples | fast readers always had new samples | `e_reconcile_needs_new_samples` (one light sample per 3 s; evidence `new_samples=+N` in the note) |
+| S10 validity ignores non-OK samples | the SENSOR_FAIL event always cleared validity first | `e_reconcile_validity_needs_clean_interval` (SENSOR_FAIL and SOURCE_VALID both lost; evidence `non_ok=+M` in the note) |
+| S24 a DEGRADED reader keeps validity | SENSOR_FAIL was never lost | `e_reconcile_degraded_reader` (light proxy drops SENSOR_FAIL) |
+
+- **Rewritten so they build:** S9, V1 and S14; all three detected.
+- **Second pass:** only the survivors and the rewritten mutants were re-run against their targeted tests; all were detected except two.
+- **Final:** 37 of 39 detected. The 2 survivors are different in kind:
+  - **S19** (`sync_claims` instance guard removed) is **equivalent**: `oc_rec_pipeline` and `oc_rec_sensor` check the instance themselves, so only a stale counter differs.
+  - **V3** (reconciliation not gated on `!stopping`) is **NOT equivalent and NOT deterministically verified**. The gate does change behaviour when a hub heartbeat arrives during the ~50 ms teardown window, but no test can force that timing reliably. It stays an unverified defensive change.
+- **Superseded by the contract correction:** S10 ("validity ignores non-OK samples") targeted the reader-side restoration rule, which no longer exists. Its test, `e_reconcile_validity_needs_clean_interval`, was removed with the rule. S10 stays in the campaign record as detected at the time, against code that has since been replaced.
+- **Selective mutants for the corrected rule:**
+  - W1 (validity restored without the hub's VALID bit): detected by `e_validity_requires_hub_evidence`.
+  - W2 (a missing bit does not void validity): first survived, then detected after `e_stale_validity_expires` was added.
+- **Single-mutant re-check:** after the final ASan run exposed a test-design fault in `e_reconcile_degraded_reader` (see Verification status), S24 was re-run against the corrected test and is still detected.
+- **Reconciliation notes can be suppressed.** While building the S10 test, a 200/s sensor-event flood exhausted the routine budget and suppressed the routine RECONCILED notes. The claims themselves are unaffected; only their notes are rate-limited. The test therefore uses a slower flap and asserts that nothing was suppressed.
+- The fresh-context review's test findings and the mutation work above also replaced a vacuous assertion in the stale-ACK scenario with positive checks.
+
+**Verification status of the final 5D code** (convention in CLAUDE.md "Verification strategy").
+
+Completed on the final code:
+
+| Check | Result |
+|---|---|
+| `make test` (plain, every suite) | rc 0 |
+| `make asan` (ASan/UBSan, every suite, time scale 3) | rc 0, 0 FAIL, 0 sanitizer reports (re-run after the test fix below) |
+| `memcheck-flog` (Valgrind, fallback log incl. critical class) | rc 0 |
+| `memcheck-ctl` (Valgrind, control codec and transport) | rc 0 |
+| `memcheck-recovery` (Valgrind, recovery policy) | rc 0 |
+| `memcheck` (Valgrind, smoke) | rc 0 |
+| comprehensive Slice 5 mutation campaign | 37/39 detected; S19 equivalent; V3 not deterministically verified (above) |
+| fresh-context review (general-purpose agent on Sonnet, slice-reviewer instructions) plus a focused re-review (`slice-reviewer`) | no confirmed defect; findings addressed above |
+
+- **The first final `make asan` run failed one assertion** in `e_reconcile_degraded_reader`, with no sanitizer report. The light sensor alternated fault and OK every 5 ms. That flood of routine SENSOR_OK events exhausted the routine log budget and suppressed the routine RECONCILED note the test reads. The claim logic was correct; the observation was lost.
+- **The test now samples every 200 ms × scale** and asserts that nothing was suppressed. It passes under plain and ASan, and S24 is still detected. `make asan` was then re-run in full on the final code: rc 0.
+
+**After the contract correction** (hub-side validity evidence; it changed the codec, the hub and the supervisor): `make test` rc 0; `make asan` rc 0 (0 FAIL, 0 sanitizer reports); `memcheck-ctl` rc 0; `memcheck-hub` rc 0.
+- `memcheck-flog`, `memcheck-recovery` and `memcheck` (smoke) ran before the correction. The fallback log and recovery modules did not change, and the smoke test does not use the changed paths.
+
+**Deferred to Slice 7:** the full multiprocess Valgrind run, `memcheck-supervisor`: every supervisor scenario with Valgrind tracing every child at time scale 8, over an hour.
+- **Last attempt:** run during 5D before the review fixes. It reported **zero memory errors across 230 Valgrind logs**, but **one timing assertion failed**: the drain-fairness "flood was real" check, because its naps were not scaled. The naps were scaled afterwards.
+- **What this is not:** that run covered earlier 5D code and did not pass, so it is **not** a passing Valgrind verification of the final 5D code.
+- **Last full pass:** the last complete `memcheck-supervisor` pass was on the S4.5C code (188 logs, no errors).
+
+**Remaining limitations** (not removed by 5D):
+- every fallback-log line is written and `fdatasync`ed synchronously (Pi latency unmeasured);
+- `fork` and `exec` in `oc_spawn_timed` and other system calls can block in the kernel; the waits are bounded, the latency is not;
+- a process stuck in the kernel stays KILL_PENDING indefinitely and is never replaced;
+- a flood keeps the supervisor's CPU busy while it drains (the protocol-violation policy ends sustained invalid traffic; valid-but-stale floods are only drained);
+- all timings are host measurements; none is Pi evidence.
+
+## 9l. S4 slice 6: orderly shutdown, parent death and process cleanup
+
+**Shutdown sequence** (`teardown`, `stop_group`, `wait_reaped` in `src/oc_role_supervisor.c`; it reuses the existing teardown, control channel and policies):
+1. **Stop the policies.** Every restart policy is stopped (`oc_rec_stop`) before anything else, so no exit during shutdown is counted or restarted. The pre-stop states are kept for the report.
+2. **Readers, then the hub:**
+   - SHUTDOWN (reason NORMAL, `grace_ms` = `--teardown-ms`, at most 60000) goes to each running child (`SHUTDOWN_SENT`, critical).
+   - The channel stays open and is drained during the grace, so final heartbeats and FATAL reports are read.
+   - A SHUTDOWN that cannot be sent falls back to control EOF, which the children also obey.
+   - Children already killed by the policy get no SHUTDOWN.
+3. **Wait** up to the grace, reaping as children exit. A second SIGTERM or SIGINT ends the grace at once (`SHUTDOWN_FORCED`).
+4. **Escalate.** A child still alive gets SIGKILL, which a SIGSTOPped process cannot ignore (`CHILD_KILLED reason=shutdown_grace_expired|second_signal`), then up to `OC_SPAWN_KILL_WAIT_MS`.
+5. **Report the rest.** A child still alive after that is `KILL_PENDING` and is left behind at exit. User space cannot always terminate a process stuck in the kernel, and the supervisor does not claim it did.
+6. **Outcome**, in SUPERVISOR_STOP and SUMMARY:
+   - `shutdown=clean`: every child exited by itself;
+   - `shutdown=forced`: some needed SIGKILL, and all were reaped;
+   - `shutdown=incomplete`: something was left KILL_PENDING. Exit code 4.
+
+   SUPERVISOR_STOP also gives `exited=`, `killed=` and `kill_pending=`. Owned descriptors (control channels, the signalfd, the log) are closed on every path, and no child is replaced during shutdown.
+
+**Draining and storage.**
+- Readers stop first, so the hub reads their BYEs.
+- The hub, stopped last, finishes its capture and closes the store (`finish_and_report`). In the test, a capture interrupted by SIGTERM still read back its records after reopen.
+- **Limitation (not changed in this slice):** datagrams a reader had queued **behind its BYE** are discarded by the hub by design (`oc_hub.h`, "Callbacks"). The data-plane end-of-stream issues DP-1 and DP-2 (section 10) are still separate regression work and are **not** bundled here. A reader's samples still in flight at its shutdown may therefore be lost; they are not counted as delivered.
+
+**Supervisor death.**
+- Children notice an unexpected supervisor death (including SIGKILL) by control EOF: the kernel closes the socketpair. Measured: real children were gone 0 ms after the supervisor's SIGKILL.
+- **New:** `oc_spawn` sets `PR_SET_PDEATHSIG(SIGTERM)` in the child, which survives exec, with a `getppid` check for a parent that died before the call. A child that is not reading its channel is therefore also stopped in an orderly way. Measured with a light proxy that never reads fd 3: 0 ms with the signal; it survived without it (red run).
+- **Orphaned process group.** If the supervisor leads its process group (as each test run does, and a service manager may arrange) and a child of it is **stopped** when the supervisor exits, the kernel sends SIGHUP followed by SIGCONT to the now-orphaned group (POSIX job control). That releases a stopped orphan, which then exits. A process truly blocked in the kernel is not released. This surfaced in testing: the simulated stuck child in `e_shutdown_incomplete_kill_pending` (SIGSTOP plus swallowed SIGKILLs) disappeared shortly after the supervisor exited. The test now asserts what the supervisor reports, and proves from the seam's record that both SIGKILLs were swallowed (the child was never killed); it does not assert the child's fate after the supervisor exits.
+- **Limitation:** a SIGSTOPped child cannot act on either signal until it is continued. Only a parent-death SIGKILL would remove it, and that would rule out an orderly stop (storage sync) for every other child.
+
+**The orphaned fake hub (investigated).** The 12-hour-old orphan found in 5D was a `hub_stubborn` fake hub: it ignores control EOF and SIGTERM by design. Its supervisor had been left running by an interrupted `test_supervisor`, which had no cleanup for the processes it forks: no process group, no parent-death signal, no signal handlers. When that supervisor eventually died, the stubborn hub outlived it. **Harness fix** (`tests/test_supervisor.c`):
+- Each supervisor run leads its own process group (`setpgid`), and fake proxies' real children inherit it.
+- Each run gets `PR_SET_PDEATHSIG(SIGTERM)`, so a SIGKILLed test runner leaves supervisors that tear their children down. Verified: the supervisor logged `SUPERVISOR_STOPPING reason=SIGTERM`, SIGKILLed the stubborn hub after its 20 s grace, and nothing of the run remained.
+- SIGTERM, SIGINT, SIGHUP, SIGALRM, SIGQUIT and `atexit` kill exactly the process groups of live runs, and nothing else. Verified: `timeout -s TERM` interrupted the full suite mid-scenario and 0 processes of the run remained.
+- After every run, the run's process group must drain within 3 s × scale. Otherwise the test fails (`leftover processes in the process group`) and the group is killed. Only a test that expects a stuck child (`expect_leftovers`, the KILL_PENDING case) opts out.
+- `tests/mp_harness.h` was checked and already safe: its children have `PR_SET_PDEATHSIG(SIGKILL)` and a parent check.
+
+**Tests** (fail-first: 23 failures across the new and changed scenarios):
+
+| Test | Shows |
+|---|---|
+| `e_orderly_shutdown` | SHUTDOWN to readers, their exits, then SHUTDOWN to the hub; all exit 0; the capture running at SIGTERM read back after reopen; `shutdown=clean exited=3`; nothing counted |
+| `e_sigterm_before_hub_ready` | first startup phase, silent hub: no reader spawned, hub SIGKILLed after the grace, `shutdown=forced` |
+| `e_sigterm_during_startup` (existing) | authorization phase |
+| `e_shutdown_escalates_stopped_children` | SIGSTOPped light and hub: SIGKILL after the 500 ms grace, reaped, about 1.0 s in total, `shutdown=forced killed=2` |
+| `e_second_signal_skips_grace` | a 20 s grace ended about 0.1 s after the second SIGTERM |
+| `e_shutdown_incomplete_kill_pending` | both SIGKILLs swallowed by the test seam: `KILL_PENDING`, `shutdown=incomplete kill_pending=1`, exit 4, the reader really left behind (then removed by the harness) |
+| `e_parent_death_children_exit` | supervisor SIGKILLed: real children and a deaf proxy gone; the run's group drained |
+| `e_shutdown_during_reader_recovery` | SIGTERM while a replacement waits for its ACK: nothing spawned, `shutdown=clean exited=2` |
+| `e_shutdown_no_restart`, `e_shutdown_during_hub_recovery` (existing) | backoff and hub recovery |
+
+- **Intentional expectation change:** `e_supervised_pipeline` now expects the children's CONTROL_STOP reason SHUTDOWN instead of CONTROL_EOF.
+- **Fake hubs** obey SHUTDOWN like real children; `hub_stubborn` still ignores it.
+- **Selective mutation check:** 5/5 detected: hub stopped before the readers, no SIGKILL escalation, second signal ignored, KILL_PENDING reported as clean, no parent-death signal.
+
+**Focused fresh-context review** (Slice 7, Sonnet `slice-reviewer`, read-only; scope: shutdown, parent death, descriptor ownership, the 5D validity correction): no CONFIRMED defect, no MAJOR finding.
+- **Fixed, with regression tests that were red against the committed Slice 6 code (run in a separate worktree):**
+  1. **The shutdown accounting could over-claim "clean".** Children were sampled per group, so a hub that died while the readers were stopping dropped out of the accounting. A non-zero exit also counted as "exited by itself".
+     - Every child is now sampled once, when teardown starts. A non-zero exit, or death from a signal the supervisor did not send, counts as `failed`.
+     - The outcome gains `unclean`. SUPERVISOR_STOP gains `failed=` (`e_shutdown_counts_abnormal_exit`).
+  2. **A live child whose control channel was already closed got no stop request** until the SIGKILL after the grace. It now gets SIGTERM as its stop request; dying of that SIGTERM counts as obeying (`e_shutdown_stop_request_without_channel`).
+     - That test is timing-dependent (the policy's 200 ms control-EOF grace can win). It reports an inconclusive run instead of failing.
+- **Found while verifying those fixes: truncated shutdown evidence.**
+  - A fallback-log line is at most `OC_FLOG_LINE_MAX` (512) bytes, prefix included. Adding `failed=` pushed SUPERVISOR_STOP over the limit, and its tail (`kill_pending=`, `failed=`) was cut to `...[trunc]`. Every shutdown-outcome check failed.
+  - In the committed Slice 6 code the line was already close to the limit, so long per-child values could have truncated it too.
+  - **Fixed:** the protocol counters (`id_rejects`, `rx_bad`, `hb_gaps`, `ack_unmatched`, `stale_events`, `reconciled`) moved to a separate critical line, SUPERVISOR_COUNTERS, written just before SUPERVISOR_STOP. SUPERVISOR_STOP now starts with the outcome (`exit=`, `shutdown=`, the counts), so an extreme value could only truncate its less critical tail. Realistic worst case: 498 of 512 bytes.
+  - **Tests:** the orderly-shutdown and invalid-traffic tests assert that neither line is truncated.
+- **Documented, not changed:**
+  - **The test harness's `kill(-pgid)`** can in theory hit a recycled process group in the short window after a run's supervisor is reaped. The risk is negligible with large pid spaces.
+  - **`group_drained` counts zombies**, so it could fail falsely in a container whose PID 1 does not reap.
+  - **Fatal signals early in a run.** A fatal signal before `live_add`, or before the supervisor blocks SIGTERM into its signalfd, is covered only by the parent-death signal. That would end the supervisor without an orderly teardown, which is acceptable for the harness.
+  - **A second signal cuts the hub's flush too.** It ends the grace for the hub as well, so the hub's capture flush can be cut short. That is the documented meaning of a second signal.
+
+**Verification** (convention in CLAUDE.md), on the final Slice 6 code:
+
+| Check | Result |
+|---|---|
+| `make test` | rc 0 |
+| `make asan` | rc 0, 0 FAIL, 0 sanitizer reports |
+| `memcheck-spawn` (the `oc_spawn` change) | rc 0 |
+| test processes or temporary run directories left after the suites | none |
+
+- **Two problems in the first final run**, fixed before the passing run:
+  - The ASan build rejected `(void)write(...)` in the new signal handler (`warn_unused_result` under fortification).
+  - The incomplete-shutdown test checked the stuck child's liveness after the supervisor exited. That check was racy and tested the simulation rather than the supervisor (see "Orphaned process group" above). It now uses the seam's record of both swallowed SIGKILLs and passed three repeated runs.
+- The full `memcheck-supervisor` remains scheduled for Slice 7.
+
+## 9m. S4 final verification (slice 7) and status
+
+**Scope.** Final verification and PR preparation only; no new features. Hardware checks, DP-1/DP-2 and the provisional decisions stay open (below).
+
+**Verification of the committed S4 code.**
+
+| Check | On | Result |
+|---|---|---|
+| `make test`, `make asan`, `memcheck-spawn` | Slice 6 code, committed unchanged as `18306bb` (every source and test file last modified before the passing run started) | all rc 0 (results retained, not re-run) |
+| `memcheck-supervisor` (all 54 supervisor scenarios, Valgrind tracing every child, time scale 8) | `18306bb`, clean working tree | rc 0, **298 Valgrind logs, 0 errors** |
+| focused fresh-context review (Sonnet `slice-reviewer`) | Slice 6 plus the 5D validity correction | no confirmed defect; 2 minor findings fixed (section 9l) |
+
+**Review fixes after `18306bb`.** They cover the shutdown accounting (`unclean`, `failed=`), the stop request for a child whose channel is closed, and the split of SUPERVISOR_STOP into SUPERVISOR_COUNTERS plus an outcome-first SUPERVISOR_STOP. They change only `src/oc_role_supervisor.c` (teardown and final report), its header comment and the supervisor tests, so the verification was targeted:
+
+| Check | Result |
+|---|---|
+| new regression tests, against the committed `18306bb` (separate worktree) | red (fail-first) |
+| `make test-supervisor` (all 56 scenarios, plain) | rc 0 |
+| `make asan-supervisor` | rc 0, 0 sanitizer reports |
+| Valgrind on the 7 `e_shutdown*` scenarios (time scale 8, every child traced) | 31 logs, 0 errors |
+| the timing-dependent closed-channel case | arose (conclusive) in all three runs |
+
+- **Not re-run:** the other suites (they do not use the supervisor), the full `memcheck-supervisor` (passed on `18306bb`; the fix does not touch memory ownership beyond one `kill` call and counters), and the mutation campaigns.
+
+**Status of S4** (issue #16), host-tested with SIMULATED input only:
+- spawn primitive (4.1);
+- fallback log (4.2), with the critical log class (5D);
+- control codec and transport (4.3, 4.4);
+- supervised roles and supervisor startup (4.4);
+- recovery policy (5A);
+- reader recovery (5B);
+- hub recovery and re-authorization (5C);
+- reconciliation and the protocol-failure policy (5D);
+- orderly shutdown and parent death (6).
+
+**Outstanding** (not claimed):
+- Raspberry Pi runs of every S4 target;
+- `fdatasync` latency on the SD card;
+- responsiveness during spawn and logging;
+- reader reconnect latency after a hub restart;
+- the Mechanism E comparison experiments (DESIGN.md §2);
+- the 48-hour soak, and long-run evidence archival (#43);
+- DP-1 and DP-2 (section 10);
+- partner review of every [REVIEW] item, in particular the control-channel byte layouts and the S4.5D hub heartbeat bits;
+- the supervisor's own restarter.
+
 ## 10. Open low-level review items
+
+**Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
+
+- **DP-1: POLLHUP is taken as EOF while datagrams are still queued.**
+  - *Affected:* `oc_ipc_recv` (`src/oc_ipc.c`, the `n == 0` branch), which returns `-EPIPE` when `poll` shows `POLLHUP`/`POLLERR`. `service_slot` (`src/oc_hub.c`) then calls `end_conn(..., OC_HUB_CLOSE_EOF)`.
+  - *Repro:*
+    1. On an `AF_UNIX SOCK_SEQPACKET` socketpair, wrap `sv[0]` in an `oc_ipc_conn` (`fd = sv[0]`, `open = true`).
+    2. From `sv[1]`, send a zero-length datagram, then a valid 28-byte SAMPLE, then `close(sv[1])`.
+    3. Call `oc_ipc_recv` on `sv[0]`.
+  - *Observed (Linux 6.18, WSL2):* `-EPIPE`, while `ioctl(SIOCINQ)` reports 28 bytes still queued. Only a misbehaving reader sends a zero-length datagram.
+  - *Remedy:* treat 0 as EOF only when `SIOCINQ` is also 0 (the rule `oc_ctl_msg` uses, section 9f).
+- **DP-2: the first `-ECONNRESET` ends the connection while datagrams are still queued.**
+  - *Affected:* `oc_ipc_recv` returns `-ECONNRESET`, and `service_slot` (`src/oc_hub.c`) calls `end_conn(..., OC_HUB_CLOSE_RESET)` without reading further.
+  - *Repro:*
+    1. Same setup as DP-1.
+    2. Send one datagram from `sv[0]` that `sv[1]` never reads.
+    3. Send a SAMPLE from `sv[1]`, then `close(sv[1])`.
+  - *Observed:* the first `oc_ipc_recv` returns `-ECONNRESET` with 28 bytes queued; a second call returns 0 and delivers the SAMPLE.
+  - *When it happens in practice:* whenever a reader dies (crash, `SIGKILL`) with hub data unread, for example a BYE.
+  - *Remedy:* on `-ECONNRESET`, record the reset and keep reading until EOF as defined in DP-1.
+
+The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`.
 
 `oc_sample` byte layout, enum values and envelope; `SOCK_SEQPACKET` and single-executable launch; reconnect backoff values; restart bounds and the supervisor's own restarter; fallback-log rotation; API signatures and `tick` cadence; batching parameters; on-disk layout and segment sizes; evidence and trace caps; build integration (test registration, POSIX feature macros).
