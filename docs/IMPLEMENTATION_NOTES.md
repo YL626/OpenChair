@@ -1446,3 +1446,110 @@ Decode checks every enum, reserved byte, pattern/flag consistency and method/out
 - Multiprocess F6: a real `EFBIG` leaves the result reported with `saved=0`, and sensing continues.
 
 **Limitations.** SIMULATED only. History scans the whole evidence stream, which is bounded by its cap. There is no offline history reader, because `oc_store` has no opener lock. There is no production trigger yet: it is an in-hub call for the S9 UI. Wall time is not stored (monotonic only; DESIGN treats wall time as untrusted). Per-attempt raw-sample persistence is deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11 and #41.
+
+## 19. Resume point (2026-12-02): branches, status and outstanding work
+
+**Software development is paused.** S8 (PiTFT display and buttons, #36) is deliberately paused until the physical display and buttons are installed and verified on the Pi. The next session starts with hardware:
+- installation and pinout verification;
+- PiTFT operation;
+- GPIO buttons;
+- coexistence of the PiTFT on SPI with the ADS1115 and VL6180X on I2C.
+
+No further software before that.
+
+**Branches and commits.**
+
+| Branch | Tip | Where | Content |
+|---|---|---|---|
+| `main` | `16afc6b` | origin | merged work up to M3 |
+| `YL626-S4-supervisor` | `48a89ae` | origin, PR #50 (open, no review) | S4 supervisor |
+| `YL626-S5-optical` | `6e9a19e` | origin, PR #52 (open, no review) | S5 optical |
+| `kacperm37-vl6180x-full` | `c9bf978` | origin, PR #32 (open, CHANGES_REQUESTED) | Kacper's VL6180X reader and `oc_position`; never modify |
+| `local/s6-base` | `1072a5c` | **local only, never pushed** | main `16afc6b` + merge S4 `48a89ae` (`f83e877`) + merge S5 `6e9a19e` (`d0fb8ea`) + merge #32 `c9bf978` (`1072a5c`); #32's notes section 9d renamed 9n here |
+| `YL626-S6-fusion` | `48956d6` | origin (development snapshot) | `0a43d3d` S6.1, `56a2317` transcript evidence, `48956d6` S6.2 |
+| `YL626-S7-lookup` | see `git log` (S7.2 `a35ba05`, then docs/transcript commits) | origin (development snapshot) | `9efe86d` S7.1, `a35ba05` S7.2 |
+
+The remote S6/S7 branches are snapshots, **not approval** of their dependencies: their history contains the unapproved PR #32 and the unmerged S4/S5. Open no S6/S7 PR from them. Once #32, #50 and #52 are approved and merged:
+1. Replay only the S6 commits onto main, then only the S7 commits: `git rebase --onto origin/main local/s6-base YL626-S6-fusion`, then the S7 commits onto the result.
+2. Confirm each diff contains only that slice.
+3. Run the full integrated regression (below).
+4. Open the S6 and then the S7 PR.
+
+If Kacper pushes #32 corrections first, inspect them, report any shared-API impact (`oc_position`, `oc_sample`), rebuild `local/s6-base`, replay, and rerun the targeted checks.
+
+**Status by slice.**
+- **S4, S5:** implemented and in PRs #50 and #52 awaiting review.
+- **S6 (#34):** host-side SIMULATED integration complete (sections 14-16); not hardware-verified, not LIVE-diagnosis complete.
+- **S7 (#35):** host-side SIMULATED integration complete (sections 17-18): registry, decision, result codec, storage, history, lifecycle.
+- **LIVE automatic diagnosis remains DISABLED.** `oc_dsess` refuses LIVE unless the definition is DOCUMENTED, its timing is VALIDATED and device calibration is validated, and nothing qualifies. Manual lookup (`oc_diag_manual`) is independent of any capture session.
+
+**Approvals outstanding (Kacper).**
+- **Shared interfaces:** `oc_sample` status 7 IO_ERR; `oc_position` API and defaults; the hub's use of `oc_position`.
+- **Storage format, provisional:** emitter values 3 (`OC_EMIT_HUB_DIAG`) and 4 (`OC_EMIT_MANUAL_ENTRY`); manual entry as kind SYSTEM with origin NONE; the 192-byte v1 `OC_REC_RESULT` payload (`include/oc_diag_fmt.h`).
+- **No oc_store changes:** no opener lock and no redesign without coordination.
+- **SHARK:** DOCUMENTED status for the transcription.
+
+**Controller: Dynamic Controls SHARK** (`docs/controllers/shark.md`).
+- **Registry:** `OC_CTRL_ID_SHARK`, table rev 1, PROPOSED, timing NONE.
+- **Scope:** power modules DK-PMA/PMB/PMC; candidate remotes DK-REMD01/11/21/31 and their B variants. The target is the red wrench-shaped fault indicator.
+- **Protocol:** one group of N short flashes, then a pause, repeating (GBK80262 Issue 7, s6.4 p.75).
+- **Codes**, all eleven verified by independent visual review of the Quick Start Guide Issue 1:
+
+  | Pattern | Category | Page |
+  |---|---|---|
+  | [1] | User | p.22 |
+  | [2] | Battery | p.22 |
+  | [3] | Motor 1 | p.23 |
+  | [4] | Motor 2 | p.23 |
+  | [5] | Park brake 1 | p.24 |
+  | [6] | Park brake 2 | p.24 |
+  | [7] | Remote | p.26 |
+  | [8] | Power module | p.26 |
+  | [9] | Communication | pp.26-27 |
+  | [10] | Unspecified controller fault | p.27 (printed "Internal fault"; GBK80262 prints "Unknown Fault") |
+  | [11] | Wrong remote | p.27 |
+
+- **Code 7** can also be a start-up safety check.
+- **Categories only:** sub-codes need manufacturer tools, and no repair advice is stored.
+- **Outstanding before any SHARK automatic diagnosis:**
+  - flash on-time, inter-flash gap, inter-cycle pause and their tolerances;
+  - a group-gap band (required by `oc_flash_cfg_check`);
+  - hardware/firmware applicability;
+  - optical isolation of the indicator (#38);
+  - Pi sampling accuracy (#11, #41);
+  - device position and optical calibration (#12, #38);
+  - team DOCUMENTED approval;
+  - then a timing evidence reference (PROVISIONAL, then VALIDATED).
+
+  Never fabricate any of these. Other controller families are future expansion only.
+
+**Hardware measurements outstanding [MEASURE].**
+- ADS1115/ALS-PT19 rate, gain, polarity, saturation and noise (#11).
+- VL6180X distances, placement thresholds and the 150 ms period (#12, PR #32).
+- Shared-I2C coexistence (#13).
+- Shroud geometry (#38).
+- Every fusion threshold: `max_arrival_age` 300 ms, `dist_max_gap` 400 ms, `optic_max_silence` 200 ms, drift 8 mm, guidance freshness 1 s.
+- Loaded-CPU timing on the Pi.
+
+**Known limitations kept open.**
+- DP-1/DP-2 (section 10): queued datagrams are lost at a reader's exit. They are not fixed. Fusion's correctness argument relies on per-source order plus SOURCE_DOWN (section 14).
+- History readback scans the whole evidence stream (bounded by its 64 MiB cap) and is not yet measured on the Pi. There is no offline reader, because `oc_store` has no opener lock.
+- Wall time is not stored.
+- Per-attempt raw-sample persistence is deferred; M3 capture mode and `light_probe` remain the raw-evidence tools for #11 and #41.
+- The F6 hub has no Valgrind verdict: its file-size limit truncates Valgrind's log. That path is covered by ASan.
+
+**Verification still required before integration PRs.** A full integrated regression on the merged base:
+- `make test`, `make asan`, `make memcheck`, including the S4 supervisor suites and `test_supervisor`, which were deliberately not run during S6/S7;
+- the multiprocess suites `test-fusion-mp`, `test-m3a`, `test-multiproc`, `test-live`, `test-ctl-child`;
+- a fresh-context review.
+
+**Remaining project work.**
+- S8 (#36), PiTFT and buttons: **paused until hardware is installed**.
+- S9 (#37): UI, manual entry via `oc_diag_manual`, history via `oc_diag_history`, the production start/cancel trigger as an in-hub `oc_dsess` call.
+- #51: lighting/quality guidance in the UI, from `FUSSTAT`/`oc_diag` guidance.
+- #39-#41: evaluations.
+- #42: integration, fault injection and freeze.
+- #43: the 48 h soak.
+- #44-#49: EVALUATION, as-built docs, prompt logs, reflections, submission and demo.
+
+**Transcripts.** Completed sessions are committed as separate evidence commits after `cmp` and a credential scan; the active session is refreshed but not committed until it ends (memory: slice-workflow-conventions). The current session `01f71c22-aff4-46fe-b833-7e66baebc087` was committed as a snapshot at the S7 stop point. Later turns of that session exist only in `~/.claude/projects/` until copied again.
