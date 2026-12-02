@@ -1,0 +1,385 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_smoke.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_smoke
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_sample.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_sample
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_light.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_light
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_i2c_linux.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=ioctl -o build/plain/test_i2c_linux
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc_msg.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/plain/test_ipc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub_seq.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_hub_seq
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=send -o build/plain/test_hub
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_backoff.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_backoff
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_role_args.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_role_args
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_fmt.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_capture_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_distance.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_distance
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_reader_backend.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_reader_backend
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_live.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc_live
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/distance_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/distance_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/light_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/light_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_store_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_kill.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store_kill
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+== test_cfg
+== test_invalid_input
+== test_clean_square
+== test_noise_spikes_jitter
+== test_spikes_without_median_are_pulses
+== test_ambient_ramp
+== test_ambient_step_stuck_high
+== test_led_on_too_long
+== test_low_contrast_and_constant
+== test_status_breaks
+== test_optical_saturation
+== test_optical_saturation_full
+== test_seq_gap_and_duplicate
+== test_seq_wrap
+== test_timestamp_breaks
+== test_no_edge_across_break_median_off
+== test_non_ok_run_is_not_dark
+== test_reset_on_identity_change
+== test_reset_restarts_seq_tracking
+== test_first_flash_after_long_dark
+== test_quality_view
+== test_stats
+== test_determinism
+== test_drift_alone_never_opens_gate
+== test_extreme_ramp_no_false_pulse
+== test_outlier_at_edge_conservative_bounds
+== test_ambient_flash_like_step_is_a_pulse
+test_pulse: all passed
+== test_config
+== test_invalid_push
+== test_clean_candidate_and_frozen
+== test_pattern_shapes
+== test_limits_exceeded
+== test_phase_offsets
+== test_partial_first_cycle_never_counts
+== test_noise_jitter_ambient
+== test_uncertainty_boundaries
+== test_conflict
+== test_missing_samples
+== test_invalid_statuses
+== test_identity
+== test_initial_binding_is_not_a_change
+== test_undersampling_runtime
+== test_aliasing_limitation_pinned
+== test_timeouts
+== test_tick_never_establishes_darkness
+== test_new_attempt_after_verdict
+== test_provenance
+== test_quality_low_contrast
+== test_precedence
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_flash) = 864
+test_flash: all passed
+./build/plain/test_smoke
+smoke tests passed
+./build/plain/test_sample
+== test_constants
+== test_sample_golden_encode
+== test_sample_golden_decode
+== test_sample_roundtrip_all_valid_enums
+== test_sample_boundaries
+== test_sample_signed_value_bytes
+== test_sample_encode_rejects_invalid
+== test_sample_validate
+== test_sample_encode_args_and_capacity
+== test_sample_decode_rejects
+== test_sample_decode_lengths_and_args
+== test_header_golden
+== test_header_little_endian_length
+== test_header_encode_rejects
+== test_header_decode_rejects
+== test_msg_sample_golden
+== test_msg_sample_encode_errors
+== test_msg_sample_decode_rejects
+== test_no_fabricated_reading_on_error
+test_sample: all passed
+./build/plain/test_light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+./build/plain/test_i2c_linux
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+./build/plain/test_ipc_msg
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+./build/plain/test_ipc
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+test_ipc: all passed
+./build/plain/test_hub_seq
+== test_in_order_from_zero
+== test_first_nonzero_is_prefix_not_loss
+== test_gaps
+== test_rejects_do_not_advance
+== test_wraparound
+== test_half_range_boundary
+== test_timestamps
+== test_timestamp_on_gap_sample
+== test_reset_clears_everything
+== test_null_and_consistency
+== test_randomized_against_model
+test_hub_seq: all passed
+./build/plain/test_hub
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 100 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: all passed
+./build/plain/test_backoff
+test_backoff: all passed
+./build/plain/test_role_args
+test_role_args: all passed
+./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-ZwBMiX
+  T1 elapsed=1601 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=295108 light=295101 distance=295109 (harness=295100)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=201 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=926 sent=263 bp_drop=43 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 43
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 100 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 295101, inst 7; reader attempted 946->986 unsent_disc 620->640; hub last_seq 945->985 lost 43->63 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=182 frozen; light accepted 323 -> 424; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=424 attempted=1107 (bp_drop=43 unsent_disc=640) | hub accepted=424 lost=63 unobs=620
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 264 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+./build/plain/test_capture_fmt
+test_capture_fmt: all passed
+./build/plain/test_capture
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_open_failure_is_honest
+== test_flags_str
+test_capture: all passed
+./build/plain/test_capture_faults
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+test_capture_faults: all passed
+./build/plain/test_distance
+== test_init_validates_before_hardware
+== test_setup_fresh_device
+== test_setup_not_fresh
+== test_setup_wrong_model_id
+== test_setup_bus_errors_pass_through
+== test_range_transactions
+== test_range_uses_configured_address
+== test_range_waits_for_new_sample
+== test_no_duplicate_samples
+== test_stale_result_is_not_returned
+== test_range_error_code_is_reported
+== test_range_timeout_never_completes
+== test_range_timeout_device_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_range_bus_errors_pass_through_each_step
+== test_range_clock_failure_stops_before_bus
+== test_status_mapping
+== test_distance_init_validation
+== test_distance_ok_sample
+== test_distance_range_error
+== test_distance_failures_map_and_zero_value
+== test_distance_seq_counts_attempts
+== test_distance_unplug_and_replug_recovers
+== test_distance_origin_fixed_at_init
+== test_distance_clock_failure_is_not_fabricated
+== test_distance_samples_survive_the_wire
+test_distance: all passed
+./build/plain/test_reader_backend
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+timeout 300 ./build/plain/test_multiproc_live
+== L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+openchair: reader light: HELLO rejected permanently (BAD_ORIGIN)
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-DaQB7X
+PASS L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+== L2 LIVE reader with a missing I2C device refuses to run
+openchair: reader light: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+openchair: reader distance: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+PASS L2 LIVE reader with a missing I2C device refuses to run
+== L3 LIVE reader on a file that is not an I2C adapter refuses to run
+openchair: reader light: cannot open the LIVE input /dev/null: Inappropriate ioctl for device
+PASS L3 LIVE reader on a file that is not an I2C adapter refuses to run
+== L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+PASS L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+== L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+  L5 light: next_seq 22 -> 65, hub accepted 30 -> 60, reconn=1 lost=11
+PASS L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+== L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+[capture dir /tmp/oc-s3c-cap-w86HDA]
+  L6 CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=2000 have_seq=1 first_store_seq=0 last_store_seq=403 appended=404 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=404 uncertain=0 durable_seq=403 finish_ms=1
+PASS L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+test_multiproc_live: 6/6 scenarios passed, 0 failed check(s) [SIMULATED]
