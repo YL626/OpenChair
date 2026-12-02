@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED), orderly shutdown with SHUTDOWN and bounded escalation, parent-death handling and test-harness process cleanup (S4 slice 6, section 9l; host-tested, SIMULATED). The S5 optical analysis (sections 11-12; host-tested, synthetic only). Not implemented: storage integration beyond the M3-A capture, hub integration of the S5 optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor; completed in section 9n), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED), orderly shutdown with SHUTDOWN and bounded escalation, parent-death handling and test-harness process cleanup (S4 slice 6, section 9l; host-tested, SIMULATED). The S5 optical analysis (sections 11-12; host-tested, synthetic only). Not implemented: storage integration beyond the M3-A capture, hub integration of the S5 optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -1124,6 +1124,27 @@ Completed on the final code:
 - DP-1 and DP-2 (section 10);
 - partner review of every [REVIEW] item, in particular the control-channel byte layouts and the S4.5D hub heartbeat bits;
 - the supervisor's own restarter.
+
+## 9n. VL6180X reader completed; `oc_position` placement gate (Kacper; awaiting Alan's review)
+
+Details are in `docs/vl6180x.md`. In summary:
+
+- **Driver.** Setup writes and reads back every ranging setting the driver relies on, including max convergence, 1x scaling and interleaved mode off; a mismatch is `-EPROTO`, which becomes IO_ERR.
+- **Silent-reset check.** Each attempt on a set-up device first reads `SYSTEM__FRESH_OUT_OF_RESET`, so a reset without a failed transfer is detected.
+- **Chip faults.** Range codes 1–5 force re-setup. They stay RANGE_ERR with the raw byte in `aux`, so the `oc_sample` contract is unchanged.
+- **Offset calibration.** Optional, defaulting to the factory value, so `OC_VL6180X_CFG_DEFAULT` behaves as before. `distance_probe --calibrate` suggests an offset.
+- **Adapter counters.** `oc_distance_get_stats` exposes them.
+- **No change to Alan-owned files.**
+
+**`oc_position` [REVIEW: Alan].** A pure verdict over distance samples:
+- verdicts: UNAVAILABLE, FAULT, NO_TARGET, SETTLING, OUT_OF_RANGE, MOVING, STABLE;
+- the window is emptied by non-OK samples, seq breaks and backwards time;
+- the verdict's origin is LIVE only if the whole window is LIVE.
+
+It is the distance-side half of "a capture is accepted only while the distance stream shows the reader in range and stable" (DESIGN.md §1). It is **not called by the hub**: using it in fusion, and choosing which verdicts reject a capture, is Alan's decision (DESIGN.md §7). Thresholds are **[MEASURE]**.
+
+**Host-tested only.** The original single-shot driver ran LIVE in the 2026-10-30 M3 demo (seen in a video; raw logs not yet committed). The additions above have not run on hardware.
+
 
 ## 10. Open low-level review items
 
