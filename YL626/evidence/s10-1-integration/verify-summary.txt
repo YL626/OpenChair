@@ -1,0 +1,11 @@
+test-supervisor exit=0 secs=155
+test-ctl-child exit=0 secs=5
+asan-roles exit=0 secs=4
+asan-ui exit=0 secs=2
+asan-ui-mp exit=0 secs=26
+asan-ctl-child exit=0 secs=6
+asan-supervisor exit=0 secs=247
+memcheck-ui exit=0 secs=2
+memcheck-ui-mp exit=0 secs=30
+memcheck-supervisor-sui exit=0 secs=21
+DONE

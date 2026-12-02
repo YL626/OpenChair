@@ -18,6 +18,13 @@
  * stop when the supervisor dies ("Supervisor death"). Not here: the
  * supervisor's own restarter (DESIGN.md [REVIEW]).
  *
+ * S10.1 (#42): --store-dir and --ui/--ui-in/--ui-out are passed unchanged to
+ * every hub instance (the argv is built per spawn), so a replacement hub gets
+ * the same store and UI. The hub opens the UI endpoints itself; no child ever
+ * uses the supervisor's inherited stdio for the UI. A replacement opens the
+ * store only after the previous hub was reaped (oc_recovery: SPAWN only after
+ * the reap; a KILL_PENDING hub is never replaced).
+ *
  * ---- Startup sequence (each step has a CLOCK_MONOTONIC deadline) ----
  *  1. Draw a nonzero random 64-bit session id (getrandom). Allocate the
  *     reader instances (light, distance) and then the hub's from a per-session
@@ -191,6 +198,14 @@ struct oc_sup_opts {
     /* S4.5B reader recovery policy (oc_recovery.h); 0 = the policy default.
      * [REVIEW] tuning values; the tests shorten them. */
     uint32_t restart_backoff_ms, restart_backoff_cap_ms, restart_grace_ms, restart_ready_ms;
+    /* S10.1 (#42): forwarded unchanged to every hub instance (so they survive
+     * hub recovery). store_dir: the hub's result store (excludes capture_dir).
+     * ui: enum oc_ui_kind; with a UI, ui_in and ui_out are required: the hub
+     * opens these dedicated endpoints itself and never uses the supervisor's
+     * inherited stdio for the UI. */
+    const char *store_dir;
+    uint8_t ui;
+    const char *ui_in, *ui_out;
 };
 
 /* Parses `openchair --role supervisor ...`. 0 or -EINVAL with a message. */

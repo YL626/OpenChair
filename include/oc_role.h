@@ -50,6 +50,13 @@
  * exclusive with --capture-dir (one store per hub process).
  * --fusion-test-attempts N repeats the test attempt N times.
  *
+ * S10.1 (hub, #42): --ui cli|cli3 runs the text UI on stdin/stderr, or with
+ * --ui-in FIFO --ui-out FIFO on dedicated endpoints the hub opens itself
+ * (nonblocking, close-on-exec, its own open file description; FIFOs only).
+ * Under --supervised the endpoints are required: the supervisor's inherited
+ * stdio is never the UI. Both paths are absolute, distinct and outside the
+ * runtime directory; --ui excludes --capture-dir and --fusion-test-begin-ms.
+ *
  * Capture mode (hub only, --capture-dir): see oc_capture.h. The capture
  * directory holds persistent evidence and must be separate from the runtime
  * (socket) directory, which test code deletes. */
@@ -121,6 +128,10 @@ struct oc_role_opts {
     const char *store_dir;           /* NULL = results are shown but not stored */
     /* S9.2: hub user interface; OFF = headless (default) */
     uint8_t ui;                      /* enum oc_ui_kind */
+    /* S10.1 (#42): dedicated UI endpoints the hub opens itself (FIFOs). Required
+     * with --ui under --supervised; optional otherwise (stdin/stderr then). */
+    const char *ui_in;               /* NULL = stdin; absolute */
+    const char *ui_out;              /* NULL = stderr; absolute */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

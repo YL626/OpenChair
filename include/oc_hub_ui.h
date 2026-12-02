@@ -10,13 +10,14 @@
  *
  * CLI mode (--ui cli / cli3), the only front end until the PiTFT backend
  * exists:
- *   input   bytes from a nonblocking descriptor (stdin): u/k = UP, d/j = DOWN,
+ *   input   bytes from a nonblocking descriptor (stdin, or since S10.1 the
+ *           hub's own --ui-in FIFO): u/k = UP, d/j = DOWN,
  *           b/h = BACK, e/l = ENTER; whitespace ignored; anything else, and b
  *           in three-button mode, is counted and ignored. At most
  *           OC_HUB_UI_READ_MAX bytes are read per pass. EOF or a read error
  *           is an input failure: oc_app cancels any capture and the UI goes
  *           headless; the descriptor leaves the poll set.
- *   output  on its OWN descriptor (the hub uses stderr), never the hub's
+ *   output  on its OWN descriptor (stderr, or the hub's own --ui-out FIFO), never the hub's
  *           report channel: each changed row as one line
  *             SCREEN f=<frame> r=<row> |<text>| <attr map>
  *           followed by SCREEN_END f=<frame>, through a private nonblocking
@@ -55,6 +56,17 @@ enum oc_hub_ui_mode : uint8_t { OC_HUB_UI_OFF = 0, OC_HUB_UI_CLI, OC_HUB_UI_CLI3
 #define OC_HUB_UI_READ_MAX 64u
 #define OC_HUB_UI_REFRESH_NS 250000000ull   /* live status redraw cadence */
 #define OC_HUB_UI_DEBOUNCE_NS 1000000ull    /* oc_input config; CLI keys are injected */
+/* S10.1: stale input. Bytes already pending on the input when init runs were
+ * typed against no screen of this process (e.g. while a previous hub was
+ * down): init reads and discards at most OC_HUB_UI_DISCARD_MAX of them. If
+ * more remain, `discarding` stays set and each later pass discards at most
+ * OC_HUB_UI_DISCARD_PASS bytes (reading even without a readiness hint) until a
+ * read finds the input empty (EAGAIN). Keys are accepted only after that, so
+ * continuous input can delay navigation but never init, the hub's READY or a
+ * loop pass. EOF or a read error while discarding ends the discard and takes
+ * the normal input-failure path. */
+#define OC_HUB_UI_DISCARD_MAX 4096u
+#define OC_HUB_UI_DISCARD_PASS 256u
 
 struct oc_hub_ui_ops {
     void *ctx;
@@ -83,6 +95,8 @@ struct oc_hub_ui_cfg {
 
 struct oc_hub_ui_stats {
     uint64_t passes, keys, keys_ignored, cmds, screen_lines, screen_dropped, resyncs, frames;
+    uint64_t stale_discarded;            /* S10.1: pending input bytes discarded, never keys */
+    bool discard_capped;                 /* init hit OC_HUB_UI_DISCARD_MAX */
     bool in_eof;
     int in_err;                          /* read errno (negative), 0 none */
     int out_err;                         /* fatal SCREEN write error, 0 none */
@@ -99,6 +113,7 @@ struct oc_hub_ui {
     int in_flags_orig;
     bool active;                         /* init succeeded; close restores the flags once */
     bool in_open;
+    bool discarding;                     /* S10.1: stale input still being discarded */
     bool resync;
     uint64_t next_resync_ns;             /* full-screen resend at most every OC_HUB_UI_REFRESH_NS */
     bool fail_reported;

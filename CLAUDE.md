@@ -878,9 +878,12 @@ verification, limitations, remaining work). In short:
   After #32/#50/#52 merge: replay S6..S9 commits onto main in order, full
   integrated regression, then retarget the drafts.
 
-- MANDATORY before feature freeze: supervisor forwarding of --ui/--store-dir (#42)
-  and supervised operation of the UI and result store. Until then the device is
-  NOT integrated (the supervised hub is headless; --ui is refused under it).
+- S10.1 (#42, IMPLEMENTATION_NOTES section 24, branch YL626-S10-integration on S9,
+  uncommitted at stop): the supervisor forwards --store-dir and --ui/--ui-in/--ui-out
+  to every hub instance; the hub opens dedicated FIFO UI endpoints itself and discards
+  stale input after recovery. Host-tested only; the device is integrated host-side,
+  not physically (no PiTFT/GPIO backend). Next roadmap slices (approved as roadmap
+  only): DP-1/DP-2 + -O2, Mechanism E tooling, soak automation, baseline, accuracy.
 
 - Not implemented: PiTFT display backend/font and GPIO button backend.
 - SHARK (docs/controllers/shark.md) is PROPOSED: DOCUMENTED approval, timing

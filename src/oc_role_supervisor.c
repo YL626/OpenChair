@@ -58,7 +58,8 @@ static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
 
 enum sopt {
     S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
-    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY, S_COUNT
+    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY,
+    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_COUNT
 };
 
 static const struct {
@@ -88,6 +89,10 @@ static const struct {
     {"--restart-backoff-cap-ms", true, S_RBCAP, 10, 600000},
     {"--restart-grace-ms", true, S_RGRACE, 100, 600000},
     {"--restart-ready-ms", true, S_RREADY, 100, 600000},
+    {"--store-dir", true, S_STORE, 0, 0},     /* S10.1 (#42): forwarded to every hub instance */
+    {"--ui", true, S_UI, 0, 0},
+    {"--ui-in", true, S_UI_IN, 0, 0},
+    {"--ui-out", true, S_UI_OUT, 0, 0},
 };
 
 int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
@@ -139,14 +144,31 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
                 return sfail(err, errcap, "--simulate conflicts with --input live", nullptr);
             o->input = OC_INPUT_SIM;
             break;
+        case S_UI:
+            if (strcmp(v, "cli") == 0)
+                o->ui = OC_UI_CLI;
+            else if (strcmp(v, "cli3") == 0)
+                o->ui = OC_UI_CLI3;
+            else
+                return sfail(err, errcap, "--ui must be cli or cli3", v);
+            break;
         case S_RUNTIME:
         case S_LOG:
         case S_CAP_DIR:
         case S_I2C:
         case S_EXE:
+        case S_STORE:
+        case S_UI_IN:
+        case S_UI_OUT:
             if (v[0] != '/')
                 return sfail(err, errcap, "path must be absolute", argv[i - 1]);
-            if (id == S_RUNTIME)
+            if (id == S_STORE)
+                o->store_dir = v;
+            else if (id == S_UI_IN)
+                o->ui_in = v;
+            else if (id == S_UI_OUT)
+                o->ui_out = v;
+            else if (id == S_RUNTIME)
                 o->runtime_dir = v;
             else if (id == S_LOG)
                 o->log_dir = v;
@@ -199,6 +221,30 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
         return sfail(err, errcap, "--log-dir must be separate from --runtime-dir", o->log_dir);
     if (o->capture_dir != nullptr && oc_role_paths_overlap(o->capture_dir, o->runtime_dir))
         return sfail(err, errcap, "--capture-dir must be separate from --runtime-dir", o->capture_dir);
+    /* S10.1 (#42): the same rules the hub applies, checked here so a bad
+     * configuration fails at once instead of as a hub restart loop. */
+    if (o->store_dir != nullptr) {
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--store-dir and --capture-dir are mutually exclusive (one store per hub)",
+                         nullptr);
+        if (oc_role_paths_overlap(o->store_dir, o->runtime_dir) || oc_role_paths_overlap(o->store_dir, o->log_dir))
+            return sfail(err, errcap, "--store-dir must be separate from --runtime-dir and --log-dir",
+                         o->store_dir);
+    }
+    if ((o->ui_in != nullptr || o->ui_out != nullptr) && o->ui == OC_UI_OFF)
+        return sfail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
+    if (o->ui != OC_UI_OFF) {
+        if (o->ui_in == nullptr || o->ui_out == nullptr)
+            return sfail(err, errcap,
+                         "--ui requires --ui-in and --ui-out (dedicated endpoints the hub opens; the "
+                         "supervisor's stdio is never the UI)", nullptr);
+        if (oc_role_paths_overlap(o->ui_in, o->ui_out))
+            return sfail(err, errcap, "--ui-in and --ui-out must be different endpoints", o->ui_in);
+        if (oc_role_paths_overlap(o->ui_in, o->runtime_dir) || oc_role_paths_overlap(o->ui_out, o->runtime_dir))
+            return sfail(err, errcap, "UI endpoints must be outside --runtime-dir", nullptr);
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--ui excludes --capture-dir (the UI owns the capture session)", nullptr);
+    }
     return 0;
 }
 
@@ -212,8 +258,9 @@ static void sup_usage(FILE *out)
           "                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]\n"
           "                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]\n"
           "                 [--restart-grace-ms N] [--restart-ready-ms N]\n"
-          "Starts and supervises the hub and both readers; restarts a failed reader\n"
-          "(S4 slice 5B; no hub restart yet).\n",
+          "                 [--store-dir DIR] [--ui cli|cli3 --ui-in FIFO --ui-out FIFO]\n"
+          "Starts and supervises the hub and both readers and restarts a failed child.\n"
+          "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n",
           out);
 }
 
@@ -442,6 +489,18 @@ static int spawn_child(struct sup *s, enum cid id)
                           "--heartbeat-ms", hb, "--stat-ms", "0"};
     int n = 16;
     char cms[12], carm[12];
+    if (id == C_HUB && s->o->store_dir != nullptr) {
+        av[n++] = "--store-dir";
+        av[n++] = s->o->store_dir;
+    }
+    if (id == C_HUB && s->o->ui != OC_UI_OFF) {
+        av[n++] = "--ui";
+        av[n++] = s->o->ui == OC_UI_CLI3 ? "cli3" : "cli";
+        av[n++] = "--ui-in";
+        av[n++] = s->o->ui_in;
+        av[n++] = "--ui-out";
+        av[n++] = s->o->ui_out;
+    }
     if (id == C_HUB && s->o->capture_dir != nullptr) {
         av[n++] = "--capture-dir";
         av[n++] = s->o->capture_dir;
@@ -460,6 +519,8 @@ static int spawn_child(struct sup *s, enum cid id)
         av[n++] = "--i2c-dev";
         av[n++] = s->o->i2c_dev;
     }
+    /* Hub: base 16 + store 2 + ui 6 (capture 6 excludes both); reader: base 16 + i2c 2. */
+    static_assert(16 + 2 + 6 + 1 <= 32, "child argv bound");
     av[n] = nullptr;
 
     struct oc_spawn_result res;
@@ -1887,8 +1948,10 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
             s->exe[n] = '\0';
         }
     }
-    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false, "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u",
-          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms);
+    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false,
+          "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u store=%d ui=%s",
+          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms, o->store_dir != nullptr,
+          o->ui == OC_UI_CLI3 ? "cli3" : o->ui == OC_UI_CLI ? "cli" : "off");
 
     /* Reader identities first, then the hub's. */
     s->next_instance = 1;
@@ -1899,7 +1962,7 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     logev(s, "INSTANCES", nullptr, nullptr, false, "light=%u distance=%u hub=%u", s->c[C_LIGHT].instance,
           s->c[C_DIST].instance, s->c[C_HUB].instance);
 
-    s->storage = o->capture_dir != nullptr ? STG_UNKNOWN : STG_NA;
+    s->storage = o->capture_dir != nullptr || o->store_dir != nullptr ? STG_UNKNOWN : STG_NA;
     if (spawn_child(s, C_HUB) != 0) {
         fail_startup(s, "spawn_hub_failed");
     } else {

@@ -1,0 +1,6 @@
+== e_parse
+FAIL tests/test_supervisor.c:2620: rc == 0 && o.store_dir != NULL && strcmp(o.store_dir, "/tmp/st") == 0 && o.ui == OC_UI_CLI && strcmp(o.ui_in, "/tmp/u/k") == 0 && strcmp(o.ui_out, "/tmp/u/s") == 0
+FAIL tests/test_supervisor.c:2623: rc == 0 && o.ui == OC_UI_CLI3 && o.store_dir == NULL
+FAIL tests/test_supervisor.c:2625: rc == 0 && o.ui == OC_UI_OFF
+test_supervisor: 3 check(s) failed; artifacts kept in /tmp/oc-sup-hKLIna
+exit=1

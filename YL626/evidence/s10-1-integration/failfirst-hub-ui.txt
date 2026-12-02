@@ -1,0 +1,23 @@
+== test_init_checks
+== test_keys_and_three_button
+== test_output_backpressure
+== test_consumer_gone_during_capture
+== test_input_eof_during_capture
+== test_cancel_identity
+== test_begin_failure
+== test_results_exactly_once
+== test_stale_input_discarded
+FAIL tests/test_hub_ui.c:431: R.u.st.stale_discarded == 8 && !R.u.st.discard_capped && !R.u.discarding
+FAIL tests/test_hub_ui.c:434: R.u.st.keys == 0 && R.u.st.keys_ignored == 0
+FAIL tests/test_hub_ui.c:435: R.u.app.screen == OC_SCR_MAIN && R.u.app.list.cursor == 0 && shown("> Diagnose")
+FAIL tests/test_hub_ui.c:438: R.u.st.keys == 1 && R.u.app.list.cursor == 1
+== test_stale_input_bounded
+FAIL tests/test_hub_ui.c:450: R.u.st.stale_discarded == OC_HUB_UI_DISCARD_MAX && R.u.st.discard_capped && R.u.discarding
+FAIL tests/test_hub_ui.c:456: !R.u.discarding && passes > 1
+FAIL tests/test_hub_ui.c:457: R.u.st.stale_discarded == sizeof big
+FAIL tests/test_hub_ui.c:460: R.u.st.keys == 1 && R.u.app.list.cursor == 1
+== test_stale_input_then_eof
+FAIL tests/test_hub_ui.c:468: R.u.st.stale_discarded == 3
+FAIL tests/test_hub_ui.c:471: pass(true) == -ENODATA && R.u.st.in_eof && R.u.st.keys == 0
+test_hub_ui: 10 failure(s) [SIMULATED, host-only]
+exit=1

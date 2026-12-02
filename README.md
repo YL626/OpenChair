@@ -142,6 +142,24 @@ openchair --role help        # full option list, including the testing controls
 - Each process prints `key=value` lines on stdout: `READY`, `STAT`/`SRC`, `EVENT`, `SUMMARY`. `READY` and `SUMMARY` are delivered with a bounded retry and a failure to deliver them makes the process exit 4; routine lines are dropped (and counted) rather than queued if the reader of the pipe is slow. A process killed with SIGKILL writes no `SUMMARY`.
 - Exit codes: 0 clean, 2 usage, 3 configuration or permanent HELLO rejection, 4 runtime failure.
 
+### Supervised application (S10.1, #42; SIMULATED, host-tested only)
+
+The supervisor starts the hub and both readers and restarts any that fail (S4). Since S10.1 it also passes the result store and the text UI to every hub instance, including replacements:
+
+```
+mkfifo /path/ui-keys /path/ui-screen            # dedicated UI endpoints (FIFOs)
+cat /path/ui-screen &                           # a screen consumer must exist first
+openchair --role supervisor --input sim --runtime-dir RT --log-dir LOG \
+          --store-dir STORE --ui cli --ui-in /path/ui-keys --ui-out /path/ui-screen
+exec 3<>/path/ui-keys; printf 'e' >&3            # keys: u/d/b/e (k/j/h/l); cli3 has no b
+```
+
+- `--ui` under the supervisor requires `--ui-in` and `--ui-out`. The hub opens them itself (nonblocking, close-on-exec, its own file description), so the supervisor's terminal or pipes never become nonblocking and no other process holds them. Only FIFOs are accepted until the PiTFT/GPIO backends exist (hardware-dependent).
+- If an endpoint cannot be opened (e.g. no screen reader: `ENXIO`) or the screen consumer goes away, the hub logs `UI_FAIL`, runs headless and keeps sensing; the supervisor sees no failure.
+- A replacement hub discards input that was queued while no hub was running (`UI_START ... stale=N`) and starts idle at the main menu; it reopens and recovers the same `--store-dir` only after the old hub was reaped, and History still lists earlier results.
+- `--store-dir` excludes `--capture-dir`; store and UI paths must be outside `--runtime-dir` (and the store outside `--log-dir`). Automatic LIVE diagnosis stays disabled.
+- Tests: `make test-supervisor` (scenarios `e_sui_*`; `OC_TEST_ONLY=e_sui` runs just these) and `make test-ctl-child` (`s_hub_ui_live_disabled`).
+
 ### M3-A capture mode (SIMULATED, software-only)
 
 `openchair --role hub ... --capture-dir DIR [--capture-ms N]` persists the samples the hub accepts from both readers (a source that is silent for longer than `--capture-fresh-ms` inside the window fails the capture) into `oc_store`'s trace stream during a bounded window (default 60 s, hard maximum 600 s), then syncs, reads them back, closes, reopens and reads back again, and prints `CAPRESULT`/`CAPSRC`/`CAPRB`/`CAPSTORE`/`CAPLAT` lines (`PASS` or `FAIL` with named flags). `STORE_RECOVER` reports what recovery found when the store was opened.

@@ -499,11 +499,59 @@ static void test_ui_options(void)
     PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
           "--session-id", "5", "--ui", "cli");
     CHECK(rc == 0 && o.ui == OC_UI_CLI);                               /* oc_dsess still refuses LIVE capture */
-    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
-          "5", "--instance", "1", "--ui", "cli");
-    CHECK(rc == -EINVAL && strstr(err, "#42") != nullptr);             /* forwarding deferred */
     PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
           "--instance", "1", "--ui", "cli");
+    CHECK(rc == -EINVAL);                                              /* hub only */
+}
+
+/* S10.1 (#42): dedicated UI endpoints, required under the supervisor. */
+static void test_ui_endpoints(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+#define SUP(...) PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", \
+                       "--session-id", "5", "--instance", "1", __VA_ARGS__)
+#define UNS(...) PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", \
+                       "/tmp/x", "--session-id", "5", __VA_ARGS__)
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI && o.ui_in != nullptr && strcmp(o.ui_in, "/tmp/ui/keys") == 0 &&
+          o.ui_out != nullptr && strcmp(o.ui_out, "/tmp/ui/screen") == 0);
+    SUP("--ui", "cli3", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen", "--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI3 && o.store_dir != nullptr);
+    SUP("--ui", "cli");                                                /* never the inherited stdio */
+    CHECK(rc == -EINVAL && strstr(err, "--ui-in") != nullptr);
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "cli", "--ui-out", "/tmp/ui/screen");
+    CHECK(rc == -EINVAL);
+    SUP("--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen");      /* endpoints need --ui */
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "cli", "--ui-in", "ui/keys", "--ui-out", "/tmp/ui/screen");
+    CHECK(rc == -EINVAL);                                              /* absolute only */
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "screen");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/k", "--ui-out", "/tmp/ui//k/");
+    CHECK(rc == -EINVAL);                                              /* one endpoint, two roles */
+    SUP("--ui", "cli", "--ui-in", "/tmp/x/keys", "--ui-out", "/tmp/ui/screen");
+    CHECK(rc == -EINVAL);                                              /* not in the runtime dir */
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/x/screen");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen", "--ui-in", "/tmp/k2");
+    CHECK(rc == -EINVAL);                                              /* duplicate */
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen", "--capture-dir", "/tmp/c");
+    CHECK(rc == -EINVAL);                                              /* the UI owns the session */
+    /* Unsupervised: endpoints optional (stdin/stderr otherwise), same rules when given. */
+    UNS("--ui", "cli");
+    CHECK(rc == 0 && o.ui_in == nullptr && o.ui_out == nullptr);
+    UNS("--ui", "cli", "--ui-in", "/tmp/ui/keys", "--ui-out", "/tmp/ui/screen");
+    CHECK(rc == 0 && o.ui_in != nullptr && o.ui_out != nullptr);
+    UNS("--ui", "cli", "--ui-in", "/tmp/ui/keys");
+    CHECK(rc == -EINVAL);                                              /* both or neither */
+#undef SUP
+#undef UNS
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--ui-in", "/tmp/ui/keys");
     CHECK(rc == -EINVAL);                                              /* hub only */
 }
 
@@ -521,6 +569,7 @@ int main(void)
     test_fusion_options();
     test_store_options();
     test_ui_options();
+    test_ui_endpoints();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

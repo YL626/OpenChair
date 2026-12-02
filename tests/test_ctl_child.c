@@ -45,6 +45,7 @@ static int failures;
 static unsigned g_scale = 1;
 static char g_dir[64], g_cap[64], g_out[128];
 static int g_saved_stdout = -1;
+static const char *g_input = "sim";      /* S10.1: the LIVE-hub UI scenario sets "live" */
 
 #define CHECK(cond)                                                         \
     do {                                                                    \
@@ -133,7 +134,7 @@ static bool spawn_kid(struct kid *k, const char *name, const char *role, uint32_
     oc_ctl_chan_init(&k->ch);
     char ib[16];
     snprintf(ib, sizeof ib, "%u", inst);
-    const char *av[40] = {"openchair", "--role", role, "--input", "sim", "--supervised",
+    const char *av[40] = {"openchair", "--role", role, "--input", g_input, "--supervised",
                           "--runtime-dir", g_dir, "--session-id", SESSION_HEX, "--instance", ib,
                           "--heartbeat-ms", "200", "--stat-ms", "0"};
     int n = 16;
@@ -517,6 +518,82 @@ static void s_fd3_not_a_control_socket(void)
     }
 }
 
+/* S10.1 (#42): a supervised LIVE hub with the UI on dedicated FIFO endpoints
+ * (no readers, no hardware). The UI starts, nothing offers or starts an
+ * automatic capture: automatic LIVE diagnosis stays disabled under the
+ * supervisor exactly as without it. */
+static char g_scrbuf[1 << 16];
+static size_t g_scrlen;
+
+static void scr_read(int fd)
+{
+    for (;;) {
+        ssize_t n = read(fd, g_scrbuf + g_scrlen, sizeof g_scrbuf - 1 - g_scrlen);
+        if (n <= 0)
+            break;
+        g_scrlen += (size_t)n;
+        if (g_scrlen >= sizeof g_scrbuf - 1)
+            break;
+    }
+    g_scrbuf[g_scrlen] = '\0';
+}
+
+static bool file_has(const char *path, const char *a, const char *b)
+{
+    FILE *f = fopen(path, "r");
+    if (f == NULL)
+        return false;
+    char line[1024];
+    bool ok = false;
+    while (!ok && fgets(line, sizeof line, f) != NULL)
+        ok = strstr(line, a) != NULL && (b == NULL || strstr(line, b) != NULL);
+    fclose(f);
+    return ok;
+}
+
+static void s_hub_ui_live_disabled(void)
+{
+    char keys[128], screen[128];
+    snprintf(keys, sizeof keys, "%s/live-keys", g_cap);
+    snprintf(screen, sizeof screen, "%s/live-screen", g_cap);
+    CHECK(mkfifo(keys, 0600) == 0 && mkfifo(screen, 0600) == 0);
+    int kfd = open(keys, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    int sfd = open(screen, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    CHECK(kfd >= 0 && sfd >= 0);
+    struct kid H;
+    struct kid *all[] = {&H};
+    const char *ex[] = {"--ui", "cli", "--ui-in", keys, "--ui-out", screen, NULL};
+    g_input = "live";
+    bool ok = spawn_kid(&H, "hub", "hub", 7, ex);
+    g_input = "sim";
+    if (ok) {
+        CHECK_WAIT(all, 1, H.n_hb >= 1 && H.hb.state == OC_CTL_STATE_READY, 5000);
+        CHECK_WAIT(all, 1, (scr_read(sfd), strstr(g_scrbuf, "> Diagnose") != NULL), 5000);
+        CHECK(strstr(g_scrbuf, "[LIVE]") != NULL);
+        CHECK(write(kfd, "u", 1) == 1);                   /* Controller */
+        CHECK_WAIT(all, 1, (scr_read(sfd), strstr(g_scrbuf, "> Controller") != NULL), 5000);
+        CHECK(write(kfd, "e", 1) == 1);
+        CHECK_WAIT(all, 1, (scr_read(sfd), strstr(g_scrbuf, "> PROPOSED") != NULL), 5000);
+        CHECK(strstr(g_scrbuf, "[TEST]") == NULL);        /* no SYNTHETIC entry for LIVE input */
+        g_scrlen = 0;
+        CHECK(write(kfd, "b", 1) == 1);
+        CHECK_WAIT(all, 1, (scr_read(sfd), strstr(g_scrbuf, "> Diagnose") != NULL), 5000);
+        CHECK(write(kfd, "e", 1) == 1);                   /* Diagnose */
+        CHECK_WAIT(all, 1, (scr_read(sfd), strstr(g_scrbuf, "unavailable") != NULL), 5000);
+        CHECK(send_shutdown(&H, 7) == 0);
+        CHECK_WAIT(all, 1, H.reaped, 5000);
+        CHECK(exited(&H, 0));
+        fflush(stdout);
+        CHECK(file_has(g_out, "UI_START mode=cli", "stale=0"));
+        CHECK(file_has(g_out, "EVENT ev=UI_BIND", "bound=0"));
+        CHECK(!file_has(g_out, "EVENT ev=UI_BIND", "bound=1"));
+        CHECK(!file_has(g_out, "ev=FUSION_BEGIN", NULL));
+    }
+    kill_all(all, 1);
+    close(kfd);
+    close(sfd);
+}
+
 static int rm_cb(const char *p, const struct stat *sb, int f, struct FTW *ftw)
 {
     (void)sb;
@@ -554,6 +631,7 @@ int main(void)
     RUN(s_sensor_events);
     RUN(s_bad_input_and_fatal);
     RUN(s_fd3_not_a_control_socket);
+    RUN(s_hub_ui_live_disabled);
     dup2(g_saved_stdout, 1);
     if (failures != 0) {
         fprintf(stderr, "test_ctl_child: %d check(s) failed; child output kept in %s\n", failures, g_out);

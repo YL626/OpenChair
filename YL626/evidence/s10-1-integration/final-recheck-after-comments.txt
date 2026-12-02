@@ -1,0 +1,21 @@
+test-roles exit=0
+== test_init_checks
+== test_keys_and_three_button
+== test_output_backpressure
+== test_consumer_gone_during_capture
+== test_input_eof_during_capture
+== test_cancel_identity
+== test_begin_failure
+== test_results_exactly_once
+== test_stale_input_discarded
+== test_stale_input_bounded
+== test_stale_input_then_eof
+test_hub_ui: all passed [SIMULATED, host-only]
+test_hub_ui exit=0
+== e_sui_store_ui_recovery
+== e_sui_store_kill_pending
+== e_sui_endpoint_missing
+== e_sui_display_full_then_gone
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+test_ctl_child: all passed [SIMULATED]

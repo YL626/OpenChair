@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "oc_backoff.h"
@@ -101,6 +102,7 @@ struct hub_run {
     /* S9.2: user interface (--ui); fus_on then means "a session is bound" */
     bool ui_on;
     struct oc_hub_ui ui;
+    int ui_in_fd, ui_out_fd;    /* S10.1: dedicated endpoints this process opened and owns, -1 none */
     const struct oc_role_opts *opts;
     struct oc_diag_hist_entry hist[OC_APP_RING];   /* start-up readback, newest first */
     size_t n_hist;
@@ -911,6 +913,40 @@ static void ui_view(struct hub_run *h, uint64_t now, struct oc_app_view *v)
     }
 }
 
+/* S10.1 (#42): opens one dedicated UI endpoint. The hub's own open file
+ * description (so O_NONBLOCK never leaks into the supervisor's inherited
+ * stdio), close-on-exec, never a controlling terminal. Only FIFOs are accepted
+ * for now: SCREEN lines are shorter than PIPE_BUF, so a nonblocking write is
+ * all or nothing and a consumer never sees a torn line. Terminals, the PiTFT
+ * and GPIO devices are later backends, chosen on the hardware. A screen FIFO
+ * without a reader fails with ENXIO. Returns the descriptor or -errno. */
+static int open_ui_endpoint(const char *path, int acc)
+{
+    const int fd = open(path, acc | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+    if (fd < 0)
+        return -errno;
+    struct stat st;
+    if (fstat(fd, &st) != 0) {
+        const int e = -errno;
+        close(fd);
+        return e;
+    }
+    if (!S_ISFIFO(st.st_mode)) {
+        close(fd);
+        return -EINVAL;
+    }
+    return fd;
+}
+
+static void ui_close_endpoints(struct hub_run *h)
+{
+    if (h->ui_in_fd >= 0)
+        close(h->ui_in_fd);
+    if (h->ui_out_fd >= 0)
+        close(h->ui_out_fd);
+    h->ui_in_fd = h->ui_out_fd = -1;
+}
+
 static void ui_stat(struct hub_run *h, const char *tag)
 {
     if (!h->ui_on)
@@ -936,12 +972,13 @@ static void ui_stat(struct hub_run *h, const char *tag)
         &h->log,
         "UIINPUT tag=%s keys=%llu keys_ignored=%llu input_dropped=%llu discarded_overflow=%llu "
         "discarded_stale=%llu discarded_transition=%llu cmds=%llu acks_ignored=%llu timeouts=%llu "
-        "not_current=%llu ring=%zu in_eof=%d in_err=%d out_err=%d",
+        "not_current=%llu ring=%zu in_eof=%d in_err=%d out_err=%d stale_input=%llu discarding=%d",
         tag, (unsigned long long)s->keys, (unsigned long long)s->keys_ignored,
         (unsigned long long)h->ui.in.st.dropped, (unsigned long long)a->discarded_overflow,
         (unsigned long long)a->discarded_stale, (unsigned long long)a->discarded_transition,
         (unsigned long long)s->cmds, (unsigned long long)a->acks_ignored, (unsigned long long)a->timeouts,
-        (unsigned long long)a->results_not_current, h->ui.app.ring_n, s->in_eof, s->in_err, s->out_err);
+        (unsigned long long)a->results_not_current, h->ui.app.ring_n, s->in_eof, s->in_err, s->out_err,
+        (unsigned long long)s->stale_discarded, h->ui.discarding);
 }
 
 /* One UI pass from the loop: keys, commands, screen. Never blocks: input and
@@ -1229,6 +1266,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
 {
     static struct hub_run h;            /* large with the UI; one per process */
     memset(&h, 0, sizeof h);
+    h.ui_in_fd = h.ui_out_fd = -1;
     h.opts = o;
     h.origin = oc_role_input_origin(o->input);
     h.origin_name = oc_role_origin_name(h.origin);
@@ -1422,23 +1460,58 @@ int oc_role_hub_run(const struct oc_role_opts *o)
     }
 
     if (code == OC_ROLE_EXIT_OK && o->ui != OC_UI_OFF) {
-        /* S9.2: the UI runs in this loop. If it cannot start, the hub runs headless. */
-        size_t nd = 0;
-        const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
-        const struct oc_hub_ui_cfg uc = {
-            .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
-            .session_id = o->session_id, .in_fd = STDIN_FILENO, .screen_fd = STDERR_FILENO, .defs = reg,
-            .n_defs = nd,
-            .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
-                    .attempt = ui_attempt, .report = ui_report},
-            .hist = h.hist, .n_hist = h.n_hist};
-        rc = oc_hub_ui_init(&h.ui, &uc);
-        h.ui_on = rc == 0;
-        if (h.ui_on)
-            (void)oc_runlog_line(&h.log, "UI_START mode=%s keys=stdin screen=stderr cols=%u rows=%u cached=%zu",
-                                 o->ui == OC_UI_CLI3 ? "cli3" : "cli", h.ui.d.cols, h.ui.d.rows, h.n_hist);
-        else
-            (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);
+        /* S9.2: the UI runs in this loop. If it cannot start, the hub runs headless.
+         * S10.1: with --ui-in/--ui-out (always under the supervisor) on endpoints this
+         * process opens and owns; otherwise on stdin/stderr. */
+        int in_fd = STDIN_FILENO, out_fd = STDERR_FILENO;
+        const char *why = nullptr;
+        rc = 0;
+        if (o->ui_in != nullptr) {
+            rc = open_ui_endpoint(o->ui_in, O_RDONLY);
+            if (rc >= 0) {
+                h.ui_in_fd = rc;
+                rc = open_ui_endpoint(o->ui_out, O_WRONLY);
+                if (rc >= 0)
+                    h.ui_out_fd = rc;
+                else
+                    why = "out";
+            } else {
+                why = "in";
+            }
+            if (rc < 0) {
+                (void)oc_runlog_line(&h.log, "UI_FAIL reason=open endpoint=%s errno=%d (running headless)", why,
+                                     -rc);
+                ui_close_endpoints(&h);
+            } else {
+                in_fd = h.ui_in_fd;
+                out_fd = h.ui_out_fd;
+                rc = 0;
+            }
+        }
+        if (rc == 0) {
+            size_t nd = 0;
+            const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
+            const struct oc_hub_ui_cfg uc = {
+                .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
+                .session_id = o->session_id, .in_fd = in_fd, .screen_fd = out_fd, .defs = reg,
+                .n_defs = nd,
+                .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
+                        .attempt = ui_attempt, .report = ui_report},
+                .hist = h.hist, .n_hist = h.n_hist};
+            rc = oc_hub_ui_init(&h.ui, &uc);
+            h.ui_on = rc == 0;
+            if (h.ui_on)
+                (void)oc_runlog_line(&h.log,
+                                     "UI_START mode=%s keys=%.120s screen=%.120s cols=%u rows=%u cached=%zu stale=%llu "
+                                     "stale_capped=%d",
+                                     o->ui == OC_UI_CLI3 ? "cli3" : "cli", o->ui_in != nullptr ? o->ui_in : "stdin",
+                                     o->ui_out != nullptr ? o->ui_out : "stderr", h.ui.d.cols, h.ui.d.rows, h.n_hist,
+                                     (unsigned long long)h.ui.st.stale_discarded, h.ui.st.discard_capped);
+            else {
+                (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);
+                ui_close_endpoints(&h);
+            }
+        }
     }
 
     struct rlimit saved_nofile;
@@ -1529,7 +1602,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
                                  (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
     }
     ui_stat(&h, "FINAL");
-    oc_hub_ui_close(&h.ui);               /* restores stdin's flags */
+    oc_hub_ui_close(&h.ui);               /* restores stdin's flags (no-op on owned endpoints) */
+    ui_close_endpoints(&h);
     oc_role_ctl_close(&h.ctl);
     close(sfd);
     oc_capture_free(h.cap);
