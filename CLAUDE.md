@@ -874,15 +874,19 @@ verification, limitations, remaining work). In short:
   #32 Kacper VL6180X c9bf978 (changes requested) | local/s6-base 1072a5c (local
   only: main + #50 + #52 + #32) | #53 S6 YL626-S6-fusion 48956d6 -> main |
   #54 S7 YL626-S7-lookup 7dfae97 -> S6 | #55 S8 YL626-S8-ui 864c4a1 -> S7 |
-  #56 S9 YL626-S9-app (S9.1 e6694ab, S9.2 ceb84bd, then docs/evidence) -> S8.
+  #56 S9 YL626-S9-app (S9.1 e6694ab, S9.2 ceb84bd, then docs/evidence) -> S8 |
+  #57 S10.1 YL626-S10-integration ab6627f -> S9.
   After #32/#50/#52 merge: replay S6..S9 commits onto main in order, full
   integrated regression, then retarget the drafts.
 
-- S10.1 (#42, IMPLEMENTATION_NOTES section 24, branch YL626-S10-integration on S9,
-  uncommitted at stop): the supervisor forwards --store-dir and --ui/--ui-in/--ui-out
+- S10.1 (#42, IMPLEMENTATION_NOTES section 24): branch YL626-S10-integration,
+  ab6627f, draft PR #57 -> YL626-S9-app (reviewer kacperm37): the supervisor forwards --store-dir and --ui/--ui-in/--ui-out
   to every hub instance; the hub opens dedicated FIFO UI endpoints itself and discards
   stale input after recovery. Host-tested only; the device is integrated host-side,
-  not physically (no PiTFT/GPIO backend). Next roadmap slices (approved as roadmap
+  not physically (no PiTFT/GPIO backend). Carried limitations: FIFO endpoints
+  only; UI_FAIL is on hub stdout, not the fallback log (soak tooling must keep
+  stdout); history-scan and forced-sync latency need Pi measurements; single
+  store ownership rests on reap-before-replace. Next roadmap slices (approved as roadmap
   only): DP-1/DP-2 + -O2, Mechanism E tooling, soak automation, baseline, accuracy.
 
 - Not implemented: PiTFT display backend/font and GPIO button backend.
