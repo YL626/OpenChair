@@ -114,6 +114,24 @@ memcheck-store: $(addprefix $(PLAIN)/,$(STORE_TESTS))
 	echo "memcheck-store: valgrind errors: $$verr, test failures: $$tfail; logs in $(BUILD)/valgrind-store-*.log"; \
 	[ $$verr -eq 0 ] && [ $$tfail -eq 0 ]
 
+# S5 optical analysis tests (pure logic, deterministic SYNTHETIC samples only;
+# no hardware, sockets or files). Not yet part of test/asan/memcheck: they are
+# added there when S5 is complete.
+.PHONY: test-optic asan-optic memcheck-optic
+OPTIC_TESTS := test_pulse
+$(addprefix $(PLAIN)/,$(OPTIC_TESTS)) $(addprefix $(ASAN)/,$(OPTIC_TESTS)): $(TEST)/optic_synth.h
+
+test-optic: $(addprefix $(PLAIN)/,$(OPTIC_TESTS))
+	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
+
+asan-optic: $(addprefix $(ASAN)/,$(OPTIC_TESTS))
+	@rc=0; for t in $^; do $(ASAN_ENV) ./$$t || rc=1; done; exit $$rc
+
+memcheck-optic: $(addprefix $(PLAIN)/,$(OPTIC_TESTS))
+	@command -v valgrind >/dev/null || { echo "memcheck-optic: valgrind not installed" >&2; exit 1; }
+	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
+
 # oc_sample codec tests (no hardware, no storage dependency).
 .PHONY: test-sample asan-sample memcheck-sample
 
