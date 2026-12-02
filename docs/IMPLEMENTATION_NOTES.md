@@ -1553,3 +1553,14 @@ If Kacper pushes #32 corrections first, inspect them, report any shared-API impa
 - #44-#49: EVALUATION, as-built docs, prompt logs, reflections, submission and demo.
 
 **Transcripts.** Completed sessions are committed as separate evidence commits after `cmp` and a credential scan; the active session is refreshed but not committed until it ends (memory: slice-workflow-conventions). The current session `01f71c22-aff4-46fe-b833-7e66baebc087` was committed as a snapshot at the S7 stop point. Later turns of that session exist only in `~/.claude/projects/` until copied again.
+
+**Draft PRs (opened 2026-12-02).** Both request review from kacperm37. Neither closes an issue: the hardware acceptance criteria are outstanding.
+
+| PR | Branches | URL | Notes |
+|---|---|---|---|
+| #53 S6 | `YL626-S6-fusion` → `main` | https://github.com/YL626/OpenChair/pull/53 | The diff against main includes the unmerged #32, #50 and #52. S6-only changes: `git diff 1072a5c..YL626-S6-fusion`. |
+| #54 S7 | `YL626-S7-lookup` → `YL626-S6-fusion` (stacked) | https://github.com/YL626/OpenChair/pull/54 | The diff shows only the S7 commits. Needs Kacper's approval of the storage format and of SHARK's DOCUMENTED status. |
+
+Both depend on #32, #50 and #52 being approved and merged, a clean replay onto main and the full integrated regression. Do not merge, rebase or force-push them without explicit approval.
+
+**Workflow from 2026-12-02 (approved).** Stacked development branches and draft PRs are allowed. A later stage may build on earlier unmerged work when its dependencies require it. Commit, push and open a draft PR at each meaningful subsystem boundary instead of waiting for all upstream reviews. Keep each PR focused and disclose its dependencies (base commit, upstream PRs). One PR may cover several related issues, but each issue stays open until its acceptance criteria are met.

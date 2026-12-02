@@ -868,8 +868,13 @@ Full record: docs/IMPLEMENTATION_NOTES.md section 19. In short:
 - Branches: S4 = YL626-S4-supervisor (PR #50), S5 = YL626-S5-optical (PR #52),
   Kacper's VL6180X = kacperm37-vl6180x-full (PR #32, changes requested; never modify).
   local/s6-base (local only, 1072a5c) merges S4 + S5 + #32 for development.
-  YL626-S6-fusion and YL626-S7-lookup are pushed development snapshots stacked on it:
-  do not open PRs from them; replay S6 then S7 onto main after #32/#50/#52 merge.
+  YL626-S6-fusion and YL626-S7-lookup are pushed and stacked on it, with draft PRs
+  #53 (S6 -> main) and #54 (S7 -> YL626-S6-fusion), reviewer kacperm37. Do not merge,
+  rebase or force-push; after #32/#50/#52 merge, replay S6 then S7 onto clean main.
+
+- Workflow: stacked branches and draft PRs are approved. Push and open a draft PR at each
+  meaningful subsystem boundary, disclosing dependencies. Issues stay open until their
+  acceptance criteria are met (no closing keywords while hardware criteria are pending).
 
 - S6 (fusion) and S7 (controller lookup, results, storage, history) are complete as
   host-side SIMULATED integration only. LIVE automatic diagnosis stays DISABLED.
