@@ -58,7 +58,7 @@ Every row is exercised by fault injection; rows describe design, not observed be
 | Positioning | Out of range/unstable | Distance gate | Reject; ask to reposition | `CAPTURE_REJECTED POSITION` |
 | Storage write | `ENOSPC`, `EIO`, read-only, failed sync | Syscall returns | Store FAILED; sensing and UI continue; results shown unsaved | `STORE_FAIL` (fallback) |
 | Storage corruption | Torn tail, damaged segment | CRC, record seq, footer | Truncate torn tail; quarantine damaged segment | `STORE_RECOVER` counts |
-| Display/buttons | SPI/GPIO error | Error returns | Run headless; keep logging | `UI_FAIL` |
+| Display/buttons | SPI/GPIO error | Error returns | Cancel any capture in progress, then run headless; keep logging (S9.1 `oc_app`) | `UI_FAIL` |
 | Power | Brownout, loss | Undervoltage flags **[MEASURE]**; recovery scan | Recover at next boot | Unclean-run marker |
 | Clock | Wall time unsynced | Startup flag | Monotonic only; wall time untrusted | `WALLCLOCK untrusted` |
 

@@ -196,11 +196,12 @@ memcheck-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
 	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
 		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
 
-# S8 display model, debounced input and list navigation (host-only: memory/text
-# display backends, SIMULATED button levels; no GPIO, no PiTFT). Also run by
-# test, asan and memcheck.
+# S8 display model, debounced input and list navigation, and the S9.1 UI state
+# machine oc_app (host-only: memory/text display backends, SIMULATED button
+# levels, real oc_dsess/oc_diag_manual behind a fake hub; no GPIO, no PiTFT).
+# Also run by test, asan and memcheck.
 .PHONY: test-ui asan-ui memcheck-ui
-UI_TESTS := test_disp test_input test_ui_list
+UI_TESTS := test_disp test_input test_ui_list test_app
 
 test-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
 	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
