@@ -857,43 +857,40 @@ forcing a diagnosis.
 
 
 
-## Current status and resume point (2026-12-02)
+## Current status and resume point (2026-12-02, end of application development)
 
-Full record: docs/IMPLEMENTATION_NOTES.md section 19. In short:
+Full record: docs/IMPLEMENTATION_NOTES.md section 23 (branch/PR map, approvals,
+verification, limitations, remaining work). In short:
 
-- Hardware-independent software continues (team decision 2026-12-02). S8 host-side
-  (display model, debounced input, list navigation; IMPLEMENTATION_NOTES §20) is on
-  YL626-S8-ui (draft PR #55 -> YL626-S7-lookup), stacked on S7. Hardware installation (pinout, PiTFT, GPIO
-  buttons, SPI/I2C coexistence) remains high priority and gates every #36 hardware
-  criterion. S9.1 (pure UI state machine oc_app, §21, e6694ab) and S9.2 (hub
-  integration, --ui cli|cli3, §22, uncommitted for review) are on YL626-S9-app.
-  MANDATORY before feature freeze: supervisor forwarding of --ui/--store-dir (#42)
-  and supervised operation of the UI and result store; until then the device is
-  NOT integrated (the supervised hub is headless).
+- PHASE CHANGE: all nine application software stages (S1-S9) are implemented
+  HOST-SIDE. Next: final integration, evaluation and submission preparation
+  (#39-#49), plus hardware installation whenever the hardware is available.
+  Hardware stays a priority; its absence does not block hardware-independent
+  integration and evaluation preparation. No new application features.
 
-- Branches: S4 = YL626-S4-supervisor (PR #50), S5 = YL626-S5-optical (PR #52),
-  Kacper's VL6180X = kacperm37-vl6180x-full (PR #32, changes requested; never modify).
-  local/s6-base (local only, 1072a5c) merges S4 + S5 + #32 for development.
-  YL626-S6-fusion and YL626-S7-lookup are pushed and stacked on it, with draft PRs
-  #53 (S6 -> main) and #54 (S7 -> YL626-S6-fusion), reviewer kacperm37. Do not merge,
-  rebase or force-push; after #32/#50/#52 merge, replay S6 then S7 onto clean main.
+- Stacked branches / draft PRs (reviewer kacperm37; never merge, rebase or
+  force-push without approval; never modify kacperm37-* branches):
+  #50 S4 YL626-S4-supervisor 48a89ae | #52 S5 YL626-S5-optical 6e9a19e |
+  #32 Kacper VL6180X c9bf978 (changes requested) | local/s6-base 1072a5c (local
+  only: main + #50 + #52 + #32) | #53 S6 YL626-S6-fusion 48956d6 -> main |
+  #54 S7 YL626-S7-lookup 7dfae97 -> S6 | #55 S8 YL626-S8-ui 864c4a1 -> S7 |
+  #56 S9 YL626-S9-app (S9.1 e6694ab, S9.2 ceb84bd, then docs/evidence) -> S8.
+  After #32/#50/#52 merge: replay S6..S9 commits onto main in order, full
+  integrated regression, then retarget the drafts.
 
-- Workflow: stacked branches and draft PRs are approved. Push and open a draft PR at each
-  meaningful subsystem boundary, disclosing dependencies. Issues stay open until their
-  acceptance criteria are met (no closing keywords while hardware criteria are pending).
+- MANDATORY before feature freeze: supervisor forwarding of --ui/--store-dir (#42)
+  and supervised operation of the UI and result store. Until then the device is
+  NOT integrated (the supervised hub is headless; --ui is refused under it).
 
-- S6 (fusion) and S7 (controller lookup, results, storage, history) are complete as
-  host-side SIMULATED integration only. LIVE automatic diagnosis stays DISABLED.
-
-- First controller: Dynamic Controls SHARK (docs/controllers/shark.md), PROPOSED, with
-  eleven verified category mappings and no documented timing. Timing, calibration and
-  team DOCUMENTED approval are outstanding. Other controller families are future work.
-
-- Awaiting Kacper: shared interfaces (IO_ERR, oc_position), the provisional result
-  storage format (emitters 3/4, manual = SYSTEM, payload v1), SHARK DOCUMENTED status.
-
-- Before integration PRs: full integrated regression (make test/asan/memcheck incl.
-  supervisor suites) on the merged base, plus a fresh-context review.
+- Not implemented: PiTFT display backend/font and GPIO button backend.
+- SHARK (docs/controllers/shark.md) is PROPOSED: DOCUMENTED approval, timing
+  profile and device calibration outstanding. Automatic LIVE diagnosis DISABLED.
+- Awaiting Kacper: shared interfaces (IO_ERR, oc_position), the provisional
+  result storage format, SHARK DOCUMENTED status, the optional fourth BACK button.
+- Outstanding measurements: p99 UI service latency, start-up history scan and
+  SD-card forced-sync latency on the Pi (host numbers only so far).
+- Test note: the "storage failure" scenarios (F6, U3) inject EFBIG through
+  RLIMIT_FSIZE (a file-size-limit failure), not ENOSPC.
 
 ## Current unresolved decisions
 

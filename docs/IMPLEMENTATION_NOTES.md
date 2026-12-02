@@ -1708,3 +1708,49 @@ The scan runs before the loop and before `READY`; under the supervisor it will c
 - The UI's stale-screen rule caught two of my own test scripts that sent keys before the screen they targeted was shown (once by waiting for text already on screen, once because `pump()` returns on any output). The product was right both times.
 - `/tmp` here is tmpfs: a 2 us "fsync" measures nothing. Measurements must name their filesystem.
 - A Python script that truncated a file before reading it showed why edits go through a fail-safe path; the file was restored from git and no work was lost.
+
+## 23. Resume point (2026-12-02): application development complete host-side
+
+**Phase change.** All nine application software stages (S1-S9) are implemented and host-tested. Work now moves from application feature development to **final integration, evaluation and submission preparation**. No new application features are planned. Hardware installation remains a priority, but its temporary unavailability does not block hardware-independent integration and evaluation preparation.
+
+**Branches, commits and PRs** (reviewer kacperm37 everywhere; never merge, rebase or force-push without approval; never modify `kacperm37-*`):
+
+| Stage | Branch | Tip / key commits | PR | Base |
+|---|---|---|---|---|
+| main | `main` | `16afc6b` | - | - |
+| S4 supervisor | `YL626-S4-supervisor` | `48a89ae` | #50 (open, no review) | main |
+| S5 optical | `YL626-S5-optical` | `6e9a19e` | #52 (open, no review) | main |
+| Kacper VL6180X | `kacperm37-vl6180x-full` | `c9bf978` | #32 (CHANGES_REQUESTED) | main |
+| merge base | `local/s6-base` | `1072a5c` (local only, never pushed) | - | main + #50 + #52 + #32 |
+| S6 fusion | `YL626-S6-fusion` | `48956d6` | #53 draft | main |
+| S7 lookup/results | `YL626-S7-lookup` | `7dfae97` | #54 draft | S6 |
+| S8 display/input | `YL626-S8-ui` | `d344866` S8, `ced602b` docs, `864c4a1` transcript evidence | #55 draft | S7 |
+| S9 UI | `YL626-S9-app` | `e6694ab` S9.1, `ceb84bd` S9.2, then resume docs and transcript evidence | #56 draft | S8 |
+
+After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S9 commits onto main in order (`local/s6-base` marks where S6 starts), confirm slice-only diffs, run the full integrated regression (below), then retarget the drafts. If #32 changes first, check the shared-API impact (`oc_position`, `oc_sample`), rebuild the base and replay.
+
+**Outstanding team approvals (Kacper).** Shared interfaces (`oc_sample` status 7 IO_ERR, `oc_position` API and defaults, its use in the hub); the provisional result storage format (emitters 3/4, manual = SYSTEM / origin NONE, 192-byte payload v1); SHARK DOCUMENTED status; the optional fourth BACK button (DESIGN.md); the `oc_input_inject` addition and the DIAGRESULT/DIAGHIST log additions. Restart-policy values and the control-channel byte layouts remain [REVIEW] (CLAUDE.md).
+
+**Verification so far** (raw evidence per slice under `YL626/evidence/`): every slice ran its targeted unit tests, ASan/UBSan and Valgrind; S9.2 also ran the multiprocess UI suite (plain/ASan/Valgrind, 7/7) and the hub regressions (`test-fusion-mp`/`asan-fusion-mp`, `test-m3a`, `test-multiproc`, `test-live`, `test-ctl-child`). **Not yet run on the merged code:** `make test` / `make asan` / `make memcheck` including the S4 supervisor suites and `test_supervisor`, the full multiprocess Valgrind run (`memcheck-supervisor`), and a fresh-context review of the integrated base.
+
+**Limitations and facts to keep.**
+- Host-only: SIMULATED readers and a reader-less LIVE hub. Nothing is hardware-verified.
+- The "storage failure" scenarios (S7 F6, S9 U3) inject **EFBIG via RLIMIT_FSIZE** (`--test-fsize-limit`): a file-size-limit failure, not ENOSPC. A real full disk (ENOSPC) has not been exercised end to end.
+- **Supervised operation of the UI and the result store is mandatory before feature freeze** (#42): the supervisor does not forward `--ui` / `--store-dir`, and `--ui` is refused under `--supervised`. Until then the device is not integrated.
+- Not implemented: PiTFT display backend (driver configuration, font, cell size) and GPIO button backend. The 20 x 10 grid and the 30 ms debounce are provisional / [MEASURE].
+- SHARK is PROPOSED: DOCUMENTED approval, timing profile, group-gap band, applicability, optical isolation and device calibration outstanding. **Automatic LIVE diagnosis stays disabled** (`oc_dsess` refuses it).
+- Measurements are host-only. Outstanding evaluation measurements: **p99 UI service latency** (only mean/max and a 5-bucket histogram exist), the start-up history scan and SD-card forced-sync latency on the Pi (host: median 542-610 ms and ~1 ms), loaded-CPU timing, RSS over the soak.
+- DIAGRESULT prints `origin=?` for MANUAL results and for AUTO attempts cancelled before streams were bound (S7 log format; stored provenance and UI labels are correct).
+- DP-1/DP-2 (section 10): queued datagrams are lost at a reader's exit; still open. Other open items: no offline history reader (no store opener lock), wall time not stored, per-attempt raw-sample persistence deferred, the F6/U3 hubs have no Valgrind verdict (covered by ASan).
+
+**Remaining work.**
+- #39 Mechanism E evaluation (supervisor vs single-process baseline, crash/hang detection latency, RSS/CPU).
+- #40 Mechanism D evaluation (storage batching/fsync policy, recovery after interrupted writes).
+- #41 Diagnostic accuracy evaluation.
+- #42 Final integration and fault testing, including supervised UI and result store (mandatory before freeze).
+- #43 Mandatory 48-hour unattended soak on live hardware.
+- #44-#49 EVALUATION.md, as-built documentation, individual process evidence (prompt logs, reflections, transcripts), submission and defense.
+- Hardware: physical installation, PiTFT and button bring-up (#36 hardware criteria), enclosure, optical shroud (#38), optical and distance calibration (#11, #12), shared-I2C coexistence (#13), real-controller timing.
+- DP-1/DP-2 and the other documented integration defects above.
+
+**Transcripts.** Session `cbd70a98-911a-4769-aa4b-27f3c32c9654` (S8-S9) is committed as evidence at this stop point; the original in `~/.claude/projects/` stays authoritative, and the closing turn after that snapshot exists only there until copied again. Session `01f71c22-...` (S6/S7) is committed complete.
