@@ -376,6 +376,57 @@ static void test_supervised_options(void)
     CHECK(rc == -EINVAL);
 }
 
+/* S6.2 test options: SIMULATED only, never LIVE, never under the supervisor. */
+static void test_fusion_options(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == 0 && o.fusion_test_begin_ms == 1000);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == 0 && o.sim_flash_pattern);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "6000");
+    CHECK(rc == 0 && o.sim_move_after_ms == 6000);
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5");
+    CHECK(rc == 0 && o.fusion_test_begin_ms == 0);                   /* fusion off by default */
+
+    /* the synthetic profile and generators can never meet LIVE input */
+    PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == -EINVAL && strstr(err, "--input sim") != nullptr);
+    PARSE(rc, o, "light", "--input", "live", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "live", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "10");
+    CHECK(rc == -EINVAL);
+    /* not under the supervisor */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == -EINVAL && strstr(err, "--unsupervised-test") != nullptr);
+    /* wrong role, bad values */
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "10");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--fusion-test-begin-ms", "10");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "0");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "0");
+    CHECK(rc == -EINVAL);
+}
+
 int main(void)
 {
     test_supervised_options();
@@ -387,6 +438,7 @@ int main(void)
     test_capture_options();
     test_paths_overlap();
     test_input_modes();
+    test_fusion_options();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

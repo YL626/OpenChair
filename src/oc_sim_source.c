@@ -1,6 +1,8 @@
 #include "oc_sim_source.h"
 
 #include <errno.h>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include "oc_sample.h"
 
@@ -25,5 +27,59 @@ int oc_sim_reading(uint8_t source, uint32_t seq, uint32_t fault_every,
         r.value = 40 + wobble[seq % 5u];
     }
     *out = r;
+    return 0;
+}
+
+/* Lit intervals of one cycle, relative to the cycle start (after its dark lead). */
+static bool flash_lit(uint64_t rel_ns)
+{
+    static const uint8_t groups[] = {2, 3};
+    const uint64_t on = OC_SIM_FLASH_ON_NS, gap = OC_SIM_FLASH_GAP_NS;
+    uint64_t len = OC_SIM_FLASH_CYCLE_GAP_NS;          /* dark lead */
+    for (size_t g = 0; g < sizeof groups; g++) {
+        len += groups[g] * on + (groups[g] - 1u) * gap;
+        if (g + 1 < sizeof groups)
+            len += OC_SIM_FLASH_GROUP_GAP_NS;
+    }
+    uint64_t t = rel_ns % len;
+    if (t < OC_SIM_FLASH_CYCLE_GAP_NS)
+        return false;
+    t -= OC_SIM_FLASH_CYCLE_GAP_NS;
+    for (size_t g = 0; g < sizeof groups; g++) {
+        for (unsigned f = 0; f < groups[g]; f++) {
+            if (t < on)
+                return true;
+            t -= on;
+            if (f + 1u < groups[g]) {
+                if (t < gap)
+                    return false;
+                t -= gap;
+            }
+        }
+        if (g + 1 < sizeof groups) {
+            if (t < OC_SIM_FLASH_GROUP_GAP_NS)
+                return false;
+            t -= OC_SIM_FLASH_GROUP_GAP_NS;
+        }
+    }
+    return false;
+}
+
+int oc_sim_flash_reading(uint64_t rel_ns, struct oc_sim_reading *out)
+{
+    if (out == nullptr)
+        return -EINVAL;
+    *out = (struct oc_sim_reading){
+        .status = OC_ST_OK,
+        .value = OC_SIM_FLASH_DARK + (flash_lit(rel_ns) ? OC_SIM_FLASH_AMP : 0),
+    };
+    return 0;
+}
+
+int oc_sim_moving_reading(uint32_t seq, struct oc_sim_reading *out)
+{
+    if (out == nullptr)
+        return -EINVAL;
+    *out = (struct oc_sim_reading){.status = OC_ST_OK, .value = seq % 2u ? 60 : 40};
     return 0;
 }

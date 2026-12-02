@@ -1,0 +1,23 @@
+timeout 300 ./build/plain/test_multiproc_fusion
+== F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-qKA3XD
+[capture dir /tmp/oc-s3c-cap-cZ6CmC]
+  F1 FUSRESULT attempt=1 verdict=ACCEPTED reason=NONE detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=2,3 capture_ms=200 anchor_ms=200 candidate_ms=19880 close_ms=19900 decided_ms=19900 covering=395 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=2 flash_reason=NONE cycles_agreed=2 pulses=15 light_inst=7 dist_inst=9
+  F1 FUSSTAT state=ACCEPTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2331 optic_noise=0 optic_age_ms=11 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  F1 CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=30000 have_seq=1 first_store_seq=0 last_store_seq=2099 appended=2100 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=2100 uncertain=0 durable_seq=2099 finish_ms=8
+PASS F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+== F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+  F2 FUSRESULT attempt=1 verdict=REJECTED reason=DISTANCE_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=249 anchor_ms=249 candidate_ms=- close_ms=- decided_ms=3250 covering=60 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F2 FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=DISTANCE_DOWN|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2801 optic_noise=0 optic_age_ms=5 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+PASS F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+== F3 movement during capture: REJECTED POSITION (MOVING)
+  F3 FUSRESULT attempt=1 verdict=REJECTED reason=POSITION detail=MOVING origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=249 anchor_ms=249 candidate_ms=- close_ms=- decided_ms=4099 covering=77 max_spacing_ms=50 mm_min=38 mm_max=42 pos=MOVING flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F3 movement during capture: REJECTED POSITION (MOVING)
+== F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+  F4a FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=200 anchor_ms=200 candidate_ms=- close_ms=- decided_ms=3200 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F4a FUSSTAT state=REJECTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=DISCONTINUOUS optic_baseline=2000 optic_contrast=2862 optic_noise=0 optic_age_ms=3 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+PASS F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+== F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+  F4b FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=249 anchor_ms=249 candidate_ms=- close_ms=- decided_ms=3250 covering=60 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+test_multiproc_fusion: 5/5 scenarios passed, 0 failed check(s) [SIMULATED]

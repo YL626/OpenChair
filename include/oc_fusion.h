@@ -186,7 +186,7 @@ enum {
     OC_FNR_LIGHT_STALE = 1u << 2,       /* no LIGHT sample within optic_max_silence */
     OC_FNR_LIGHT_INVALID = 1u << 3,     /* newest LIGHT sample non-OK, saturated or rejected */
     OC_FNR_POSITION = 1u << 4,          /* position verdict not STABLE */
-    OC_FNR_PROVENANCE = 1u << 5,        /* an origin differs from required_origin */
+    OC_FNR_PROVENANCE = 1u << 5,        /* a known origin differs from required_origin */
     OC_FNR_SESSION_MISMATCH = 1u << 6
 };
 

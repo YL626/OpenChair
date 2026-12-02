@@ -1289,3 +1289,62 @@ The reproduction program used (development machine, not committed) links the rea
 **Tests** (`make test-fusion`, `asan-fusion`, `memcheck-fusion`; `tests/test_fusion.c`, 26 groups, SYNTHETIC; the flash profile is the arbitrary S5 test profile, not a controller). The harness plays the hub: per-source latency, arrival-ordered delivery and hub-style `gap`/`ts_backwards`. Configuration and input validation (state unchanged, `now` regression); acceptance with distance ahead of light (no CLOSING) and behind it (CLOSING then ACCEPTED); anchor after the request with late pre-request samples discarded; no retroactive optical samples; arming without light, with saturated or non-OK light, and with contrast-less light (allowed); position rejections MOVING, NO_TARGET, FAULT, UNAVAILABLE and out-of-range readiness; slow drift; distance gap and backwards time; coverage spacing at the limit and 1 ns over; out-of-domain values in capture, IDLE (INT32_MIN/MAX, no overflow), ARMING and terminal states; future timestamps (both sources, IDLE); stale backlog at the limit and 1 ns over, light, and during arming; distance silence in CAPTURING and CLOSING at the limit; optical silence; a late bad sample in CLOSING; SOURCE_DOWN/UP in each phase incl. reconnect during arming; identity changes during arming (instance, session, origin) and capture (instance, generation alone, light instance); provenance (LIVE required with SIMULATED inputs, mixed origins); optical rejection pass-through; cancel/begin errors; frozen result with live readiness; determinism; state size. Six hand mutants were spot-checked and all were killed (`YL626/evidence/s6-1-fusion/mutants-spotcheck.txt`); this was not a mutation campaign.
 
 **Integration base.** Developed on the local-only branch `local/s6-base` (main `16afc6b` + S4 `48a89ae` + S5 `6e9a19e` + PR #32 `c9bf978`, which has unresolved review findings and is included only for development). Not pushed. When the dependencies change, the base is rebuilt and only the S6 commits are replayed.
+
+## 15. S6.2: `oc_fusion` in the hub (host-tested, SIMULATED only)
+
+**Scope** (issue #34, slice 2 of 2). `src/oc_role_hub.c` runs one `struct oc_fusion` when `--fusion-test-begin-ms N` is given; otherwise nothing changes. No new process, IPC message or control-channel type; supervisor, storage and manual-entry interfaces are untouched. No controller lookup (S7), UI or VL6180X ambient sensing.
+
+**Data path.**
+- *Samples.* `on_sample` passes every accepted `oc_hub_sample_info` unchanged (generation time `t_mono_ns`, session/instance/generation/origin, `gap`, `ts_backwards`) to `oc_fusion_on_sample` **after** the existing `oc_capture_on_sample` and hub checks, so raw capture and storage behave exactly as before. Processing time is the hub's own receive time `hub_rx_ns` (CLOCK_MONOTONIC).
+- *Events.* `on_event` passes SOURCE_UP/DOWN with a fresh CLOCK_MONOTONIC reading, so source loss, reconnect and restart reach fusion.
+- *Loop.* `fusion_service` runs every iteration after dispatch (fresh clock): the test trigger (`oc_fusion_begin` N ms after the loop starts), `oc_fusion_tick`, and reporting; the poll deadline includes the next tick (50 ms), so silence deadlines fire with no data.
+- *Monotonic `now`.* `oc_fusion` rejects a decreasing `now`. If a clock read fails (the hub then reuses an older stamp) the previous value is held and counted as `clock_held`; it stayed 0 in every run.
+
+**Lifecycle interface (minimal, for the future UI).** The in-process `oc_fusion_*` API plus three runlog lines: `FUSION` (each state change the loop observes; states reached inside one dispatch may be skipped), `FUSSTAT` (with every STAT: state, readiness bits, live position verdict, #51 optical quality flags and age, `clock_held`, `errors`) and one CRITICAL `FUSRESULT` per terminal attempt (verdict, reason and its detail, origin, pattern if ACCEPTED, times relative to the request, coverage statistics, flash verdict). A UI transport is #37.
+
+**Synthetic profile safeguards.** The only timing profile is the S5 test profile, compiled into the hub as `FUSION_TEST_PROFILE` with static assertions tying it to the generator. It cannot produce a LIVE diagnosis: the parser rejects `--fusion-test-begin-ms`, `--sim-flash-pattern` and `--sim-move-after-ms` with `--input live` and the hub option with `--supervised`; the hub refuses fusion setup unless the origin is SIMULATED; `required_origin` is SIMULATED; and every result line carries `profile=SYNTHETIC-TEST diagnosis=NONE`.
+
+**SIMULATED generators** (`oc_sim_source`). `oc_sim_flash_reading(rel_ns)`: 3 s dark, then 2 + 3 flashes of 200 ms (300 ms apart, 1.2 s group gap), repeating, 2000 / 5000 counts. `oc_sim_moving_reading(seq)`: 40/60 mm alternating. The SIM backend evaluates them from each sample's own timestamp relative to its first, so the waveform follows the clock even when the loop overruns; `--fault-every` still wins.
+
+**S6.1 adjustments from this slice.**
+- `OC_FNR_PROVENANCE` now reports only a *known* wrong origin. Before, sources that were merely down also set it, which `FUSSTAT` showed as a misleading "PROVENANCE". Fail-first output is in the evidence.
+- New unit groups pin CLOSING behaviour. A frozen candidate does not hide light loss or restart, a light identity change, a future light timestamp or a distance gap. CLOSING is bounded by `dist_max_gap + max_arrival_age` with no separate timeout, checked at distance latencies of 60/150/250/299 ms and with a stalled or lagging distance stream.
+- **[REVIEW]** A *lost light sample after* the candidate time does not reject. Per-source order means every light sample up to `t_v` was delivered and checked before the candidate, so later light samples are not evidence for the frozen pattern.
+
+**Multiprocess scenarios** (`tests/test_multiproc_fusion.c`, `make test-fusion-mp`; faults are injected about 3 s into CAPTURING):
+
+| | Scenario | Result |
+|---|---|---|
+| F1 | valid pattern, stable placement, raw capture on | ACCEPTED `pattern=2,3`, `max_spacing_ms=50`; capture PASS, both read-backs exact |
+| F2 | distance reader SIGKILL | REJECTED `DISTANCE_LOST`; readiness `DISTANCE_DOWN`; hub and light continue |
+| F3 | `--sim-move-after-ms 5000` | REJECTED `POSITION` / `MOVING` |
+| F4a | light drops its connection (SIGUSR1) and reconnects | REJECTED `LIGHT_LOST`; result stays frozen while readiness returns to ready |
+| F4b | light reader SIGKILL | REJECTED `LIGHT_LOST`; readiness `LIGHT_DOWN` |
+
+**Limitations.** SIMULATED only. Timing on a loaded Pi is unknown [MEASURE]. One attempt per hub process, triggered only by the test option. Fusion is disabled for LIVE input until a verified controller profile exists (S7/#35). `FUSION` lines may skip intermediate states. DP-1/DP-2 are unchanged: F2/F4b rely on the SOURCE_DOWN that follows the end of a connection (section 14).
+
+**Defects found during S6.2 verification (fixed before the final evidence).**
+- *Hub, review.* The first integration returned from the loop whenever `cap_report_rc` was set, which would also have stopped the hub after an undelivered **STORE_FAIL** line; previously the hub kept running and exited 4 only at the end. Fusion now has its own `fus_report_rc`; `oc_role_hub.c` is purely additive relative to the integration base.
+- *Test harness, found by the first Valgrind run.* Under Valgrind, F2-F4b reported ACCEPTED. This was not a false acceptance; three test bugs caused it. (1) The mid-capture delay used `WAIT_UNTIL`, which scales by `OC_TEST_TIME_SCALE`, so it outlasted the real-time attempt and no fault was injected. (2) The Valgrind branch then skipped the injection silently. (3) Cleanup left the un-killed reader running, and it reconnected to the next scenario's hub with the same instance, feeding F3 unmoving distance data. Fixes: the delay is 3 s of real time; an injection that cannot happen during CAPTURING fails the scenario in every mode; every child is always stopped; and the untouched sources must show exactly one connection to their scenario's hub. Fusion behaved correctly throughout: a manual re-run with a Valgrind'd moving distance reader was rejected `POSITION`/`MOVING`.
+
+**Decision (approved 2026-12-02): optical sample loss after the candidate.** In CLOSING, a light sample lost *after* the optical verdict does not reject the attempt. This rests on the missing samples lying provably outside the contributing interval `[t_optic, t_v]`:
+1. The verdict is decided on a delivered light sample with timestamp `t_v`.
+2. The hub delivers each source's samples in order and never delivers duplicates or regressions (`handle_sample`, section 14). So a later `gap` reports only sequence numbers after the last delivered sample, which is at or after the deciding one.
+3. A reader assigns sequence numbers in acquisition order and timestamps each attempt with CLOCK_MONOTONIC after it. Missing samples therefore have `t >= t_v`, after the decision, and cannot have contributed to it.
+
+`test_closing_faults` pins this, asserting that the removed sample's timestamp lies after `t_candidate_ns`. If step 2 or 3 ever changes (e.g. reordering, or timestamps not following the sequence), this decision must be revisited. Rejection during CLOSING is kept for relevant source loss or restart (`LIGHT_LOST`/`DISTANCE_LOST`), identity changes and timestamp faults (future or stale) on either source, and for every distance fault.
+
+## 16. S6 status (issue #34)
+
+**Host-side SIMULATED integration complete; NOT hardware-verified and NOT LIVE-diagnosis complete.**
+- S6.1 (`oc_fusion` core) and S6.2 (hub integration) are committed locally on `YL626-S6-fusion`, over the local-only base `local/s6-base`, and not pushed. They will be replayed onto main once PRs #50, #52 and #32 are approved and merged. PR #32 is in the base for development only and still has unresolved review findings.
+- Verified on the host with SYNTHETIC/SIMULATED input only: sections 14-15 and `YL626/evidence/s6-1-fusion/`, `YL626/evidence/s6-2-hub/`.
+- Not done:
+  - any LIVE run;
+  - Pi timing under load;
+  - placement geometry and distance thresholds ([MEASURE]);
+  - a verified controller timing profile (#35);
+  - production fusion outside the test-only trigger;
+  - the UI (#37);
+  - accuracy evaluation (#41).
+- Fusion is disabled for LIVE input until a verified profile exists.

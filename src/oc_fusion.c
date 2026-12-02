@@ -184,9 +184,13 @@ static uint32_t not_ready(const struct oc_fusion *f, uint64_t now,
     (void)oc_position_eval(&f->pos, now, pv);
     if (pv->state != OC_POS_STABLE)
         m |= OC_FNR_POSITION;
+    /* PROVENANCE reports a known wrong origin only. Missing data is already
+     * reported by the bits above (a fresh light sample needs a key, a STABLE
+     * window a distance key), so readiness still requires both. */
     const uint8_t want = f->cfg.required_origin;
-    if (!f->light.key.valid || !f->dist.key.valid || f->light.key.origin != want ||
-        f->dist.key.origin != want || pv->origin != want)
+    if ((f->light.key.valid && f->light.key.origin != want) ||
+        (f->dist.key.valid && f->dist.key.origin != want) ||
+        (pv->origin != OC_ORIGIN_NONE && pv->origin != want))
         m |= OC_FNR_PROVENANCE;
     if (f->light.key.valid && f->dist.key.valid &&
         f->light.key.session_id != f->dist.key.session_id)

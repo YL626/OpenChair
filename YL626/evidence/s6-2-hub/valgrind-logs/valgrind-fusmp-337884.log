@@ -1,0 +1,15 @@
+==337884== Memcheck, a memory error detector
+==337884== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==337884== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==337884== Command: ./build/plain/openchair --role hub --simulate --runtime-dir /tmp/oc-s3c-oQTacj --session-id 5333c0de00000001 --unsupervised-test --light-instance 7 --distance-instance 9 --stat-ms 100 --lifetime-ms 300000 --fusion-test-begin-ms 1000
+==337884== Parent PID: 337662
+==337884== 
+==337884== 
+==337884== HEAP SUMMARY:
+==337884==     in use at exit: 0 bytes in 0 blocks
+==337884==   total heap usage: 0 allocs, 0 frees, 0 bytes allocated
+==337884== 
+==337884== All heap blocks were freed -- no leaks are possible
+==337884== 
+==337884== For lists of detected and suppressed errors, rerun with: -s
+==337884== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

@@ -963,6 +963,107 @@ static void test_optical_rejection_passthrough(void)
     CHECK(R()->flash.verdict == OC_FLASH_REJECTED);
 }
 
+/* Light ahead of distance by 250 ms: the candidate always waits in CLOSING. */
+static void enter_closing(uint64_t lat_d)
+{
+    scen_init(MS, lat_d);
+    run_to_capturing();
+    run_while(OC_FUS_CAPTURING);
+    CHECK(st() == OC_FUS_CLOSING);
+}
+
+/* S6.2 review: a frozen optical candidate must not hide a relevant fault that
+ * arrives while fusion is still CLOSING. */
+static void test_closing_faults(void)
+{
+    enter_closing(250 * MS);                                 /* light source lost */
+    ev(OC_HUB_EV_SOURCE_DOWN, OC_SOURCE_LIGHT, X.now);
+    expect_reject(OC_FUR_LIGHT_LOST, 0);
+    CHECK(R()->flash.verdict == OC_FLASH_CANDIDATE && R()->t_candidate_ns != 0);
+
+    enter_closing(250 * MS);                                 /* light restart (UP) */
+    ev(OC_HUB_EV_SOURCE_UP, OC_SOURCE_LIGHT, X.now);
+    expect_reject(OC_FUR_LIGHT_LOST, 0);
+
+    enter_closing(250 * MS);                                 /* new light instance */
+    X.sl.instance = 2;
+    X.sl.generation = 2;
+    X.sl.have = false;
+    run_while(OC_FUS_CLOSING);
+    expect_reject(OC_FUR_IDENTITY_CHANGED, OC_SOURCE_LIGHT);
+
+    enter_closing(250 * MS);                                 /* future light timestamp */
+    size_t i = X.sl.i;
+    CHECK(L[i].t_mono_ns - 1 >= X.now);
+    CHECK(deliver_at(&X.sl, L[i].t_mono_ns - 1) == 0);
+    expect_reject(OC_FUR_TIMESTAMP_INVALID, OC_SOURCE_LIGHT);
+
+    enter_closing(250 * MS);                                 /* distance gap */
+    i = X.sd.i;
+    memmove(&D[i], &D[i + 1], (X.sd.n - i - 1) * sizeof D[0]);
+    X.sd.n--;
+    run_while(OC_FUS_CLOSING);
+    expect_reject(OC_FUR_DISTANCE_DISCONTINUITY, 0);
+
+    /* Pinned [REVIEW]: light samples AFTER t_v are not evidence for the frozen
+     * pattern (per-source order means every light sample up to t_v was already
+     * delivered and checked), so a lost light sample after the candidate does
+     * not reject; source loss, restart, identity and timestamp faults do. */
+    enter_closing(250 * MS);
+    i = X.sl.i;
+    CHECK(L[i].t_mono_ns > R()->t_candidate_ns);
+    memmove(&L[i], &L[i + 1], (X.sl.n - i - 1) * sizeof L[0]);
+    X.sl.n--;
+    run_while(OC_FUS_CLOSING);
+    CHECK(st() == OC_FUS_ACCEPTED);
+}
+
+/* S6.2 review: CLOSING needs no separate timeout; distance silence and
+ * freshness bound it. */
+static void test_closing_bounded(void)
+{
+    const uint64_t bound = 400 * MS + 300 * MS;              /* dist_max_gap + max_arrival_age */
+    const uint64_t lats[] = {60 * MS, 150 * MS, 250 * MS, 299 * MS};
+    for (size_t k = 0; k < 4; k++) {
+        enter_closing(lats[k]);
+        const uint64_t entry = X.now, last_cov = X.sd.last_t;
+        run_while(OC_FUS_CLOSING);
+        CHECK(st() == OC_FUS_ACCEPTED);
+        CHECK(R()->t_decided_ns - entry <= bound);
+        CHECK(R()->t_decided_ns - last_cov <= bound);
+    }
+    /* distance stalls: rejected at the first call past last covering t + bound */
+    enter_closing(250 * MS);
+    const uint64_t last_cov = X.sd.last_t;
+    X.sd.paused = true;
+    X.sl.paused = true;
+    for (uint64_t t = X.now; st() == OC_FUS_CLOSING && t < X.now + 5000 * MS; t += 10 * MS)
+        CHECK(tick(t) == 0);
+    expect_reject(OC_FUR_DISTANCE_SILENT, 0);
+    CHECK(R()->t_decided_ns > last_cov + bound && R()->t_decided_ns <= last_cov + bound + 10 * MS);
+    /* distance keeps arriving but too late to be fresh: stale backlog */
+    enter_closing(250 * MS);
+    X.sd.lat = 301 * MS;
+    run_while(OC_FUS_CLOSING);
+    expect_reject(OC_FUR_STALE_BACKLOG, OC_SOURCE_DISTANCE);
+}
+
+/* Readiness bits name the actual cause: lost sources are not "provenance". */
+static void test_readiness_bits(void)
+{
+    scen_init(MS, MS);
+    run_until(2000 * MS);
+    struct oc_fusion_status s;
+    CHECK(oc_fusion_status(&X.f, X.now, &s) == 0);
+    CHECK(s.state == OC_FUS_IDLE && s.not_ready == 0);
+    ev(OC_HUB_EV_SOURCE_DOWN, OC_SOURCE_LIGHT, X.now);
+    ev(OC_HUB_EV_SOURCE_DOWN, OC_SOURCE_DISTANCE, X.now);
+    CHECK(oc_fusion_status(&X.f, X.now, &s) == 0);
+    const uint32_t want = OC_FNR_LIGHT_DOWN | OC_FNR_DISTANCE_DOWN | OC_FNR_LIGHT_STALE | OC_FNR_POSITION;
+    CHECK(s.not_ready == want);
+    CHECK((s.not_ready & OC_FNR_PROVENANCE) == 0);
+}
+
 static void test_cancel_and_begin(void)
 {
     scen_init(MS, MS);
@@ -1051,6 +1152,9 @@ int main(void)
     RUN(test_identity_during_capture);
     RUN(test_provenance);
     RUN(test_optical_rejection_passthrough);
+    RUN(test_closing_faults);
+    RUN(test_closing_bounded);
+    RUN(test_readiness_bits);
     RUN(test_cancel_and_begin);
     RUN(test_frozen_result_live_status);
     RUN(test_determinism);

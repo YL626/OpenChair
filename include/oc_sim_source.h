@@ -26,4 +26,28 @@ struct oc_sim_reading {
 int oc_sim_reading(uint8_t source, uint32_t seq, uint32_t fault_every,
                    struct oc_sim_reading *out);
 
+/* ---- S6.2 test generators (SYNTHETIC; SIMULATED readers only) ----
+ *
+ * oc_sim_flash_reading: a LIGHT reading at rel_ns after the reader's first
+ * sample, following one fixed count-coded TEST pattern: each cycle is
+ * OC_SIM_FLASH_CYCLE_GAP_NS of dark, then group 1 (2 flashes), a group gap,
+ * group 2 (3 flashes); flashes last OC_SIM_FLASH_ON_NS and are separated by
+ * OC_SIM_FLASH_GAP_NS. Dark is OC_SIM_FLASH_DARK counts, lit adds
+ * OC_SIM_FLASH_AMP. The timing is the arbitrary S5 test timing; it is NOT a
+ * wheelchair controller pattern and the counts [2,3] mean nothing.
+ *
+ * oc_sim_moving_reading: a DISTANCE reading that jumps between 40 and 60 mm
+ * on alternate seqs, used after --sim-move-after-ms to simulate movement.
+ *
+ * Both return 0 (status OK), or -EINVAL for NULL. */
+#define OC_SIM_FLASH_ON_NS 200000000ull
+#define OC_SIM_FLASH_GAP_NS 300000000ull
+#define OC_SIM_FLASH_GROUP_GAP_NS 1200000000ull
+#define OC_SIM_FLASH_CYCLE_GAP_NS 3000000000ull
+#define OC_SIM_FLASH_DARK 2000
+#define OC_SIM_FLASH_AMP 3000
+
+int oc_sim_flash_reading(uint64_t rel_ns, struct oc_sim_reading *out);
+int oc_sim_moving_reading(uint32_t seq, struct oc_sim_reading *out);
+
 #endif

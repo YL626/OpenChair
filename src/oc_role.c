@@ -29,7 +29,7 @@ enum opt_id {
     O_SIMULATE, O_INPUT, O_I2C_DEV, O_UNSUP, O_DROPCONN, O_DIR, O_SESSION, O_INSTANCE, O_LIGHT_INST,
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
-    O_SUPERVISED, O_HB_MS,
+    O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN,
     O_COUNT
 };
 
@@ -66,6 +66,9 @@ static const struct optdef OPTS[] = {
     {"--test-fsize-limit", true, R_HUB, O_FSIZE},
     {"--supervised", false, R_ALL, O_SUPERVISED},
     {"--heartbeat-ms", true, R_ALL, O_HB_MS},
+    {"--sim-flash-pattern", false, R_LIGHT, O_SIM_FLASH},
+    {"--sim-move-after-ms", true, R_DIST, O_SIM_MOVE},
+    {"--fusion-test-begin-ms", true, R_HUB, O_FUS_BEGIN},
 };
 
 static int fail(char *err, size_t cap, const char *what, const char *detail)
@@ -253,6 +256,17 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
             return fail(err, errcap, "--heartbeat-ms must be 100..60000", val);
         o->heartbeat_ms = (uint32_t)v;
         return 0;
+    case O_SIM_FLASH: o->sim_flash_pattern = true; return 0;
+    case O_SIM_MOVE:
+        if (!parse_u64(val, 86400000ull, &v) || v < 1)
+            return fail(err, errcap, "--sim-move-after-ms must be 1..86400000", val);
+        o->sim_move_after_ms = (uint32_t)v;
+        return 0;
+    case O_FUS_BEGIN:
+        if (!parse_u64(val, 86400000ull, &v) || v < 1)
+            return fail(err, errcap, "--fusion-test-begin-ms must be 1..86400000", val);
+        o->fusion_test_begin_ms = (uint32_t)v;
+        return 0;
     case O_COUNT:
         break;
     }
@@ -310,6 +324,12 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         /* Fault injection is for simulated testing only. */
         if (seen[O_FAULT] || seen[O_DROPCONN] || seen[O_HEADROOM] || seen[O_FSIZE])
             return fail(err, errcap, "fault-injection options require --input sim", nullptr);
+        /* The synthetic flash generator and test timing profile must never meet LIVE data. */
+        if (seen[O_SIM_FLASH] || seen[O_SIM_MOVE] || seen[O_FUS_BEGIN])
+            return fail(err, errcap,
+                        "--sim-flash-pattern, --sim-move-after-ms and --fusion-test-begin-ms "
+                        "require --input sim (SYNTHETIC test profile, never a LIVE diagnosis)",
+                        nullptr);
         if (o->role != OC_ROLE_HUB && o->i2c_dev == nullptr)
             o->i2c_dev = OC_I2C_DEV_DEFAULT;
     } else if (seen[O_I2C_DEV]) {
@@ -326,6 +346,8 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         return fail(err, errcap, "--heartbeat-ms requires --supervised", nullptr);
     if (o->role == OC_ROLE_HUB && seen[O_SUPERVISED]) {
         /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
+        if (seen[O_FUS_BEGIN])
+            return fail(err, errcap, "--fusion-test-begin-ms requires --unsupervised-test", nullptr);
         if (seen[O_UNSUP] || seen[O_LIGHT_INST] || seen[O_DIST_INST])
             return fail(err, errcap,
                         "--supervised excludes --unsupervised-test, --light-instance and "
@@ -440,11 +462,15 @@ void oc_role_usage(FILE *out)
           "                 [--hello-timeout-ms N] [--test-fd-headroom N]   (testing)\n"
           "                 [--capture-segment-bytes N] [--capture-trace-segments N]\n"
           "                 [--test-fsize-limit BYTES]                      (testing)\n"
+          "                 [--fusion-test-begin-ms N]   (S6.2, sim only: one position-gated\n"
+          "                  capture with a SYNTHETIC test profile; never a diagnosis)\n"
           "       openchair --role light|distance (--input sim|live | --simulate)\n"
           "                 --runtime-dir DIR --session-id HEX --instance N\n"
           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"
           "                 [--period-ms N] [--stat-ms N] [--lifetime-ms N]\n"
           "                 [--fault-every N] [--drop-conn-on-sigusr1]      (sim only, testing)\n"
+          "                 [--sim-flash-pattern] (light) [--sim-move-after-ms N] (distance)\n"
+          "                                                                 (sim only, testing)\n"
           "       openchair --role hub|light|distance ... --supervised [--heartbeat-ms N]\n"
           "                 (S4: run under the supervisor with the control channel on fd 3;\n"
           "                  the hub then takes --instance N and no test authorization flags)\n"

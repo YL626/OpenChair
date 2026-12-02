@@ -1,0 +1,34 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role_hub.c -o build/asan/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_fusion.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_fusion
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_fusion
+== test_cfg
+== test_input_validation
+== test_accept_distance_ahead
+== test_accept_distance_after
+== test_anchor_after_request
+== test_no_retroactive_optical
+== test_arming_requires_optical
+== test_position_rejections
+== test_slow_drift
+== test_distance_discontinuity
+== test_coverage_spacing_boundary
+== test_out_of_domain
+== test_future_timestamps
+== test_stale_backlog
+== test_distance_silence
+== test_optical_silence
+== test_late_bad_sample_in_closing
+== test_source_events
+== test_identity_during_arming
+== test_identity_during_capture
+== test_provenance
+== test_optical_rejection_passthrough
+== test_closing_faults
+== test_closing_bounded
+== test_readiness_bits
+== test_cancel_and_begin
+== test_frozen_result_live_status
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_fusion) = 2096
+test_fusion: all passed [SYNTHETIC]
