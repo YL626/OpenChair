@@ -102,6 +102,8 @@ static bool queue(struct oc_app *a, uint8_t kind, const struct oc_ctrl_def *def,
     if (a->pending.kind != OC_APP_CMD_NONE)
         return false;
     a->pending = (struct oc_app_cmd){.kind = kind, .seq = a->next_seq, .def = def, .code_index = idx};
+    if (kind == OC_APP_CMD_CANCEL && a->attempt_active)
+        a->pending.attempt = a->att_attempt;            /* never a newer attempt */
     a->next_seq = a->next_seq == UINT32_MAX ? 1u : a->next_seq + 1u;
     return true;
 }
@@ -760,7 +762,7 @@ int oc_app_ack(struct oc_app *a, uint32_t seq, int rc, uint64_t session_id, uint
         }
         break;
     case OC_APP_CMD_CANCEL:
-        if (rc != 0 && rc != -EALREADY)
+        if (rc != 0 && rc != -EALREADY && rc != -ESTALE)
             message(a, "Cancel failed.");
         break;                                           /* otherwise wait for the result */
     case OC_APP_CMD_MANUAL:
@@ -829,8 +831,12 @@ int oc_app_step(struct oc_app *a, uint64_t now_ns, const struct oc_app_view *v)
     a->now = now_ns;
     a->view = *v;
     check_timeout(a);
-    if (headless(a))
+    if (headless(a)) {
+        /* Nobody can cancel by hand any more: keep asking until it is queued. */
+        if (a->attempt_active && !cancel_queued(a))
+            (void)queue(a, OC_APP_CMD_CANCEL, nullptr, 0);
         return 0;
+    }
     struct oc_input *in = a->cfg.in;
     if (in->failed)
         return fail(a, in->last_err, true);

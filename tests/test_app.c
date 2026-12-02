@@ -143,7 +143,10 @@ static void hub_service(struct rig *r)
                                  rc == 0 ? oc_fusion_result(oc_dsess_fusion(&r->h.ds))->attempt : 0) == 0);
                 break;
             case OC_APP_CMD_CANCEL:
-                rc = oc_dsess_cancel(&r->h.ds, r->t);
+                if (c.attempt != 0 && c.attempt != oc_fusion_result(oc_dsess_fusion(&r->h.ds))->attempt)
+                    rc = -ESTALE;
+                else
+                    rc = oc_dsess_cancel(&r->h.ds, r->t);
                 CHECK(oc_app_ack(&r->a, c.seq, rc, 0, 0) == 0);
                 break;
             case OC_APP_CMD_MANUAL: {
@@ -464,6 +467,7 @@ static void test_auto_cancel_retry_four(void)
     CHECK(R.a.screen == OC_SCR_DIAG_ACTIVE);
     key(&R, OC_BTN_BACK);                                  /* four buttons: BACK cancels */
     CHECK(R.h.n_cmd[OC_APP_CMD_CANCEL] == 1);
+    CHECK(R.h.last.kind == OC_APP_CMD_CANCEL && R.h.last.attempt == 1);   /* targets its attempt */
     advance(&R, MS);
     CHECK(step(&R) == 0);
     CHECK(R.a.screen == OC_SCR_RESULT && R.a.current.r.outcome == OC_DIAG_CANCELLED);
@@ -530,9 +534,30 @@ static void test_ack_timeout_and_late_ack(void)
     CHECK(step(&R) == 0);
     CHECK(R.a.screen == OC_SCR_MESSAGE && R.a.st.timeouts == 1);
     SEE("No response");
-    CHECK(R.a.pending.kind == OC_APP_CMD_CANCEL);          /* the BEGIN may have started */
+    CHECK(R.a.pending.kind == OC_APP_CMD_CANCEL && R.a.pending.attempt == 0);   /* unknown attempt */
     CHECK(oc_app_ack(&R.a, seq, 0, SESSION, 1) == -ESRCH); /* late ack ignored */
     CHECK(!R.a.attempt_active);
+}
+
+/* A CANCEL refused as stale (the executor's attempt moved on) is not an error:
+ * the app keeps waiting for its own attempt's result. */
+static void test_cancel_stale_ack(void)
+{
+    start_synthetic(OC_INPUT_MASK_4);
+    key(&R, OC_BTN_ENTER);
+    CHECK(R.a.attempt_active && R.a.att_attempt == 1);
+    R.h.hold_acks = true;
+    key(&R, OC_BTN_BACK);
+    CHECK(R.a.screen == OC_SCR_DIAG_CANCELLING && R.h.last.attempt == 1);
+    CHECK(oc_app_ack(&R.a, R.h.last.seq, -ESTALE, 0, 0) == 0);
+    advance(&R, MS);
+    CHECK(step(&R) == 0);
+    CHECK(R.a.screen == OC_SCR_DIAG_CANCELLING && !on_screen(&R, "failed"));
+    R.h.hold_acks = false;
+    CHECK(oc_dsess_cancel(&R.h.ds, R.t) == 0);             /* the attempt ends by itself */
+    advance(&R, MS);
+    CHECK(step(&R) == 0);
+    CHECK(R.a.screen == OC_SCR_RESULT && R.a.current.r.attempt == 1);
 }
 
 static void test_stale_results_never_current(void)
@@ -770,6 +795,7 @@ int main(void)
     RUN(test_auto_cancel_three);
     RUN(test_begin_failed_and_not_active_before_ack);
     RUN(test_ack_timeout_and_late_ack);
+    RUN(test_cancel_stale_ack);
     RUN(test_stale_results_never_current);
     RUN(test_queued_enter_across_transitions);
     RUN(test_overflow_discards_batch);

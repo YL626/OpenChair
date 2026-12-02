@@ -16,7 +16,11 @@
  *                the controller/input compatibility rules.
  *   BEGIN        start an attempt; the ack carries (session_id, attempt).
  *                The capture is shown as active only after a 0 ack.
- *   CANCEL       cancel the attempt; -EALREADY is fine (already terminal).
+ *   CANCEL       cancel the attempt named in cmd.attempt (0 = unknown, after
+ *                an abandoned BEGIN); the executor must refuse a nonzero
+ *                attempt that is not the current one with -ESTALE, so a late
+ *                CANCEL never touches a newer attempt. -EALREADY / -ESTALE
+ *                are fine: the app waits for that attempt's result.
  *   MANUAL       oc_diag_manual for one code of the selected definition;
  *                answered by oc_app_result with the command's seq, or by a
  *                negative ack.
@@ -94,6 +98,7 @@ struct oc_app_cmd {
     uint32_t seq;                    /* nonzero, unique per app */
     const struct oc_ctrl_def *def;   /* SELECT_CTRL, MANUAL */
     uint16_t code_index;             /* MANUAL: index into def->codes */
+    uint32_t attempt;                /* CANCEL: the acked attempt it targets, 0 = unknown */
 };
 
 enum oc_app_screen : uint8_t {

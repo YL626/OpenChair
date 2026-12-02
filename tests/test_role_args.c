@@ -475,6 +475,38 @@ static void test_store_options(void)
     CHECK(rc == -EINVAL);                                              /* hub only */
 }
 
+/* S9.2: --ui (hub only, unsupervised for now, excludes the test trigger and capture). */
+static void test_ui_options(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+#define HUB(...) PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", \
+                       "/tmp/x", "--session-id", "5", __VA_ARGS__)
+    HUB("--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.ui == OC_UI_OFF);                               /* headless by default */
+    HUB("--ui", "cli", "--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI);
+    HUB("--ui", "cli3");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI3);
+    HUB("--ui", "pitft");
+    CHECK(rc == -EINVAL);                                              /* no display backend yet */
+    HUB("--ui", "cli", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == -EINVAL);                                              /* one owner of the session */
+    HUB("--ui", "cli", "--capture-dir", "/tmp/cap");
+    CHECK(rc == -EINVAL);
+#undef HUB
+    PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--ui", "cli");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI);                               /* oc_dsess still refuses LIVE capture */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--ui", "cli");
+    CHECK(rc == -EINVAL && strstr(err, "#42") != nullptr);             /* forwarding deferred */
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--ui", "cli");
+    CHECK(rc == -EINVAL);                                              /* hub only */
+}
+
 int main(void)
 {
     test_supervised_options();
@@ -488,6 +520,7 @@ int main(void)
     test_input_modes();
     test_fusion_options();
     test_store_options();
+    test_ui_options();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

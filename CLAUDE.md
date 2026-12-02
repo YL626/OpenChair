@@ -865,8 +865,11 @@ Full record: docs/IMPLEMENTATION_NOTES.md section 19. In short:
   (display model, debounced input, list navigation; IMPLEMENTATION_NOTES §20) is on
   YL626-S8-ui (draft PR #55 -> YL626-S7-lookup), stacked on S7. Hardware installation (pinout, PiTFT, GPIO
   buttons, SPI/I2C coexistence) remains high priority and gates every #36 hardware
-  criterion. S9.1 (pure UI state machine oc_app, §21) is on YL626-S9-app, stacked
-  on S8, uncommitted for review; S9.2 (hub integration, --ui cli) is next.
+  criterion. S9.1 (pure UI state machine oc_app, §21, e6694ab) and S9.2 (hub
+  integration, --ui cli|cli3, §22, uncommitted for review) are on YL626-S9-app.
+  MANDATORY before feature freeze: supervisor forwarding of --ui/--store-dir (#42)
+  and supervised operation of the UI and result store; until then the device is
+  NOT integrated (the supervised hub is headless).
 
 - Branches: S4 = YL626-S4-supervisor (PR #50), S5 = YL626-S5-optical (PR #52),
   Kacper's VL6180X = kacperm37-vl6180x-full (PR #32, changes requested; never modify).

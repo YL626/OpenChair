@@ -1,0 +1,3 @@
+FAIL tests/test_hub_ui.c:399: R.f.reports == 2 && R.u.app.ring_n == 2
+test_hub_ui: 229 failure(s) [SIMULATED, host-only]
+test_hub_ui exit=1

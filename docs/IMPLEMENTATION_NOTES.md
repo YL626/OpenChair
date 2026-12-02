@@ -1657,3 +1657,54 @@ Not touched: the hub, `oc_dsess`, `oc_diag*`, `oc_store`, the supervisor, IPC. N
 - Discarding presses is the safe answer to every kind of uncertainty (overflow, stale screen, transition); the cost is an occasional repeated press, never a wrong action.
 - A surviving mutant exposed a test that could not tell "the app dropped the seq" from "the hub never sent one".
 - UBSan caught `memcpy(dst, NULL, 0)`, which is undefined even with length 0.
+
+## 22. S9.2: the UI in the hub (`--ui cli|cli3`, host-tested, SIMULATED)
+
+**Scope** (issue #37, slice 2 of 2; the user-facing part of #51). New: `include/oc_hub_ui.h`, `src/oc_hub_ui.c` (UI adapter in the hub process), `tests/test_hub_ui.c`, `tests/test_multiproc_ui.c`, `tests/bench_hist.c`. Changed: `src/oc_role_hub.c` (command callbacks, view, loop wiring, result timing, start-up history cache), `src/oc_role.c` / `include/oc_role.h` (`--ui`), `src/ui/oc_input.c` (`oc_input_inject`), `src/ui/oc_app.c` (CANCEL carries its attempt; headless cancel retry), `tests/mp_harness.h` (child stdin/stderr routing, UI line capture), `tests/test_role_args.c`, `tests/test_input.c`, `tests/test_app.c`. Not changed: `oc_dsess`, `oc_fusion`, `oc_diag*`, `oc_store`, the supervisor, IPC. Base: `YL626-S9-app` at `e6694ab` (S9.1).
+
+**Design.**
+- `oc_hub_ui` owns `oc_disp`, `oc_input` and `oc_app` and executes the app's commands through five hub callbacks; the hub keeps its one `oc_dsess`, its `diag_report` (persistence + `DIAGRESULT`) and its loop. No algorithm or lifecycle state is duplicated.
+- **SELECT_CTRL** → `ui_bind`: refuses with `-EBUSY` while an attempt is ARMING / CAPTURING / CLOSING; otherwise `oc_dsess_init` decides (SHARK → `-EPERM`; LIVE → refused for everything; SYNTHETIC only with SIMULATED), plus the existing SIMULATED-generator check. On success the fresh `oc_fusion` is told which sources are already up (a `SOURCE_UP` built from `oc_hub_source_status`: instance and generation); on failure the old binding is dropped (`fus_on = false`). Logged as `EVENT ev=UI_BIND`.
+- **BEGIN** → `oc_dsess_begin`, acked with (session, attempt). **CANCEL** carries the attempt it targets; the adapter refuses a nonzero attempt that is not the current one with `-ESTALE`, so a late cancel never touches a newer attempt. **MANUAL** → `oc_diag_manual` → `diag_report` once → `oc_app_result` with the command's seq. **AUTO** results: `fusion_service` polls `oc_dsess` (as before), reports once, then passes the result to the UI. Each result is persisted and listed exactly once.
+- **History**: the single start-up `oc_diag_history` scan now reads up to 16 (with `--ui`) into the UI's ring; `DIAGHIST` gains `cached=` and `scan_us=` (still at most 8 `DIAGHIST_ENTRY` lines). Nothing scans the store afterwards.
+- **CLI**: keys `u/k d/j b/h e/l` on stdin (whitespace ignored, others counted); `cli3` has no BACK key. Keys are injected as discrete events (`oc_input_inject`: same queue, overflow and fault rules; CLI keys have no bounce). At most 64 bytes are read per pass. EOF or a read error is an input failure: the capture is cancelled, the UI goes headless, stdin leaves the poll set (no busy loop).
+- **Screen output on its own descriptor (stderr)**, through a private nonblocking `oc_runlog` (O_NONBLOCK set and verified at init). A full pipe drops the line (counted) and the whole screen is resent at most every 250 ms; EPIPE / EBADF is a display failure (capture cancelled, headless). The first version wrote SCREEN lines to stdout; the fresh-context review showed that a stalled or vanished display consumer could then make a CRITICAL report line time out or fail and stop the hub. Moving the display to its own descriptor removes that coupling (scenario U6). Both descriptors' flags are restored at exit (before stdout's, in case they share a description); a SIGKILLed hub leaves them nonblocking, as `oc_runlog` already does for stdout.
+- **Loop**: the UI descriptor is the last poll entry (-1 when absent, after EOF or headless); the UI asks for a pass every 250 ms while active (live status, resync, ack timeouts). Order per pass: dispatch → `fusion_service` (results) → `store_service` → `ui_service` (keys, commands, step, commands queued by the step).
+- **Option rules**: `--ui` is hub-only, excludes `--fusion-test-begin-ms` and `--capture-dir` (one owner of the session / one store), and is refused under `--supervised` (forwarding: #42). `--ui` with `--input live` is allowed: `oc_dsess` still refuses every automatic capture.
+- **Review fix (finding 2)**: while headless with an attempt still active and no CANCEL queued, `oc_app_step` queues one; not reachable today (defensive).
+
+**Measurements (HOST ONLY, WSL2; nothing here predicts the Raspberry Pi).** The openchair binary is built `-O0 -g`; `bench_hist` uses the same flags.
+
+| What | Where | Result |
+|---|---|---|
+| Start-up history scan, cap 16, nearly full evidence stream (290 000 RESULT records; the stream refuses appends at ~294 000) | `bench_hist`, tmpfs `/tmp` | median 542 ms (540-544, 5 runs) |
+| same | `bench_hist`, ext4 (`build/`) | median 610 ms (604-621) |
+| Store reopen (recovery) of that stream | tmpfs / ext4 | 454 ms / 548 ms |
+| Forced-sync `oc_diag_append` | tmpfs (fsync is free) / ext4 | ~2 us / median 1057 us (990-1226) |
+| same, inside the hub | e2e U1-U3 (`append_us`, tmpfs) | 5-13 us |
+| `ui_service` per pass | e2e U1 (`UISTAT`) | mean 5 us, max 370 us; 1876 of 1877 passes < 100 us |
+| Screen flushes / frames | U1 | 39 / 39, 117 lines, 0 dropped |
+| Full display pipe | U6 | 20 flushes all dropped, 9 resyncs, 0 effect on stdout reports |
+| Input drops / overflow-discarded batches | all scenarios | 0 / 0 (overflow is covered by unit tests) |
+
+The scan runs before the loop and before `READY`; under the supervisor it will count against the 10 s ready timeout. On the Pi's SD card it must be measured [MEASURE] before freeze; if too slow, bound it (e.g. scan only the newest segments). The forced-sync append runs inside the loop pass at human rate (one per result); its SD-card latency is [MEASURE] and is not bounded.
+
+**Tests and verification on the final code** (`YL626/evidence/s9-2-hub/`):
+- Fail-first: `test_hub_ui` against `-ENOSYS` stubs (229 failures).
+- Units: `test_hub_ui` (8 groups, real pipes, real `oc_dsess`: init checks and flag restore, keys and three-button mode, output backpressure and resync, consumer gone during a capture, input EOF during a capture, cancellation identity, failed BEGIN, exactly-once results), `test_app` (+ stale CANCEL ack), `test_input` (+ inject), `test_role_args` (+ `--ui`).
+- End-to-end `test_multiproc_ui` (7 scenarios): U1 SIM capture → saved → History; U2 SHARK unavailable → manual, no meaning (three buttons); U2L `--input live` hub; U3 real EFBIG → `[UNSAVED]`, sensing continues; U4 light reader killed → Status `[FAIL]` → recovered; U5 key EOF during capture → cancel, UI_FAIL; U6 display pipe full then closed during a capture → stdout unaffected, cancel, clean exit with every CRITICAL line.
+- Regressions: `make all`; `test-ui` / `asan-ui` / `memcheck-ui`; `test-diag`, `test-roles`, `test-fusion`, `test-capture`; `test-ui-mp` / `asan-ui-mp` / `memcheck-ui-mp`; `test-fusion-mp` / `asan-fusion-mp`; `test-m3a`; `test-multiproc`; `test-live`; `test-ctl-child` (supervised hub over the control channel). Not run, by agreement: `make test` / `asan` / `memcheck` and the other supervisor suites, mutation campaigns.
+- One fresh-context review of S9 (lifecycle, blocking, provenance, failure isolation): 1 MAJOR (SCREEN on the report channel; fixed as above, U6), 2 MINOR (headless cancel retry: fixed; forced sync in the loop: existing design, measured, Pi [MEASURE]), 1 NIT (flags after SIGKILL: documented). No lifecycle or provenance defect found.
+
+**Limitations.**
+- Host-only; SIMULATED and a reader-less LIVE hub only. No PiTFT, GPIO or hardware verification; the 20 x 10 grid is provisional.
+- **Supervisor forwarding of `--ui` / `--store-dir` is deferred to #42 and is MANDATORY before final feature freeze. Until the supervised hub runs the UI and the result store, the device is not integrated.**
+- `DIAGRESULT origin=?` is printed for manual results and for AUTO attempts cancelled before streams were bound (origin NONE); this is the S7 log format, unchanged here (the stored provenance and the UI labels are correct).
+- The start-up history scan and the forced-sync append are measured only on the host.
+- CLI mode puts the display on stderr, so the hub's own stderr diagnostics share it and are nonblocking while the UI runs.
+
+**Learning notes.**
+- The review caught what the tests could not: a display sharing the report channel inherits that channel's "undelivered critical line is fatal" rule. Separate failure domains need separate descriptors.
+- The UI's stale-screen rule caught two of my own test scripts that sent keys before the screen they targeted was shown (once by waiting for text already on screen, once because `pump()` returns on any output). The product was right both times.
+- `/tmp` here is tmpfs: a 2 us "fsync" measures nothing. Measurements must name their filesystem.
+- A Python script that truncated a file before reading it showed why edits go through a fail-safe path; the file was restored from git and no work was lost.

@@ -93,11 +93,24 @@ struct child {
     char diaghist_e[8][LINE_CAP];
     unsigned diaghist_n;
     char store_close[LINE_CAP];
+    /* S9.2 UI lines (hub, --ui): latest text per SCREEN row, frames, UI status lines */
+    char scr[16][LINE_CAP];
+    unsigned scr_frames;
+    char ui_start[LINE_CAP], ui_fail[LINE_CAP], ui_stat[LINE_CAP], ui_input[LINE_CAP], ui_bind[LINE_CAP];
+    unsigned ui_bind_n, ui_begin_n, ui_cancel_n;
+    char diag_last[LINE_CAP];
     char recent[RECENT_N][LINE_CAP];
     unsigned recent_n;
 };
 
 static struct child g_ch[MAX_CHILD];
+/* S9.2: if >= 0, the next spawned child gets this descriptor as stdin instead
+ * of /dev/null (the caller keeps and closes its own copy). */
+static int g_child_stdin = -1;
+/* S9.2: stderr of the next spawned child: merged into its stdout capture pipe
+ * (g_child_stderr_merge), or this descriptor if >= 0, else inherited. */
+static bool g_child_stderr_merge;
+static int g_child_stderr = -1;
 static volatile pid_t g_pids[MAX_CHILD];
 static int g_nch;
 static unsigned g_scale = 1;
@@ -237,7 +250,29 @@ static void store_line(struct child *c, const char *line)
         c->fus_stat_n++;
     } else if (strncmp(line, "FUSRESULT ", 10) == 0) {
         copy_line(c->fus_result, line);
+    } else if (strncmp(line, "SCREEN ", 7) == 0) {
+        unsigned r = 0;
+        if (sscanf(line, "SCREEN f=%*u r=%u", &r) == 1 && r < 16)
+            copy_line(c->scr[r], line);
+    } else if (strncmp(line, "SCREEN_END ", 11) == 0) {
+        c->scr_frames++;
+    } else if (strncmp(line, "UI_START ", 9) == 0) {
+        copy_line(c->ui_start, line);
+    } else if (strncmp(line, "UI_FAIL ", 8) == 0) {
+        copy_line(c->ui_fail, line);
+    } else if (strncmp(line, "UISTAT ", 7) == 0) {
+        copy_line(c->ui_stat, line);
+    } else if (strncmp(line, "UIINPUT ", 8) == 0) {
+        copy_line(c->ui_input, line);
+    } else if (strncmp(line, "EVENT ev=UI_BIND ", 17) == 0) {
+        copy_line(c->ui_bind, line);
+        c->ui_bind_n++;
+    } else if (strncmp(line, "EVENT ev=FUSION_BEGIN trigger=UI ", 33) == 0) {
+        c->ui_begin_n++;
+    } else if (strncmp(line, "EVENT ev=FUSION_CANCEL trigger=UI ", 34) == 0) {
+        c->ui_cancel_n++;
     } else if (strncmp(line, "DIAGRESULT ", 11) == 0) {
+        copy_line(c->diag_last, line);
         if (c->diag_n < 4)
             copy_line(c->diag[c->diag_n], line);
         c->diag_n++;
@@ -403,8 +438,11 @@ static struct child *spawn_impl(const char *name, char *const argv[], int (*fn)(
         prctl(PR_SET_PDEATHSIG, SIGKILL);
         if (getppid() != parent)
             _exit(127);
-        int dn = open("/dev/null", O_RDONLY);
+        int dn = g_child_stdin >= 0 ? g_child_stdin : open("/dev/null", O_RDONLY);
         if (dn < 0 || dup2(dn, STDIN_FILENO) < 0 || dup2(p[1], STDOUT_FILENO) < 0)
+            _exit(127);
+        if ((g_child_stderr_merge && dup2(p[1], STDERR_FILENO) < 0) ||
+            (!g_child_stderr_merge && g_child_stderr >= 0 && dup2(g_child_stderr, STDERR_FILENO) < 0))
             _exit(127);
         if (dn > STDERR_FILENO)
             close(dn);

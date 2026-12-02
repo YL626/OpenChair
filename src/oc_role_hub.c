@@ -19,6 +19,7 @@
 #include "oc_dsess.h"
 #include "oc_fusion.h"
 #include "oc_hub.h"
+#include "oc_hub_ui.h"
 #include "oc_role_ctl.h"
 #include "oc_runlog.h"
 #include "oc_sim_source.h"
@@ -96,6 +97,14 @@ struct hub_run {
     uint64_t store_next_tick;
     bool store_fail_noted;
     uint64_t diag_saved, diag_unsaved;
+    uint64_t append_ns_last, append_ns_max;   /* forced-sync oc_diag_append (host measurement) */
+    /* S9.2: user interface (--ui); fus_on then means "a session is bound" */
+    bool ui_on;
+    struct oc_hub_ui ui;
+    const struct oc_role_opts *opts;
+    struct oc_diag_hist_entry hist[OC_APP_RING];   /* start-up readback, newest first */
+    size_t n_hist;
+    uint64_t hist_scan_ns;
 };
 
 static struct oc_fusion *FUS(struct hub_run *h)
@@ -285,6 +294,8 @@ static void fmt_hub_stat(struct hub_run *h, const struct oc_hub *hub, const char
 static void emit_capture_progress(struct hub_run *h);
 static void emit_fusion_status(struct hub_run *h);
 
+static void ui_stat(struct hub_run *h, const char *tag);
+
 static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
 {
     fmt_hub_stat(h, hub, "STAT");
@@ -292,6 +303,7 @@ static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
     (void)fmt_src(h, hub, OC_SOURCE_DISTANCE, false);
     emit_capture_progress(h);
     emit_fusion_status(h);
+    ui_stat(h, "STAT");
 }
 
 
@@ -610,13 +622,20 @@ static void fusion_report(struct hub_run *h)
 
 /* S7.2: persist (if a store is open and healthy) and report one diagnostic
  * result. A result is always reported, saved or not; nothing is retried. */
-static void diag_report(struct hub_run *h, const struct oc_diag_result *r)
+static void diag_report(struct hub_run *h, const struct oc_diag_result *r, bool *saved_out,
+                        uint64_t *seq_out)
 {
     int saved = 0, serr = 0;
-    uint64_t seq = 0;
+    uint64_t seq = 0, append_ns = 0;
     struct oc_store_status ss;
     if (h->store != nullptr && oc_store_status(h->store, &ss) == 0 && ss.state == OC_STORE_OK) {
-        serr = oc_diag_append(h->store, r, &seq);
+        const uint64_t t0 = ev_now(h);
+        serr = oc_diag_append(h->store, r, &seq);   /* OC_STORE_FORCE_SYNC: durable on 0 */
+        const uint64_t t1 = ev_now(h);
+        append_ns = t1 >= t0 ? t1 - t0 : 0;
+        h->append_ns_last = append_ns;
+        if (append_ns > h->append_ns_max)
+            h->append_ns_max = append_ns;
         saved = serr == 0;
     } else {
         serr = h->store == nullptr ? 0 : -EIO;
@@ -644,30 +663,45 @@ static void diag_report(struct hub_run *h, const struct oc_diag_result *r)
         &h->log, OC_HUB_ROLE_CRITICAL_MS,
         "DIAGRESULT attempt=%u method=%s outcome=%s diagnosis=%s guidance=%s origin=%s ctrl=0x%04x "
         "rev=%u def=%s doc=%s timing=%s digest=%08x calibrated=%d pattern=%s code=%s kind=%s "
-        "label=%s saved=%d store_seq=%s store_err=%d",
+        "label=%s saved=%d store_seq=%s store_err=%d append_us=%llu",
         r->attempt, r->method == OC_DIAG_AUTO ? "AUTO" : "MANUAL", oc_diag_outcome_name(r->outcome),
         oc_diag_is_diagnosis(r) ? "YES" : "NO", oc_diag_guidance_name(r->guidance),
         oc_role_origin_name(r->origin), r->ctrl_id, r->table_rev, d != nullptr ? "known" : "UNKNOWN-REV",
         oc_ctrl_doc_status_name(r->doc_status), oc_ctrl_timing_status_name(r->timing_status),
         r->profile_digest, r->calibration_validated, pat, c != nullptr ? c->code_id : "-",
         c == nullptr ? "-" : c->kind == OC_CTRL_CODE_CATEGORY ? "CATEGORY" : "SPECIFIC",
-        synth ? "SYNTHETIC-TEST" : r->origin != OC_ORIGIN_LIVE ? "NON-LIVE" : "-", saved, sq, serr);
+        synth ? "SYNTHETIC-TEST" : r->origin != OC_ORIGIN_LIVE ? "NON-LIVE" : "-", saved, sq, serr,
+        (unsigned long long)(append_ns / 1000u));
     if (frc != 0 && h->fus_report_rc == 0)
         h->fus_report_rc = frc;
+    if (saved_out != nullptr)
+        *saved_out = saved != 0;
+    if (seq_out != nullptr)
+        *seq_out = saved ? seq : 0;
 }
 
 /* Start-up history readback (bounded) from the hub's own store. */
 static int emit_history(struct hub_run *h)
 {
-    static struct oc_diag_hist_entry e[DIAG_HISTORY_LINES];
+    /* One scan at start-up, before the loop: it is the only history scan. With
+     * --ui the newest OC_APP_RING results also fill the UI's cache. */
+    struct oc_diag_hist_entry *e = h->hist;
     struct oc_diag_hist info;
-    int rc = oc_diag_history(h->store, e, DIAG_HISTORY_LINES, &info);
+    memset(&info, 0, sizeof info);
+    const size_t cap = h->opts != nullptr && h->opts->ui != OC_UI_OFF ? OC_APP_RING : DIAG_HISTORY_LINES;
+    const uint64_t t0 = ev_now(h);
+    int rc = oc_diag_history(h->store, e, cap, &info);
+    const uint64_t t1 = ev_now(h);
+    h->hist_scan_ns = t1 >= t0 ? t1 - t0 : 0;
+    h->n_hist = rc == 0 ? info.n : 0;
+    const size_t shown = h->n_hist < DIAG_HISTORY_LINES ? h->n_hist : DIAG_HISTORY_LINES;
     int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
-                                 "DIAGHIST rc=%d shown=%zu valid=%llu invalid=%llu records=%llu", rc,
-                                 rc == 0 ? info.n : (size_t)0, (unsigned long long)info.results_valid,
+                                 "DIAGHIST rc=%d shown=%zu valid=%llu invalid=%llu records=%llu cached=%zu "
+                                 "scan_us=%llu", rc, shown, (unsigned long long)info.results_valid,
                                  (unsigned long long)info.results_invalid,
-                                 (unsigned long long)info.records_seen);
-    for (size_t i = 0; rc == 0 && frc == 0 && i < info.n; i++) {
+                                 (unsigned long long)info.records_seen, h->n_hist,
+                                 (unsigned long long)(h->hist_scan_ns / 1000u));
+    for (size_t i = 0; rc == 0 && frc == 0 && i < shown; i++) {
         const struct oc_diag_result *r = &e[i].result;
         const struct oc_ctrl_code *c = oc_diag_code(r);
         frc = oc_runlog_critical(
@@ -736,10 +770,198 @@ static void fusion_service(struct hub_run *h, struct oc_clock *clk)
     if (prc < 0) {
         h->fus_errors++;
     } else if (prc == 1) {
-        diag_report(h, &dr);
+        bool saved = false;
+        uint64_t seq = 0;
+        diag_report(h, &dr, &saved, &seq);
+        if (h->ui_on)
+            oc_hub_ui_result(&h->ui, &dr, saved, seq);   /* once: persisted above, listed here */
         if (h->fus_attempts_left > 0)
             h->fus_begin_at = t + h->fus_begin_delay_ns;   /* next test attempt */
     }
+}
+
+/* ---------- S9.2: user interface (--ui) ---------- */
+
+static bool fus_active(struct hub_run *h)
+{
+    if (!h->fus_on)
+        return false;
+    const uint8_t st = oc_fusion_result(FUS(h))->state;
+    return st == OC_FUS_ARMING || st == OC_FUS_CAPTURING || st == OC_FUS_CLOSING;
+}
+
+/* SELECT_CTRL: (re)bind the hub's one capture session. oc_dsess_init decides
+ * what may be captured (controller documentation, timing, input origin); the
+ * hub adds only the existing SIMULATED-generator check. A fresh oc_fusion
+ * learns the sources that are already up from the hub's own status. */
+static int ui_bind(void *ctx, const struct oc_ctrl_def *def)
+{
+    struct hub_run *h = ctx;
+    int rc;
+    if (fus_active(h)) {
+        rc = -EBUSY;                                 /* never rebind under a running attempt */
+    } else if (def == nullptr) {
+        rc = -EINVAL;
+    } else if (h->origin == OC_ORIGIN_SIMULATED && def->timing_status != OC_CTRL_TIMING_NONE &&
+               !generator_fits(&def->profile)) {
+        rc = -EINVAL;
+    } else {
+        struct oc_dsess_cfg dc;
+        memset(&dc, 0, sizeof dc);
+        dc.def = def;
+        oc_fusion_cfg_default(&dc.fusion);
+        oc_diag_cfg_default(&dc.diag);
+        dc.input_origin = h->origin;
+        dc.calibration_validated = false;            /* every device threshold is [MEASURE] */
+        dc.session_id = h->session_id;
+        dc.hub_instance = h->opts->instance;
+        rc = oc_dsess_init(&h->ds, &dc);             /* s untouched on error */
+    }
+    if (rc == 0) {
+        h->fus_on = true;
+        h->fus_seen_state = OC_FUS_IDLE;
+        h->fus_reported = false;
+        h->fus_next_tick = 0;
+        const uint64_t t = fus_time(h, ev_now(h));
+        for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+            struct oc_hub_source_status ss;
+            if (oc_hub_source_status(h->hub, (uint8_t)s, &ss) != 0 || !ss.available)
+                continue;
+            const struct oc_hub_event e = {.kind = OC_HUB_EV_SOURCE_UP, .source = (uint8_t)s,
+                                           .instance = ss.instance, .generation = ss.generation};
+            if (oc_fusion_on_event(FUS(h), &e, t) != 0)
+                h->fus_errors++;
+        }
+    } else if (rc != -EBUSY) {
+        h->fus_on = false;                           /* the old binding no longer matches the selection */
+    }
+    (void)oc_runlog_line(&h->log, "EVENT ev=UI_BIND ctrl=0x%04x rev=%u doc=%s timing=%s rc=%d bound=%d",
+                         def != nullptr ? def->id : 0u, def != nullptr ? def->table_rev : 0u,
+                         def != nullptr ? oc_ctrl_doc_status_name(def->doc_status) : "-",
+                         def != nullptr ? oc_ctrl_timing_status_name(def->timing_status) : "-", rc, h->fus_on);
+    return rc;
+}
+
+static int ui_begin(void *ctx, uint64_t now, uint32_t *attempt)
+{
+    struct hub_run *h = ctx;
+    const int rc = h->fus_on ? oc_dsess_begin(&h->ds, fus_time(h, now)) : -ENODEV;
+    if (rc == 0) {
+        h->fus_reported = false;
+        *attempt = oc_fusion_result(FUS(h))->attempt;
+    }
+    (void)oc_runlog_line(&h->log, "EVENT ev=FUSION_BEGIN trigger=UI rc=%d attempt=%u ctrl=0x%04x rev=%u", rc,
+                         rc == 0 ? *attempt : 0u, h->fus_on ? h->ds.cfg.def->id : 0u,
+                         h->fus_on ? h->ds.cfg.def->table_rev : 0u);
+    return rc;
+}
+
+static int ui_cancel(void *ctx, uint64_t now)
+{
+    struct hub_run *h = ctx;
+    const int rc = h->fus_on ? oc_dsess_cancel(&h->ds, fus_time(h, now)) : -EALREADY;
+    (void)oc_runlog_line(&h->log, "EVENT ev=FUSION_CANCEL trigger=UI rc=%d attempt=%u", rc,
+                         h->fus_on ? oc_fusion_result(FUS(h))->attempt : 0u);
+    return rc;
+}
+
+static uint32_t ui_attempt(void *ctx)
+{
+    struct hub_run *h = ctx;
+    return h->fus_on ? oc_fusion_result(FUS(h))->attempt : 0u;
+}
+
+static bool ui_report(void *ctx, const struct oc_diag_result *r, uint64_t *store_seq)
+{
+    struct hub_run *h = ctx;
+    bool saved = false;
+    diag_report(h, r, &saved, store_seq);            /* the same persistence and DIAGRESULT as AUTO */
+    return saved;
+}
+
+/* The hub state the UI shows: the same evidence as the heartbeat VALID bits
+ * and FUSSTAT, never recomputed. */
+static void ui_view(struct hub_run *h, uint64_t now, struct oc_app_view *v)
+{
+    memset(v, 0, sizeof *v);
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        const bool up = oc_hub_source_status(h->hub, (uint8_t)s, &ss) == 0 && ss.available;
+        const bool valid = up && h->last_good[s] && now >= h->good_ns[s] &&
+                           now - h->good_ns[s] <= OC_HUB_ROLE_VALID_FRESH_NS;
+        if (s == OC_SOURCE_LIGHT) {
+            v->light_up = up;
+            v->light_valid = valid;
+        } else {
+            v->distance_up = up;
+            v->distance_valid = valid;
+        }
+    }
+    struct oc_store_status ss;
+    if (h->store == nullptr)
+        v->store = OC_APP_STORE_NONE;
+    else
+        v->store = oc_store_status(h->store, &ss) == 0 && ss.state == OC_STORE_OK ? OC_APP_STORE_OK
+                                                                               : OC_APP_STORE_FAILED;
+    v->have_fusion = h->fus_on;
+    if (h->fus_on) {
+        if (oc_fusion_status(FUS(h), h->fus_last_now, &v->fs) != 0)
+            v->have_fusion = false;
+        v->fus_attempt = oc_fusion_result(FUS(h))->attempt;
+    }
+}
+
+static void ui_stat(struct hub_run *h, const char *tag)
+{
+    if (!h->ui_on)
+        return;
+    const struct oc_hub_ui_stats *s = &h->ui.st;
+    const struct oc_app_stats *a = &h->ui.app.st;
+    (void)oc_runlog_line(
+        &h->log,
+        "UISTAT tag=%s host_only=1 screen=%u headless=%d passes=%llu svc_us_max=%llu svc_us_mean=%llu "
+        "svc_hist=%llu/%llu/%llu/%llu/%llu flushes=%llu frames=%llu screen_lines=%llu screen_dropped=%llu "
+        "resyncs=%llu append_us_last=%llu append_us_max=%llu hist_scan_us=%llu cached=%zu",
+        tag, h->ui.app.screen, oc_app_headless(&h->ui.app), (unsigned long long)s->passes,
+        (unsigned long long)(s->svc_ns_max / 1000u),
+        (unsigned long long)(s->passes != 0 ? s->svc_ns_sum / s->passes / 1000u : 0u),
+        (unsigned long long)s->svc_hist[0], (unsigned long long)s->svc_hist[1],
+        (unsigned long long)s->svc_hist[2], (unsigned long long)s->svc_hist[3],
+        (unsigned long long)s->svc_hist[4], (unsigned long long)h->ui.d.flushes,
+        (unsigned long long)s->frames, (unsigned long long)s->screen_lines,
+        (unsigned long long)s->screen_dropped, (unsigned long long)s->resyncs,
+        (unsigned long long)(h->append_ns_last / 1000u), (unsigned long long)(h->append_ns_max / 1000u),
+        (unsigned long long)(h->hist_scan_ns / 1000u), h->n_hist);
+    (void)oc_runlog_line(
+        &h->log,
+        "UIINPUT tag=%s keys=%llu keys_ignored=%llu input_dropped=%llu discarded_overflow=%llu "
+        "discarded_stale=%llu discarded_transition=%llu cmds=%llu acks_ignored=%llu timeouts=%llu "
+        "not_current=%llu ring=%zu in_eof=%d in_err=%d out_err=%d",
+        tag, (unsigned long long)s->keys, (unsigned long long)s->keys_ignored,
+        (unsigned long long)h->ui.in.st.dropped, (unsigned long long)a->discarded_overflow,
+        (unsigned long long)a->discarded_stale, (unsigned long long)a->discarded_transition,
+        (unsigned long long)s->cmds, (unsigned long long)a->acks_ignored, (unsigned long long)a->timeouts,
+        (unsigned long long)a->results_not_current, h->ui.app.ring_n, s->in_eof, s->in_err, s->out_err);
+}
+
+/* One UI pass from the loop: keys, commands, screen. Never blocks: input and
+ * SCREEN output are nonblocking and bounded per pass. */
+static void ui_service(struct hub_run *h, struct oc_clock *clk, bool in_ready)
+{
+    if (!h->ui_on)
+        return;
+    uint64_t t = 0;
+    if (clk->now_ns(clk->ctx, &t) != 0)
+        t = 0;                                       /* held at the last value */
+    t = fus_time(h, t);
+    struct oc_app_view v;
+    ui_view(h, t, &v);
+    const int rc = oc_hub_ui_service(&h->ui, t, &v, in_ready);
+    if (rc != 0)
+        (void)oc_runlog_line(&h->log,
+                             "UI_FAIL reason=%s rc=%d in_eof=%d (UI headless; a capture started "
+                             "from the UI is cancelled; sensing and storage continue)",
+                             h->ui.st.out_err != 0 ? "display" : "input", rc, h->ui.st.in_eof);
 }
 
 /* ---------- supervised mode (S4) ---------- */
@@ -904,9 +1126,11 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             dl = h->fus_next_tick;          /* oc_fusion deadlines and the test trigger */
         if (h->store != nullptr && h->store_next_tick < dl)
             dl = h->store_next_tick;        /* oc_store_tick cadence */
+        if (h->ui_on && oc_hub_ui_next_ns(&h->ui, now) < dl)
+            dl = oc_hub_ui_next_ns(&h->ui, now);   /* live redraw, resync, ack timeouts */
         int tmo = dl == UINT64_MAX ? 1000 : timeout_until(now, dl);
 
-        struct pollfd fds[2 + OC_HUB_MAX_POLLFDS];
+        struct pollfd fds[3 + OC_HUB_MAX_POLLFDS];
         fds[0] = (struct pollfd){.fd = sfd, .events = POLLIN};
         size_t n = oc_hub_poll_setup(hub, fds + 1, OC_HUB_MAX_POLLFDS, &tmo);
         if (n == 0)
@@ -915,8 +1139,10 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             fds[1].fd = -1;              /* listener entry: poll ignores it until the backoff ends */
         /* Control channel last (-1 when unsupervised or finished: poll ignores it). */
         fds[n + 1] = (struct pollfd){.fd = oc_role_ctl_fd(&h->ctl), .events = POLLIN};
+        /* UI keys last (-1 without a UI, after EOF or once headless: poll ignores it). */
+        fds[n + 2] = (struct pollfd){.fd = h->ui_on ? oc_hub_ui_in_fd(&h->ui) : -1, .events = POLLIN};
 
-        int prc = poll(fds, (nfds_t)(n + 2), tmo);
+        int prc = poll(fds, (nfds_t)(n + 3), tmo);
         if (prc < 0) {
             if (errno == EINTR)
                 continue;
@@ -975,6 +1201,7 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
         }
         fusion_service(h, clk);
         store_service(h, clk);
+        ui_service(h, clk, fds[n + 2].fd >= 0 && fds[n + 2].revents != 0);
         if (h->fus_report_rc != 0)
             return OC_ROLE_EXIT_RUNTIME;    /* a CRITICAL FUSRESULT was not delivered */
         if (o->stat_ms != 0 && now >= next_stat) {
@@ -1000,7 +1227,9 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
 
 int oc_role_hub_run(const struct oc_role_opts *o)
 {
-    struct hub_run h = {0};
+    static struct hub_run h;            /* large with the UI; one per process */
+    memset(&h, 0, sizeof h);
+    h.opts = o;
     h.origin = oc_role_input_origin(o->input);
     h.origin_name = oc_role_origin_name(h.origin);
     if (h.origin == 0) {
@@ -1192,6 +1421,26 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
     }
 
+    if (code == OC_ROLE_EXIT_OK && o->ui != OC_UI_OFF) {
+        /* S9.2: the UI runs in this loop. If it cannot start, the hub runs headless. */
+        size_t nd = 0;
+        const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
+        const struct oc_hub_ui_cfg uc = {
+            .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
+            .session_id = o->session_id, .in_fd = STDIN_FILENO, .screen_fd = STDERR_FILENO, .defs = reg,
+            .n_defs = nd,
+            .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
+                    .attempt = ui_attempt, .report = ui_report},
+            .hist = h.hist, .n_hist = h.n_hist};
+        rc = oc_hub_ui_init(&h.ui, &uc);
+        h.ui_on = rc == 0;
+        if (h.ui_on)
+            (void)oc_runlog_line(&h.log, "UI_START mode=%s keys=stdin screen=stderr cols=%u rows=%u cached=%zu",
+                                 o->ui == OC_UI_CLI3 ? "cli3" : "cli", h.ui.d.cols, h.ui.d.rows, h.n_hist);
+        else
+            (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);
+    }
+
     struct rlimit saved_nofile;
     bool limit_lowered = false;
     if (o->fd_headroom >= 0) {
@@ -1279,6 +1528,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
                                  "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu", crc,
                                  (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
     }
+    ui_stat(&h, "FINAL");
+    oc_hub_ui_close(&h.ui);               /* restores stdin's flags */
     oc_role_ctl_close(&h.ctl);
     close(sfd);
     oc_capture_free(h.cap);

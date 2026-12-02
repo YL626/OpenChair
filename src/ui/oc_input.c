@@ -95,6 +95,18 @@ int oc_input_level(struct oc_input *in, uint8_t btn, bool pressed, uint64_t now_
     return 0;
 }
 
+int oc_input_inject(struct oc_input *in, uint8_t btn)
+{
+    if (in == nullptr || btn >= OC_BTN_COUNT)
+        return -EINVAL;
+    if (in->failed)
+        return in->last_err;
+    if ((in->cfg.present_mask & OC_BTN_BIT(btn)) == 0)
+        return -ENODEV;
+    enqueue(in, btn);
+    return 0;
+}
+
 int oc_input_tick(struct oc_input *in, uint64_t now_ns)
 {
     return advance(in, now_ns);
