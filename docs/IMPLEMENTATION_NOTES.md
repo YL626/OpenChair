@@ -217,7 +217,7 @@ Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (p
 - *Monotonic deadlines.* Heartbeat, backoff, restart-window and grace timers must use `CLOCK_MONOTONIC` absolute deadlines that re-evaluate after `EINTR` (as `oc_ipc` does), never wall time.
 - *Startup grace period.* A successful spawn is not recovery: a child counts as recovered only after its first heartbeat (and, for a reader, the hub reporting its source ACTIVE with a fresh sample). The grace period before a missing first heartbeat counts as a failure is a policy value **[REVIEW]**.
 - *Kernel-blocked processes.* A child in uninterruptible sleep (for example inside an I2C transfer) cannot be killed until the call returns. Approved policy: send `SIGKILL`, enter KILL_PENDING, keep supervising the other children, keep the system degraded, and do not restart until `waitpid` confirms termination.
-- *Parent death.* Children currently learn of supervisor death only through control EOF; whether to add `PR_SET_PDEATHSIG` is slice 6.
+- *Parent death.* Children currently learn of supervisor death only through control EOF; whether to add `PR_SET_PDEATHSIG` is slice 6. *(Resolved in slice 6: `PR_SET_PDEATHSIG(SIGTERM)` next to control EOF, section 9l.)*
 - *`oc_spawn` can block the supervisor.* The parent reads the exec-status pipe with no timeout. A child stuck before exec (stopped from outside, or in uninterruptible sleep during exec) would therefore stall the supervisor's whole loop, including detection for the other children. Slices 4/5 must evaluate this against the responsiveness and recovery requirements (DESIGN.md §2 detection targets) and decide whether a bounded wait (e.g. `poll` with a deadline, then `SIGKILL` + KILL_PENDING) is needed. Not redesigned in slice 1.
 - *No reported exec failure is not readiness.* `oc_spawn` returning 0 must never be logged or treated as RECOVERED; readiness needs the child's own evidence (first heartbeat, and for a reader an ACTIVE source with a fresh sample).
 
@@ -515,7 +515,7 @@ Three mutants first failed to compile and were rewritten (not counted as detecte
 
 **Carried forward.**
 - Restart policy, hang detection, KILL_PENDING handling during restart, and re-authorizing a restarted hub: slice 5.
-- SHUTDOWN with grace, parent death (`PR_SET_PDEATHSIG`), stronger shutdown tests: slice 6.
+- SHUTDOWN with grace, parent death (`PR_SET_PDEATHSIG`), stronger shutdown tests: slice 6. *(Done, section 9l.)*
 - Data-plane DP-1/DP-2 (section 10): separate regression work.
 - A lifecycle-priority path in the fallback log, so a critical event is never suppressed. Today only the burst of 64 protects startup; in the running phase a flapping sensor (SENSOR_FAIL/OK) shares the token bucket with CHILD_EXIT and DEGRADED. Suppressed events are counted, but such a line could be suppressed (review finding, plausible).
 - Policy for repeated non-fatal decode errors and identity mismatches from a child (counted and logged today, never acted on).
@@ -627,7 +627,7 @@ Two of them first failed to compile and were rewritten.
 - Previously recorded items stay open:
   - the Pi runs of every S4 target and the `fdatasync` latency measurement;
   - DP-1 and DP-2 (section 10);
-  - slice 6 (SHUTDOWN with grace, parent death).
+  - slice 6 (SHUTDOWN with grace, parent death). *(Done, section 9l.)*
 
 ## 9i. S4 slice 5B: reader crash and hang recovery in the supervisor
 
@@ -852,7 +852,7 @@ The policy's KILL goes only to the hub's own unreaped pid. A hub not reaped with
 - **Retired instances.** When a reader's failure is counted, its source is **retired**: hub events naming that instance are logged `STALE_INSTANCE_EVENT` and change nothing. Its authorization and baseline are void.
   - This covers an authorization the hub applied just before the reader failed: the late ACK is unmatched (5C), and neither events nor reconciliation can claim anything for the old instance.
   - Only the replacement's fresh instance ends retirement.
-- **Logging.** Every fact that reconciliation changes is logged (`RECONCILED fact=… value=… reason=…`, routine) and counted (`reconciled=` in SUPERVISOR_STOP). The counter means "facts first established by heartbeat evidence". That includes events that were merely **late**: for example, the STORE_FAILED bit can reach the supervisor before the STORE_FAIL event. It is therefore not a count of lost events.
+- **Logging.** Every fact that reconciliation changes is logged (`RECONCILED fact=… value=… reason=…`, routine) and counted (`reconciled=`, since S4.7 in SUPERVISOR_COUNTERS). The counter means "facts first established by heartbeat evidence". That includes events that were merely **late**: for example, the STORE_FAILED bit can reach the supervisor before the STORE_FAIL event. It is therefore not a count of lost events.
 - **When it runs.** Reconciliation stops once the supervisor is stopping (review finding).
 - **Regained versus recovered.** A healthy process whose connection or sensor was lost and then regained is logged `REGAINED level=pipeline|sensor after=reconnect` (routine). `RECOVERED` (critical) is reserved for recovery after a counted process failure (`after=reader_restart|hub_restart`), so a flapping sensor cannot drain the critical budget (review finding).
 - **Codec.** The codec rejects a hub heartbeat that sets STORE_FAILED and STORE_OK together (review finding).
@@ -1047,6 +1047,24 @@ Completed on the final code:
 - **Fake hubs** obey SHUTDOWN like real children; `hub_stubborn` still ignores it.
 - **Selective mutation check:** 5/5 detected: hub stopped before the readers, no SIGKILL escalation, second signal ignored, KILL_PENDING reported as clean, no parent-death signal.
 
+**Focused fresh-context review** (Slice 7, Sonnet `slice-reviewer`, read-only; scope: shutdown, parent death, descriptor ownership, the 5D validity correction): no CONFIRMED defect, no MAJOR finding.
+- **Fixed, with regression tests that were red against the committed Slice 6 code (run in a separate worktree):**
+  1. **The shutdown accounting could over-claim "clean".** Children were sampled per group, so a hub that died while the readers were stopping dropped out of the accounting. A non-zero exit also counted as "exited by itself".
+     - Every child is now sampled once, when teardown starts. A non-zero exit, or death from a signal the supervisor did not send, counts as `failed`.
+     - The outcome gains `unclean`. SUPERVISOR_STOP gains `failed=` (`e_shutdown_counts_abnormal_exit`).
+  2. **A live child whose control channel was already closed got no stop request** until the SIGKILL after the grace. It now gets SIGTERM as its stop request; dying of that SIGTERM counts as obeying (`e_shutdown_stop_request_without_channel`).
+     - That test is timing-dependent (the policy's 200 ms control-EOF grace can win). It reports an inconclusive run instead of failing.
+- **Found while verifying those fixes: truncated shutdown evidence.**
+  - A fallback-log line is at most `OC_FLOG_LINE_MAX` (512) bytes, prefix included. Adding `failed=` pushed SUPERVISOR_STOP over the limit, and its tail (`kill_pending=`, `failed=`) was cut to `...[trunc]`. Every shutdown-outcome check failed.
+  - In the committed Slice 6 code the line was already close to the limit, so long per-child values could have truncated it too.
+  - **Fixed:** the protocol counters (`id_rejects`, `rx_bad`, `hb_gaps`, `ack_unmatched`, `stale_events`, `reconciled`) moved to a separate critical line, SUPERVISOR_COUNTERS, written just before SUPERVISOR_STOP. SUPERVISOR_STOP now starts with the outcome (`exit=`, `shutdown=`, the counts), so an extreme value could only truncate its less critical tail. Realistic worst case: 498 of 512 bytes.
+  - **Tests:** the orderly-shutdown and invalid-traffic tests assert that neither line is truncated.
+- **Documented, not changed:**
+  - **The test harness's `kill(-pgid)`** can in theory hit a recycled process group in the short window after a run's supervisor is reaped. The risk is negligible with large pid spaces.
+  - **`group_drained` counts zombies**, so it could fail falsely in a container whose PID 1 does not reap.
+  - **Fatal signals early in a run.** A fatal signal before `live_add`, or before the supervisor blocks SIGTERM into its signalfd, is covered only by the parent-death signal. That would end the supervisor without an orderly teardown, which is acceptable for the harness.
+  - **A second signal cuts the hub's flush too.** It ends the grace for the hub as well, so the hub's capture flush can be cut short. That is the documented meaning of a second signal.
+
 **Verification** (convention in CLAUDE.md), on the final Slice 6 code:
 
 | Check | Result |
@@ -1060,6 +1078,52 @@ Completed on the final code:
   - The ASan build rejected `(void)write(...)` in the new signal handler (`warn_unused_result` under fortification).
   - The incomplete-shutdown test checked the stuck child's liveness after the supervisor exited. That check was racy and tested the simulation rather than the supervisor (see "Orphaned process group" above). It now uses the seam's record of both swallowed SIGKILLs and passed three repeated runs.
 - The full `memcheck-supervisor` remains scheduled for Slice 7.
+
+## 9m. S4 final verification (slice 7) and status
+
+**Scope.** Final verification and PR preparation only; no new features. Hardware checks, DP-1/DP-2 and the provisional decisions stay open (below).
+
+**Verification of the committed S4 code.**
+
+| Check | On | Result |
+|---|---|---|
+| `make test`, `make asan`, `memcheck-spawn` | Slice 6 code, committed unchanged as `18306bb` (every source and test file last modified before the passing run started) | all rc 0 (results retained, not re-run) |
+| `memcheck-supervisor` (all 54 supervisor scenarios, Valgrind tracing every child, time scale 8) | `18306bb`, clean working tree | rc 0, **298 Valgrind logs, 0 errors** |
+| focused fresh-context review (Sonnet `slice-reviewer`) | Slice 6 plus the 5D validity correction | no confirmed defect; 2 minor findings fixed (section 9l) |
+
+**Review fixes after `18306bb`.** They cover the shutdown accounting (`unclean`, `failed=`), the stop request for a child whose channel is closed, and the split of SUPERVISOR_STOP into SUPERVISOR_COUNTERS plus an outcome-first SUPERVISOR_STOP. They change only `src/oc_role_supervisor.c` (teardown and final report), its header comment and the supervisor tests, so the verification was targeted:
+
+| Check | Result |
+|---|---|
+| new regression tests, against the committed `18306bb` (separate worktree) | red (fail-first) |
+| `make test-supervisor` (all 56 scenarios, plain) | rc 0 |
+| `make asan-supervisor` | rc 0, 0 sanitizer reports |
+| Valgrind on the 7 `e_shutdown*` scenarios (time scale 8, every child traced) | 31 logs, 0 errors |
+| the timing-dependent closed-channel case | arose (conclusive) in all three runs |
+
+- **Not re-run:** the other suites (they do not use the supervisor), the full `memcheck-supervisor` (passed on `18306bb`; the fix does not touch memory ownership beyond one `kill` call and counters), and the mutation campaigns.
+
+**Status of S4** (issue #16), host-tested with SIMULATED input only:
+- spawn primitive (4.1);
+- fallback log (4.2), with the critical log class (5D);
+- control codec and transport (4.3, 4.4);
+- supervised roles and supervisor startup (4.4);
+- recovery policy (5A);
+- reader recovery (5B);
+- hub recovery and re-authorization (5C);
+- reconciliation and the protocol-failure policy (5D);
+- orderly shutdown and parent death (6).
+
+**Outstanding** (not claimed):
+- Raspberry Pi runs of every S4 target;
+- `fdatasync` latency on the SD card;
+- responsiveness during spawn and logging;
+- reader reconnect latency after a hub restart;
+- the Mechanism E comparison experiments (DESIGN.md §2);
+- the 48-hour soak, and long-run evidence archival (#43);
+- DP-1 and DP-2 (section 10);
+- partner review of every [REVIEW] item, in particular the control-channel byte layouts and the S4.5D hub heartbeat bits;
+- the supervisor's own restarter.
 
 ## 10. Open low-level review items
 

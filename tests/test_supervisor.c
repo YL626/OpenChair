@@ -1546,7 +1546,8 @@ static void e_sustained_invalid_traffic(void)
     nap(6000 * (int)g_scale);
     CHECK(!flog_has(&r, "ev=PROTOCOL_VIOLATION", NULL) && counted_for(&r, "light") == 0);
     finish(&r);
-    CHECK(last_value(&r, "ev=SUPERVISOR_STOP", NULL, " rx_bad=") >= 4);   /* isolated ones were counted */
+    CHECK(last_value(&r, "ev=SUPERVISOR_COUNTERS", NULL, " rx_bad=") >= 4);   /* isolated ones were counted */
+    CHECK(!flog_has(&r, "ev=SUPERVISOR_STOP ", "[trunc]") && !flog_has(&r, "ev=SUPERVISOR_COUNTERS", "[trunc]"));
 }
 
 /* 5D.3: complete channel draining cannot starve the others. A live light
@@ -1757,7 +1758,8 @@ static void e_orderly_shutdown(void)
     CHECK(st >= 0 && shl > st && shd > st);
     CHECK(xl > shl && xd > shd && shh > xl && shh > xd && xh > shh);   /* readers first, then the hub */
     CHECK(line_from(f, st, "ev=RECOVERY_STATE", "counted=1") < 0);
-    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=3 killed=0 kill_pending=0") >= 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=3 killed=0 kill_pending=0 failed=0") >= 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "[trunc]") < 0);   /* the outcome must never be cut off */
     free(f);
     char *o = slurp(r.out);
     CHECK(line_with(o, "EVENT ev=CONTROL_STOP reason=SHUTDOWN", NULL) >= 0);
@@ -1927,6 +1929,64 @@ static void e_shutdown_during_reader_recovery(void)
     CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 1);
     CHECK(flog_has(&r, "ev=RECOVERY_STATE comp=light", "to=STOPPED"));
     CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=2 killed=0 kill_pending=0"));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Review regression (Slice 7): a hub that dies abnormally while the readers are
+ * being stopped stays in the accounting and makes the shutdown not clean. The
+ * light reader is SIGSTOPped so the readers' phase lasts the grace. */
+static void e_shutdown_counts_abnormal_exit(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--teardown-ms", "1500", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGSTOP) == 0);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(flog_has(&r, "ev=SHUTDOWN_SENT comp=light", NULL), 3000);
+    CHECK(kill(hub, SIGKILL) == 0);                             /* during the readers' grace */
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=forced exited=1 killed=1 kill_pending=0 failed=1"));
+    CHECK(!flog_has(&r, "ev=SHUTDOWN_SENT comp=hub", NULL));    /* nothing to stop any more */
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* Review regression (Slice 7): a live child whose control channel is already
+ * closed (light_detach) gets SIGTERM as its stop request instead of waiting for
+ * the SIGKILL. Timing-dependent: if the policy kills the detached child before
+ * SIGTERM reaches the supervisor (its 200 ms control-EOF grace), the case did
+ * not arise and is reported, not failed. */
+static void e_shutdown_stop_request_without_channel(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--teardown-ms", "3000", NULL};
+    const char *env[] = {"OC_FAKE_DETACH_MS", "2500", "OC_FAKE_TO_INSTANCE", "1", NULL};
+    if (!start_env(&r, "light_detach", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=CONTROL_EOF comp=light", NULL), 8000);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    char *f = slurp(r.flog);
+    long stop = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    if (line_with(f, "ev=CHILD_KILLED comp=light", "reason=CONTROL_EOF") >= 0 &&
+        line_with(f, "ev=CHILD_KILLED comp=light", "reason=CONTROL_EOF") < stop) {
+        fprintf(stderr, "  inconclusive: the policy killed the detached reader first (not a failure)\n");
+    } else {
+        CHECK(line_from(f, stop, "ev=SHUTDOWN_SENT comp=light", "via=SIGTERM") > stop);
+        CHECK(line_from(f, stop, "ev=CHILD_KILLED comp=light", NULL) < 0);   /* no SIGKILL needed */
+        CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=3 killed=0 kill_pending=0 failed=0") >= 0);
+        fprintf(stderr, "  case arose: a live reader with a closed channel at shutdown (checked above)\n");
+    }
+    free(f);
     if (failures != 0)
         dump(&r);
     stop_and_reap(&r, 1000);
@@ -2273,6 +2333,8 @@ int main(void)
     RUN(e_shutdown_incomplete_kill_pending);
     RUN(e_parent_death_children_exit);
     RUN(e_shutdown_during_reader_recovery);
+    RUN(e_shutdown_counts_abnormal_exit);
+    RUN(e_shutdown_stop_request_without_channel);
     RUN(e_noise_is_ignored);
     RUN(e_live_without_hardware);
     if (failures != 0) {

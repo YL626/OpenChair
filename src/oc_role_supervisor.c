@@ -261,7 +261,7 @@ struct schild {
     const char *recovery_cause;         /* "reader_restart" or "hub_restart" */
     uint32_t restarts;                  /* replacement spawns attempted */
     uint64_t rx_bad_prev;               /* malformed/oversized/policy counts of earlier instances */
-    bool had_proc_at_stop, killed_at_stop;   /* S4.6 shutdown accounting */
+    bool had_proc_at_stop, killed_at_stop, term_sent;   /* S4.6 shutdown accounting */
     /* S4.5D */
     uint64_t id_rejects_inst;           /* identity mismatches of the current instance */
     uint64_t inv_base, inv_win_ns;      /* invalid-traffic window (fixed, per instance) */
@@ -314,7 +314,7 @@ struct sup {
     uint32_t storage_logged_inst;       /* hub instance whose storage recovery was logged */
     uint64_t reconciled;                /* facts changed by heartbeat evidence (events missing or late) */
     bool force_stop;                    /* S4.6: second SIGTERM/SIGINT during shutdown */
-    unsigned stop_exited, stop_killed, stop_pending;   /* S4.6 shutdown outcome */
+    unsigned stop_exited, stop_killed, stop_pending, stop_failed;   /* S4.6 shutdown outcome */
 };
 
 static uint64_t now_ns(struct sup *s)
@@ -344,7 +344,8 @@ static bool critical_ev(const char *ev)
         "RECOVERY_STATE", "RESTART_AUTHORIZE", "RESTART_HUB", "RESTART_DEFERRED", "RESTART_EXHAUSTED",
         "RECOVERED", "REAUTHORIZE", "REAUTHORIZED", "HUB_AUTH_FAILURE", "AUTHORIZE", "AUTH_ACK",
         "AUTH_REJECTED", "CONTROL_EOF", "CONTROL_PROTOCOL_ERROR", "PROTOCOL_VIOLATION", "CHILD_FATAL",
-        "SUPERVISOR_STOPPING", "CHILD_STOP_REQUESTED", "SUPERVISOR_STOP", "SHUTDOWN_SENT", "SHUTDOWN_FORCED"};
+        "SUPERVISOR_STOPPING", "CHILD_STOP_REQUESTED", "SUPERVISOR_STOP", "SHUTDOWN_SENT", "SHUTDOWN_FORCED",
+        "SUPERVISOR_COUNTERS"};
     for (size_t i = 0; i < sizeof CRIT / sizeof CRIT[0]; i++)
         if (strcmp(ev, CRIT[i]) == 0)
             return true;
@@ -1714,15 +1715,18 @@ static void stop_group(struct sup *s, const enum cid *ids, int n)
     const uint32_t grace = s->o->teardown_ms < OC_CTL_MAX_GRACE_MS ? s->o->teardown_ms : OC_CTL_MAX_GRACE_MS;
     for (int i = 0; i < n; i++) {
         struct schild *c = &s->c[ids[i]];
-        c->had_proc_at_stop = alive(c);
-        c->killed_at_stop = c->st == CS_KILLED || c->st == CS_KILL_PENDING;   /* by the policy already */
-        if (!c->ch.open)
-            continue;
-        service_child(s, c, OC_SUP_DRAIN_ROUNDS);
-        if (!c->ch.open || !alive(c))
-            continue;
-        if (c->st != CS_RUNNING) {
+        if (c->ch.open)
+            service_child(s, c, OC_SUP_DRAIN_ROUNDS);
+        if (!alive(c) || c->st == CS_KILLED || c->st == CS_KILL_PENDING)
+            continue;                     /* gone, or already SIGKILLed by the policy */
+        if (!c->ch.open || c->st != CS_RUNNING) {
+            /* A live child whose control channel is already closed (review finding): SIGTERM is
+             * its stop request (the roles turn it into the same orderly stop). */
             oc_ctl_chan_close(&c->ch);
+            int rc = kill(c->sp.pid, SIGTERM);
+            c->term_sent = rc == 0;
+            logev(s, "SHUTDOWN_SENT", c, nullptr, false, "via=SIGTERM (control channel already closed) rc=%d grace_ms=%u",
+                  rc == 0 ? 0 : -errno, grace);
             continue;
         }
         struct oc_ctl_msg m = {.type = OC_CTL_SHUTDOWN};
@@ -1774,18 +1778,30 @@ static void teardown(struct sup *s, const char *why)
     }
     const enum cid readers[] = {C_LIGHT, C_DIST};
     const enum cid hub[] = {C_HUB};
+    /* Every child is sampled once, before any group is stopped (review finding: a hub that
+     * died while the readers were stopping must not drop out of the accounting). */
+    for (int i = 0; i < C_N; i++) {
+        struct schild *c = &s->c[i];
+        c->had_proc_at_stop = alive(c);
+        c->killed_at_stop = c->st == CS_KILLED || c->st == CS_KILL_PENDING;   /* by the policy already */
+        c->term_sent = false;
+    }
     stop_group(s, readers, 2);            /* readers first: the hub reads their BYEs and drains */
     stop_group(s, hub, 1);                /* the hub finishes its capture and closes the store */
     for (int i = 0; i < C_N; i++) {
         const struct schild *c = &s->c[i];
         if (!c->had_proc_at_stop)
             continue;
+        const bool obeyed = c->reaped && ((WIFEXITED(c->wstatus) && WEXITSTATUS(c->wstatus) == 0) ||
+                                          (c->term_sent && WIFSIGNALED(c->wstatus) && WTERMSIG(c->wstatus) == SIGTERM));
         if (alive(c))
             s->stop_pending++;
         else if (c->killed_at_stop)
             s->stop_killed++;
+        else if (obeyed)
+            s->stop_exited++;             /* exited 0 (or by the SIGTERM we sent as its stop request) */
         else
-            s->stop_exited++;
+            s->stop_failed++;             /* non-zero exit or killed by a signal we did not send */
     }
 }
 
@@ -1906,7 +1922,10 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     /* S4.6 shutdown outcome: clean = every child exited by itself after SHUTDOWN/EOF;
      * forced = some needed SIGKILL but all were reaped; incomplete = a child is still
      * unreaped (KILL_PENDING) and is left behind: that is a runtime failure (exit 4). */
-    const char *outcome = s->stop_pending > 0 ? "incomplete" : s->stop_killed > 0 ? "forced" : "clean";
+    const char *outcome = s->stop_pending > 0  ? "incomplete"
+                          : s->stop_killed > 0 ? "forced"
+                          : s->stop_failed > 0 ? "unclean"
+                                               : "clean";
     if (s->stop_pending > 0 || s->runtime_failed)
         code = OC_ROLE_EXIT_RUNTIME;
 
@@ -1924,18 +1943,25 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
                      s->c[i].rx_bad_prev;
         gaps += s->c[i].hb_gaps;
     }
-    logev(s, "SUPERVISOR_STOP", nullptr, nullptr, false,
-          "exit=%d degraded=%d startup_complete=%d hub=%s light=%s distance=%s kill_pending=%u "
-          "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu "
-          "restarts_hub=%u restarts_light=%u restarts_distance=%u hub_policy=%s light_policy=%s "
-          "distance_policy=%s storage=%s reconciled=%llu shutdown=%s exited=%u killed=%u kill_pending=%u",
-          code, s->degraded, s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending,
+    /* Two lines (S4.7): a fallback-log line is at most OC_FLOG_LINE_MAX bytes and one line held
+     * everything until the shutdown outcome no longer fit (its tail was truncated). The
+     * counters go first; SUPERVISOR_STOP keeps the outcome and the per-child state. */
+    logev(s, "SUPERVISOR_COUNTERS", nullptr, nullptr, false,
+          "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu reconciled=%llu",
           (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,
-          (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events, s->c[C_HUB].restarts,
+          (unsigned long long)s->ack_unmatched, (unsigned long long)s->stale_events,
+          (unsigned long long)s->reconciled);
+    /* The shutdown outcome comes first: if an extreme value ever made the line exceed
+     * OC_FLOG_LINE_MAX, only the less critical tail would be truncated ("...[trunc]"). */
+    logev(s, "SUPERVISOR_STOP", nullptr, nullptr, false,
+          "exit=%d shutdown=%s exited=%u killed=%u kill_pending=%u failed=%u degraded=%d startup_complete=%d "
+          "hub=%s light=%s distance=%s kill_pending=%u restarts_hub=%u restarts_light=%u restarts_distance=%u "
+          "hub_policy=%s light_policy=%s distance_policy=%s storage=%s",
+          code, outcome, s->stop_exited, s->stop_killed, s->stop_pending, s->stop_failed, s->degraded,
+          s->ph == PH_RUNNING, st[C_HUB], st[C_LIGHT], st[C_DIST], pending, s->c[C_HUB].restarts,
           s->c[C_LIGHT].restarts, s->c[C_DIST].restarts, oc_rec_state_name(s->pre_stop[C_HUB]),
           oc_rec_state_name(s->pre_stop[C_LIGHT]), oc_rec_state_name(s->pre_stop[C_DIST]),
-          storage_tok(s->storage), (unsigned long long)s->reconciled, outcome, s->stop_exited, s->stop_killed,
-          s->stop_pending);
+          storage_tok(s->storage));
     (void)oc_flog_close(&s->log);
     s->log_open = false;
     rc = oc_runlog_critical(&s->out, OC_SUP_CRITICAL_MS,

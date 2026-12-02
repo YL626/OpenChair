@@ -10,13 +10,13 @@
  * every child (waitpid via SIGCHLD, control EOF, heartbeats, events) and
  * records lifecycle evidence in its fallback log (oc_fallback_log).
  *
- * STATUS: slice 5C. After STARTUP_COMPLETE a failed READER or HUB (crash,
- * hang, control EOF while alive, fatal report, failed replacement startup;
- * for the hub also a refused or unacknowledged authorization) is restarted
- * under oc_recovery, each child with its own backoff and budget (see "Reader
- * recovery" and "Hub recovery" below). NOT implemented here: heartbeat-bit
- * reconciliation and critical-log priority (5D), the SHUTDOWN-with-grace stop
- * sequence and parent-death signals (slice 6).
+ * STATUS: S4 complete (slices 1-6; host-tested, SIMULATED). After
+ * STARTUP_COMPLETE a failed reader or hub is restarted under oc_recovery, each
+ * child with its own backoff and budget ("Reader recovery", "Hub recovery");
+ * claims are reconciled from heartbeat level state (IMPLEMENTATION_NOTES §9k);
+ * shutdown is orderly with bounded escalation ("Orderly shutdown"); children
+ * stop when the supervisor dies ("Supervisor death"). Not here: the
+ * supervisor's own restarter (DESIGN.md [REVIEW]).
  *
  * ---- Startup sequence (each step has a CLOCK_MONOTONIC deadline) ----
  *  1. Draw a nonzero random 64-bit session id (getrandom). Allocate the
@@ -133,9 +133,12 @@
  *   4. Still alive after that (blocked in the kernel): KILL_PENDING, left
  *      unreaped at exit (init adopts it). User space cannot always terminate a
  *      process; this is reported, never claimed as stopped.
- * Outcome (SUPERVISOR_STOP and SUMMARY): shutdown=clean (every child exited by
- * itself), forced (some needed SIGKILL, all reaped) or incomplete (something
- * left KILL_PENDING; exit 4).
+ * Outcome (SUPERVISOR_STOP and SUMMARY), every child sampled once when
+ * teardown starts: shutdown=clean (each exited 0 by itself, or died of the
+ * SIGTERM sent as its stop request because its channel was already closed),
+ * unclean (some exited non-zero or died of a signal we did not send),
+ * forced (some needed SIGKILL; all reaped) or incomplete (something left
+ * KILL_PENDING; exit 4).
  *
  * ---- Supervisor death (S4.6) ----
  * Children notice an unexpected supervisor death (even SIGKILL) by control EOF
@@ -152,7 +155,7 @@
  * which oc_spawn forbids). Nothing else reaps children.
  *
  * Exit codes: 0 stopped on request (even if DEGRADED: the SUMMARY says so;
- * shutdown clean or forced), 2 usage, 3 configuration (log directory
+ * shutdown clean, unclean or forced), 2 usage, 3 configuration (log directory
  * unusable), 4 startup failure, runtime failure, or an incomplete shutdown
  * (a child left KILL_PENDING). */
 

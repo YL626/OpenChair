@@ -500,7 +500,9 @@ The Makefile builds natively on Linux/WSL2 with GCC. The single executable,
 
 openchair, runs the --role processes (hub, light, distance, and since S4 the
 
-supervisor that launches them and restarts failed readers and the hub) but is not yet
+supervisor that launches them, restarts failed readers and the hub, and
+
+shuts them down in order; S4, issue #16, host-tested only) but is not yet
 
 the assembled application. Passing targets verify host logic with
 
@@ -863,11 +865,21 @@ forcing a diagnosis.
 
 - supervisor control-channel message format: defined and implemented
 
-  (IMPLEMENTATION_NOTES §9f, S4 slices 3-4; issue #16) but byte layouts
+  (IMPLEMENTATION_NOTES §9f, S4 slices 3-4; issue #16) but byte layouts,
 
-  still await partner review [REVIEW]
+  including the hub heartbeat status bits added in S4.5D (STORE_OK,
 
-- restart bounds and the supervisor's own restarter (DESIGN.md [REVIEW])
+  LIGHT_VALID, DISTANCE_VALID; §9k), still await partner review [REVIEW]
+
+- restart policy values (grace 5 s, ready 10 s, stable 60 s, backoff
+
+  1-30 s, 5 failures/10 min), the protocol-violation limit, the log
+
+  critical budget, the validity freshness window and fail-fast initial
+
+  startup: provisional (IMPLEMENTATION_NOTES §9h-9l) [REVIEW]
+
+- the supervisor's own restarter (DESIGN.md [REVIEW])
 
 - exact supported wheelchair/controller families for first release
 
