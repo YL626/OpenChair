@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -147,7 +148,7 @@ static int close_from_4_except(int keep)
 }
 
 [[noreturn]] static void child_exec(const char *path, char *const argv[], int sock,
-                                   int parent_end, int report_fd)
+                                   int parent_end, int report_fd, pid_t parent)
 {
     /* 1. Move the report pipe out of the way of fds 3 and 4. (After socketpair
      *    then pipe2 its write end is always >= 6 when 0..2 are open, so this
@@ -199,6 +200,15 @@ static int close_from_4_except(int keep)
         if (s != SIGKILL && s != SIGSTOP)
             (void)sigaction(s, &dfl, NULL);
     }
+    /* 4b. (S4.6) Parent-death signal: if the parent (the supervisor) dies, the child
+     *     receives SIGTERM, which the roles turn into an orderly stop. It survives exec.
+     *     A parent that died before this point is caught by the getppid check (the
+     *     signal is still blocked, so nothing is lost by exiting here). This is a second
+     *     path next to control EOF, for a child that is not reading its channel. */
+    if (prctl(PR_SET_PDEATHSIG, SIGTERM) != 0)
+        child_fail(rep, OC_SPAWN_STAGE_CHILD_SETUP, errno);
+    if (getppid() != parent)
+        _exit(OC_SPAWN_CHILD_FAIL_EXIT);
     sigset_t empty;
     sigemptyset(&empty);
     if (sigprocmask(SIG_SETMASK, &empty, NULL) != 0)
@@ -360,9 +370,10 @@ static int spawn_impl(const char *path, char *const argv[], int timeout_ms,
         return finish(res, OC_SPAWN_STAGE_SIGMASK, e, -1);
     }
 
+    const pid_t parent = getpid();
     pid_t pid = fork();
     if (pid == 0)
-        child_exec(path, argv, sv[0], sv[1], ep[1]);
+        child_exec(path, argv, sv[0], sv[1], ep[1], parent);
     int fork_err = errno;
     /* Restoring a mask previously returned by sigprocmask cannot fail (EINVAL
      * needs a bad `how`, EFAULT a bad pointer); there is no recovery anyway. */

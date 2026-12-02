@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -85,6 +86,7 @@ struct run {
     pid_t pid;
     bool reaped;
     int status;
+    bool expect_leftovers;               /* S4.6: a stuck (KILL_PENDING) child is expected */
     char *text;                          /* last read of a file (owned) */
 };
 
@@ -172,6 +174,77 @@ static bool sup_exited(struct run *r)
 
 static int g_run_no;
 
+/* ---- S4.6: process cleanup ----
+ * Every supervisor run is the leader of its own process group; the children it
+ * spawns (and fake proxies' real children) inherit that group. An interrupted
+ * test (SIGTERM from `timeout`, SIGINT, SIGHUP, the SIGALRM watchdog, or any
+ * exit path) kills exactly the groups of its live runs, never anything else.
+ * Each supervisor also gets PR_SET_PDEATHSIG(SIGTERM), so even a SIGKILLed
+ * test runner leaves supervisors that tear their children down. After a run's
+ * supervisor exits, its group must drain (no leftover child) unless the test
+ * expects a stuck child (KILL_PENDING). */
+#define MAX_LIVE 64
+static volatile pid_t g_live[MAX_LIVE];
+
+static void live_add(pid_t pgid)
+{
+    for (int i = 0; i < MAX_LIVE; i++)
+        if (g_live[i] == 0) {
+            g_live[i] = pgid;
+            return;
+        }
+}
+
+static void live_del(pid_t pgid)
+{
+    for (int i = 0; i < MAX_LIVE; i++)
+        if (g_live[i] == pgid)
+            g_live[i] = 0;
+}
+
+static void kill_live_groups(void)          /* async-signal-safe */
+{
+    for (int i = 0; i < MAX_LIVE; i++)
+        if (g_live[i] > 0) {
+            (void)kill(-g_live[i], SIGKILL);
+            (void)waitpid(g_live[i], NULL, WNOHANG);
+        }
+}
+
+static void on_fatal_signal(int sig)
+{
+    kill_live_groups();
+    static const char msg[] = "test_supervisor: interrupted; killed the process groups of live runs\n";
+    ssize_t w = write(2, msg, sizeof msg - 1);
+    (void)w;
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static void install_cleanup(void)
+{
+    atexit(kill_live_groups);
+    int sigs[] = {SIGTERM, SIGINT, SIGHUP, SIGALRM, SIGQUIT};
+    for (size_t i = 0; i < sizeof sigs / sizeof sigs[0]; i++) {
+        struct sigaction sa = {.sa_handler = on_fatal_signal};
+        sigemptyset(&sa.sa_mask);
+        sigaction(sigs[i], &sa, NULL);
+    }
+}
+
+/* True once no process of group `pgid` exists any more (waits up to ms). */
+static bool group_drained(pid_t pgid, int ms)
+{
+    uint64_t end = mono_ms() + (uint64_t)ms * g_scale;
+    for (;;) {
+        if (kill(-pgid, 0) != 0 && errno == ESRCH)
+            return true;
+        if (mono_ms() >= end)
+            return false;
+        nap(50);
+    }
+}
+
 static bool start(struct run *r, const char *fake_mode, const char *const *extra)
 {
     memset(r, 0, sizeof *r);
@@ -202,8 +275,13 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
     for (int i = 0; extra != NULL && extra[i] != NULL && n < 46; i++)
         av[n++] = strcmp(extra[i], "@CAP") == 0 ? r->cap : extra[i];
     av[n] = NULL;
+    const pid_t parent = getpid();
     r->pid = fork();
     if (r->pid == 0) {
+        (void)setpgid(0, 0);                       /* the run's own process group */
+        (void)prctl(PR_SET_PDEATHSIG, SIGTERM);    /* test runner gone -> orderly teardown */
+        if (getppid() != parent)
+            _exit(125);
         int o = open(r->out, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         int e = open(r->err, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         if (o < 0 || e < 0 || dup2(o, 1) != 1 || dup2(e, 2) != 2)
@@ -214,6 +292,10 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
         }
         execv(g_sup_bin != NULL ? g_sup_bin : g_abs_bin, (char *const *)av);
         _exit(127);
+    }
+    if (r->pid > 0) {
+        (void)setpgid(r->pid, r->pid);             /* also from the parent: no race */
+        live_add(r->pid);
     }
     return r->pid > 0;
 }
@@ -230,6 +312,14 @@ static void stop_and_reap(struct run *r, int ms)
         r->reaped = true;
         fprintf(stderr, "FAIL supervisor %d had to be SIGKILLed\n", (int)r->pid);
         failures++;
+    }
+    if (r->pid > 0) {
+        if (!r->expect_leftovers && !group_drained(r->pid, 3000)) {
+            fprintf(stderr, "FAIL leftover processes in the process group of supervisor %d\n", (int)r->pid);
+            failures++;
+        }
+        (void)kill(-r->pid, SIGKILL);              /* nothing of this run survives the test */
+        live_del(r->pid);
     }
 }
 
@@ -404,8 +494,8 @@ static void e_supervised_pipeline(void)
     CHECK(flog_has(&r, "ev=CHILD_EXIT", "comp=light") && flog_has(&r, "ev=CHILD_EXIT", "comp=hub"));
     CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0"));
     CHECK(!flog_has(&r, "ev=CHILD_KILLED", NULL));
-    CHECK(out_has(&r, "EVENT ev=CONTROL_STOP reason=CONTROL_EOF", NULL));      /* the hub saw EOF */
-    CHECK(out_has(&r, "ev=control_stop CONTROL_EOF", NULL));                   /* a reader saw EOF */
+    CHECK(out_has(&r, "EVENT ev=CONTROL_STOP reason=SHUTDOWN", NULL));        /* S4.6: SHUTDOWN, not EOF */
+    CHECK(out_has(&r, "ev=control_stop SHUTDOWN", NULL));                     /* a reader obeyed SHUTDOWN */
     /* Readers are stopped first, so the hub reads their BYEs before it stops. */
     CHECK(out_has(&r, "EVENT ev=SOURCE_DOWN src=light", "reason=BYE"));
     CHECK(out_has(&r, "EVENT ev=SOURCE_DOWN src=distance", "reason=BYE"));
@@ -579,8 +669,13 @@ static void e_live_without_hardware(void)
     snprintf(l.err, sizeof l.err, "%s/err.txt", l.dir);
     snprintf(l.flog, sizeof l.flog, "%s/fallback.log", l.log);
     CHECK(mkdir(l.dir, 0700) == 0 && mkdir(l.rt, 0700) == 0 && mkdir(l.log, 0700) == 0);
+    const pid_t parent = getpid();
     l.pid = fork();
     if (l.pid == 0) {
+        (void)setpgid(0, 0);                       /* S4.6: the run's own process group */
+        (void)prctl(PR_SET_PDEATHSIG, SIGTERM);
+        if (getppid() != parent)
+            _exit(125);
         int o = open(l.out, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         int e = open(l.err, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         if (o < 0 || e < 0 || dup2(o, 1) != 1 || dup2(e, 2) != 2)
@@ -589,6 +684,10 @@ static void e_live_without_hardware(void)
                             "--log-dir", l.log, "--heartbeat-ms", "200", ex[0], ex[1], NULL};
         execv(g_abs_bin, (char *const *)av);
         _exit(127);
+    }
+    if (l.pid > 0) {
+        (void)setpgid(l.pid, l.pid);
+        live_add(l.pid);
     }
     WAIT_FOR(sup_exited(&l), 10000);
     CHECK(exited_with(&l, 4));
@@ -1626,6 +1725,213 @@ static void e_stale_validity_expires(void)
     finish(&r);
 }
 
+/* ---- S4.6: orderly shutdown, parent death, cleanup ---- */
+
+/* SIGTERM: every policy is stopped, readers get SHUTDOWN (bounded grace) and
+ * exit before the hub gets its SHUTDOWN; the hub finishes and synchronizes the
+ * running capture (read back after reopen); every child exits 0 by itself:
+ * shutdown=clean. */
+static void e_orderly_shutdown(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "60000",
+                        "--capture-arm-timeout-ms", "60000", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    nap(1500 * (int)g_scale);                                   /* the capture window is running */
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 15000);
+    CHECK(exited_with(&r, 0));
+    CHECK(gone(hub) && gone(lt) && gone(ds));
+    char *f = slurp(r.flog);
+    long st = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    long shl = line_from(f, st, "ev=SHUTDOWN_SENT comp=light", NULL);
+    long shd = line_from(f, st, "ev=SHUTDOWN_SENT comp=distance", NULL);
+    long xl = line_from(f, st, "ev=CHILD_EXIT comp=light", "exit:0");
+    long xd = line_from(f, st, "ev=CHILD_EXIT comp=distance", "exit:0");
+    long shh = line_from(f, st, "ev=SHUTDOWN_SENT comp=hub", NULL);
+    long xh = line_from(f, st, "ev=CHILD_EXIT comp=hub", "exit:0");
+    CHECK(st >= 0 && shl > st && shd > st);
+    CHECK(xl > shl && xd > shd && shh > xl && shh > xd && xh > shh);   /* readers first, then the hub */
+    CHECK(line_from(f, st, "ev=RECOVERY_STATE", "counted=1") < 0);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=3 killed=0 kill_pending=0") >= 0);
+    free(f);
+    char *o = slurp(r.out);
+    CHECK(line_with(o, "EVENT ev=CONTROL_STOP reason=SHUTDOWN", NULL) >= 0);
+    long rb = line_with(o, "CAPRB pass=reopen done=1 rc=0", NULL);
+    CHECK(rb >= 0 && line_from(o, rb, "CAPRB pass=reopen", " records=0 ") != rb);   /* data synced */
+    CHECK(line_with(o, "SUMMARY role=supervisor exit=0", "shutdown=clean") >= 0);
+    free(o);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* SIGTERM in the first startup phase (the hub never becomes ready: a silent
+ * initial hub that also ignores SHUTDOWN): no reader is spawned, the hub is
+ * SIGKILLed after the grace and reaped; exit 0, shutdown=forced. */
+static void e_sigterm_before_hub_ready(void)
+{
+    struct run r;
+    const char *ex[] = {"--startup-timeout-ms", "60000", "--teardown-ms", "500", NULL};
+    if (!start(&r, "hub_silent", ex))
+        return;
+    WAIT_FOR(flog_has(&r, "ev=SPAWN ", "comp=hub"), 5000);
+    nap(300);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 6000);
+    CHECK(exited_with(&r, 0) && gone(hub));
+    CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 0 && flog_count(&r, "ev=SPAWN ", "comp=distance") == 0);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "startup_complete=0"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=forced exited=0 killed=1 kill_pending=0"));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* SIGSTOPped children cannot obey SHUTDOWN: after the grace they are SIGKILLed
+ * (which a stopped process cannot ignore) and reaped; bounded;
+ * shutdown=forced. */
+static void e_shutdown_escalates_stopped_children(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--teardown-ms", "500", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub"), lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGSTOP) == 0 && kill(hub, SIGSTOP) == 0);
+    uint64_t t0 = mono_ms();
+    kill(r.pid, SIGTERM);                                       /* before any hang is detected */
+    WAIT_FOR(sup_exited(&r), 8000);
+    uint64_t dt = mono_ms() - t0;
+    fprintf(stderr, "  shutdown with two stopped children: %llu ms (teardown-ms 500)\n", (unsigned long long)dt);
+    CHECK(exited_with(&r, 0) && gone(lt) && gone(hub));
+    if (!g_valgrind)
+        CHECK(dt < (500u + 500u + 2u * 1000u + 1500u) * g_scale);
+    CHECK(flog_has(&r, "ev=CHILD_KILLED comp=light", "reason=shutdown_grace_expired"));
+    CHECK(flog_has(&r, "ev=CHILD_KILLED comp=hub", "reason=shutdown_grace_expired"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=forced exited=1 killed=2 kill_pending=0"));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* A second SIGTERM during the grace period skips the rest of it. */
+static void e_second_signal_skips_grace(void)
+{
+    struct run r;
+    const char *ex[] = {"--ack-timeout-ms", "60000", "--teardown-ms", "20000", NULL};
+    if (!start(&r, "hub_stubborn", ex))
+        return;
+    WAIT_FOR(flog_has(&r, "ev=AUTHORIZE", NULL), 5000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    uint64_t t0 = mono_ms();
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(flog_has(&r, "ev=SHUTDOWN_SENT comp=hub", NULL), 3000);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 6000);
+    uint64_t dt = mono_ms() - t0;
+    CHECK(exited_with(&r, 0) && gone(hub) && dt < 6000u * g_scale);
+    CHECK(flog_has(&r, "ev=CHILD_KILLED comp=hub", "reason=second_signal"));
+    fprintf(stderr, "  second SIGTERM: stopped after %llu ms (teardown-ms 20000)\n", (unsigned long long)dt);
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
+/* A child stuck in the kernel (simulated: both its policy SIGKILL and the
+ * teardown SIGKILL are swallowed by the test seam) is reported KILL_PENDING and
+ * left behind: shutdown=incomplete, exit 4. User space cannot always terminate
+ * a process; the supervisor says so instead of claiming a clean stop. */
+static void e_shutdown_incomplete_kill_pending(void)
+{
+    struct run r;
+    g_sup_bin = g_abs_seam;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--teardown-ms", "500", "--test-child-exe", g_abs_bin, NULL};
+    const char *env[] = {"OC_SEAM_SWALLOW_KILL_ROLE", "light", "OC_SEAM_SWALLOW_KILL_COUNT", "2", NULL};
+    bool ok = start_env(&r, NULL, ex, env);
+    g_sup_bin = NULL;
+    if (!ok)
+        return;
+    r.expect_leftovers = true;                                  /* the stuck reader survives the supervisor */
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light");
+    CHECK(kill(lt, SIGSTOP) == 0);
+    WAIT_FOR(flog_has(&r, "ev=KILL_PENDING", "comp=light"), 6000);
+    kill(r.pid, SIGTERM);
+    /* (After the supervisor exits, the kernel sends SIGHUP + SIGCONT to its now-orphaned
+     * process group because it contains a stopped member, which ends this SIMULATED stuck
+     * child; a process truly blocked in the kernel would not be released that way, so its
+     * later fate is not asserted.) */
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 4));
+    CHECK(flog_has(&r, "ev=KILL_PENDING", "left unreaped at exit"));
+    {   /* the child was really never killed: the seam swallowed BOTH SIGKILLs */
+        char *e = slurp(r.err);
+        char want[96];
+        snprintf(want, sizeof want, "swallowed SIGKILL to pid %d (role light), 2/2", (int)lt);
+        CHECK(strstr(e, want) != NULL);
+        free(e);
+    }
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=incomplete"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "kill_pending=1"));
+    CHECK(out_has(&r, "SUMMARY role=supervisor exit=4", "shutdown=incomplete"));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);                                    /* kills the leftover (test cleanup) */
+}
+
+/* The supervisor dies unexpectedly (SIGKILL): responsive children exit by
+ * themselves (control EOF), and so does a child that never reads its control
+ * channel (parent-death signal); nothing of the run is left. */
+static void e_parent_death_children_exit(void)
+{
+    for (int k = 0; k < 2; k++) {
+        struct run r;
+        if (!start(&r, k == 0 ? NULL : "light_deaf", RECOVERY_OPTS))
+            return;
+        WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+        pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+        pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+        CHECK(kill(r.pid, SIGKILL) == 0);
+        WAIT_FOR(sup_exited(&r), 3000);
+        uint64_t t0 = mono_ms();
+        WAIT_FOR(gone(hub) && gone(lt) && gone(ds), 5000);
+        fprintf(stderr, "  run %d (%s): children gone %llu ms after the supervisor's SIGKILL\n", k,
+                k == 0 ? "real children" : "deaf light proxy", (unsigned long long)(mono_ms() - t0));
+        if (failures != 0)
+            dump(&r);
+        stop_and_reap(&r, 1000);                                /* also checks the run's group drained */
+    }
+}
+
+/* SIGTERM while a reader's replacement waits for its authorization ACK: no
+ * replacement is spawned; the others stop cleanly. */
+static void e_shutdown_during_reader_recovery(void)
+{
+    struct run r;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--ack-timeout-ms", "60000", NULL};
+    if (!start(&r, "hub_proxy_noack", ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    CHECK(kill(pid_on(&r, "ev=SPAWN ", "comp=light"), SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=RESTART_AUTHORIZE", "inst=4"), 5000);
+    kill(r.pid, SIGTERM);
+    WAIT_FOR(sup_exited(&r), 10000);
+    CHECK(exited_with(&r, 0));
+    CHECK(flog_count(&r, "ev=SPAWN ", "comp=light") == 1);
+    CHECK(flog_has(&r, "ev=RECOVERY_STATE comp=light", "to=STOPPED"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=2 killed=0 kill_pending=0"));
+    if (failures != 0)
+        dump(&r);
+    stop_and_reap(&r, 1000);
+}
+
 /* The hub cannot come back (every replacement hub exits at once): its own
  * budget is exhausted after 5 failures. Meanwhile a crashed reader's
  * replacement is DEFERRED (never authorized at a hub that is not ready),
@@ -1913,7 +2219,8 @@ int main(void)
         perror("mkdtemp");
         return 1;
     }
-    alarm(600 * g_scale);
+    install_cleanup();
+    alarm(900 * g_scale);
     RUN(e_parse);
     RUN(e_supervised_pipeline);
     RUN(e_hub_never_acks);
@@ -1959,6 +2266,13 @@ int main(void)
     RUN(e_reconcile_degraded_reader);
     RUN(e_validity_requires_hub_evidence);
     RUN(e_stale_validity_expires);
+    RUN(e_orderly_shutdown);
+    RUN(e_sigterm_before_hub_ready);
+    RUN(e_shutdown_escalates_stopped_children);
+    RUN(e_second_signal_skips_grace);
+    RUN(e_shutdown_incomplete_kill_pending);
+    RUN(e_parent_death_children_exit);
+    RUN(e_shutdown_during_reader_recovery);
     RUN(e_noise_is_ignored);
     RUN(e_live_without_hardware);
     if (failures != 0) {

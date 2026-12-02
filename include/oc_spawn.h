@@ -26,6 +26,9 @@
  *       - resets every signal disposition to SIG_DFL and the mask to empty;
  *       - execv(path, argv). The environment is inherited; PATH is not searched.
  *     After a successful exec the child holds exactly fds {0, 1, 2, 3}.
+ *  4b. (S4.6) The child sets PR_SET_PDEATHSIG(SIGTERM) (it survives exec) and
+ *     exits at once if its parent already died: a dying supervisor's children
+ *     get SIGTERM, a second stop path next to control EOF.
  *  5. In the parent, reads the exec-status pipe until EOF. EOF means exec
  *     succeeded (the pipe's write end was closed by exec, via CLOEXEC).
  *     A record on the pipe means a child-side step failed: the parent reaps

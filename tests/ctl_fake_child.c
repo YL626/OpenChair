@@ -65,6 +65,10 @@
  *   light_garbage     (S4.5D) a proxy relays the REAL light reader; after
  *                     OC_FAKE_GARBAGE_AFTER_MS (default 2000) it also sends a
  *                     malformed datagram every OC_FAKE_GARBAGE_MS (default 20)
+ *   light_deaf        (S4.6) a proxy relays the REAL light reader's messages to
+ *                     the supervisor but never reads fd 3, so it cannot see
+ *                     control EOF: only a parent-death signal stops it when
+ *                     the supervisor dies
  * OC_FAKE_CLEAR_HUB_BITS=<mask> (S4.5D) with a hub proxy: clears those c4 status
  * bits in every hub heartbeat (e.g. 16: the hub never reports a fresh valid
  * LIGHT sample); with OC_FAKE_CLEAR_AFTER_MS only after that delay.
@@ -191,6 +195,7 @@ static int relay(char **argv, uint8_t role, const char *mode)
     unsigned nheld_up = 0;
     const bool flood = strcmp(mode, "light_flood") == 0;
     const bool garbage = strcmp(mode, "light_garbage") == 0;
+    const bool deaf = strcmp(mode, "light_deaf") == 0;
     const char *dl = role == OC_CTL_ROLE_LIGHT && getenv("OC_FAKE_LIGHT_DROP") != NULL ? getenv("OC_FAKE_LIGHT_DROP")
                                                                                      : getenv("OC_FAKE_DROP_EVENTS");
     const char *fa = getenv("OC_FAKE_FLOOD_AFTER_MS"), *fc = getenv("OC_FAKE_FLOOD_COPIES");
@@ -240,7 +245,7 @@ static int relay(char **argv, uint8_t role, const char *mode)
             send_raw(3, junk, sizeof junk);
             next_garbage = mono_ns() + garbage_ns;
         }
-        struct pollfd p[2] = {{.fd = 3, .events = POLLIN}, {.fd = sv[0], .events = POLLIN}};
+        struct pollfd p[2] = {{.fd = deaf ? -1 : 3, .events = POLLIN}, {.fd = sv[0], .events = POLLIN}};
         (void)poll(p, 2, garbage ? 5 : 50);
         uint8_t b[OC_CTL_RECV_CAP];
         if (p[1].revents != 0) {
@@ -414,7 +419,7 @@ int main(int argc, char **argv)
         exec_real(argv);
     }
     if (strcmp(mode, "light_flood") == 0 || strcmp(mode, "light_garbage") == 0 ||
-        strcmp(mode, "light_proxy_drop") == 0) {
+        strcmp(mode, "light_proxy_drop") == 0 || strcmp(mode, "light_deaf") == 0) {
         if (strcmp(role, "light") == 0)
             return relay(argv, OC_CTL_ROLE_LIGHT, mode);
         exec_real(argv);
@@ -516,6 +521,8 @@ int main(int argc, char **argv)
                 for (;;)
                     pause();                    /* stays until SIGKILL */
             }
+            if (rc == 0 && in.type == OC_CTL_SHUTDOWN && !stubborn)
+                return 0;                       /* S4.6: SHUTDOWN, like a real child */
             if (rc != 0 || in.type != OC_CTL_AUTHORIZE)
                 continue;
             if (strcmp(mode, "hub_no_ack") == 0 || stubborn)

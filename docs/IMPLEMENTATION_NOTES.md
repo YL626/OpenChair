@@ -1,6 +1,6 @@
 # OpenChair Implementation Notes
 
-Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED). Not implemented: SHUTDOWN with grace (slice 6), storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). The spawn primitive for the supervisor (`oc_spawn`, S4 slice 1, section 9d; host-tested), its fallback log (`oc_fallback_log`, S4 slice 2, section 9e; host-tested), and the control-channel message codec (`oc_ctl_msg`, S4 slice 3, section 9f; host-tested). the control-channel transport, child integration and the supervisor role (S4 slice 4, section 9g; host-tested, SIMULATED), the recovery policy (S4 slice 5A, section 9h) and reader crash/hang recovery (S4 slice 5B, section 9i; host-tested, SIMULATED), hub crash/hang recovery with re-authorization of surviving readers (S4 slice 5C, section 9j; host-tested, SIMULATED), reconciliation, critical lifecycle logging and protocol-failure policy (S4 slice 5D, section 9k; host-tested, SIMULATED), orderly shutdown with SHUTDOWN and bounded escalation, parent-death handling and test-harness process cleanup (S4 slice 6, section 9l; host-tested, SIMULATED). Not implemented: storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
 
 ## 1. oc_sample wire format
 
@@ -991,6 +991,75 @@ Completed on the final code:
 - a process stuck in the kernel stays KILL_PENDING indefinitely and is never replaced;
 - a flood keeps the supervisor's CPU busy while it drains (the protocol-violation policy ends sustained invalid traffic; valid-but-stale floods are only drained);
 - all timings are host measurements; none is Pi evidence.
+
+## 9l. S4 slice 6: orderly shutdown, parent death and process cleanup
+
+**Shutdown sequence** (`teardown`, `stop_group`, `wait_reaped` in `src/oc_role_supervisor.c`; it reuses the existing teardown, control channel and policies):
+1. **Stop the policies.** Every restart policy is stopped (`oc_rec_stop`) before anything else, so no exit during shutdown is counted or restarted. The pre-stop states are kept for the report.
+2. **Readers, then the hub:**
+   - SHUTDOWN (reason NORMAL, `grace_ms` = `--teardown-ms`, at most 60000) goes to each running child (`SHUTDOWN_SENT`, critical).
+   - The channel stays open and is drained during the grace, so final heartbeats and FATAL reports are read.
+   - A SHUTDOWN that cannot be sent falls back to control EOF, which the children also obey.
+   - Children already killed by the policy get no SHUTDOWN.
+3. **Wait** up to the grace, reaping as children exit. A second SIGTERM or SIGINT ends the grace at once (`SHUTDOWN_FORCED`).
+4. **Escalate.** A child still alive gets SIGKILL, which a SIGSTOPped process cannot ignore (`CHILD_KILLED reason=shutdown_grace_expired|second_signal`), then up to `OC_SPAWN_KILL_WAIT_MS`.
+5. **Report the rest.** A child still alive after that is `KILL_PENDING` and is left behind at exit. User space cannot always terminate a process stuck in the kernel, and the supervisor does not claim it did.
+6. **Outcome**, in SUPERVISOR_STOP and SUMMARY:
+   - `shutdown=clean`: every child exited by itself;
+   - `shutdown=forced`: some needed SIGKILL, and all were reaped;
+   - `shutdown=incomplete`: something was left KILL_PENDING. Exit code 4.
+
+   SUPERVISOR_STOP also gives `exited=`, `killed=` and `kill_pending=`. Owned descriptors (control channels, the signalfd, the log) are closed on every path, and no child is replaced during shutdown.
+
+**Draining and storage.**
+- Readers stop first, so the hub reads their BYEs.
+- The hub, stopped last, finishes its capture and closes the store (`finish_and_report`). In the test, a capture interrupted by SIGTERM still read back its records after reopen.
+- **Limitation (not changed in this slice):** datagrams a reader had queued **behind its BYE** are discarded by the hub by design (`oc_hub.h`, "Callbacks"). The data-plane end-of-stream issues DP-1 and DP-2 (section 10) are still separate regression work and are **not** bundled here. A reader's samples still in flight at its shutdown may therefore be lost; they are not counted as delivered.
+
+**Supervisor death.**
+- Children notice an unexpected supervisor death (including SIGKILL) by control EOF: the kernel closes the socketpair. Measured: real children were gone 0 ms after the supervisor's SIGKILL.
+- **New:** `oc_spawn` sets `PR_SET_PDEATHSIG(SIGTERM)` in the child, which survives exec, with a `getppid` check for a parent that died before the call. A child that is not reading its channel is therefore also stopped in an orderly way. Measured with a light proxy that never reads fd 3: 0 ms with the signal; it survived without it (red run).
+- **Orphaned process group.** If the supervisor leads its process group (as each test run does, and a service manager may arrange) and a child of it is **stopped** when the supervisor exits, the kernel sends SIGHUP followed by SIGCONT to the now-orphaned group (POSIX job control). That releases a stopped orphan, which then exits. A process truly blocked in the kernel is not released. This surfaced in testing: the simulated stuck child in `e_shutdown_incomplete_kill_pending` (SIGSTOP plus swallowed SIGKILLs) disappeared shortly after the supervisor exited. The test now asserts what the supervisor reports, and proves from the seam's record that both SIGKILLs were swallowed (the child was never killed); it does not assert the child's fate after the supervisor exits.
+- **Limitation:** a SIGSTOPped child cannot act on either signal until it is continued. Only a parent-death SIGKILL would remove it, and that would rule out an orderly stop (storage sync) for every other child.
+
+**The orphaned fake hub (investigated).** The 12-hour-old orphan found in 5D was a `hub_stubborn` fake hub: it ignores control EOF and SIGTERM by design. Its supervisor had been left running by an interrupted `test_supervisor`, which had no cleanup for the processes it forks: no process group, no parent-death signal, no signal handlers. When that supervisor eventually died, the stubborn hub outlived it. **Harness fix** (`tests/test_supervisor.c`):
+- Each supervisor run leads its own process group (`setpgid`), and fake proxies' real children inherit it.
+- Each run gets `PR_SET_PDEATHSIG(SIGTERM)`, so a SIGKILLed test runner leaves supervisors that tear their children down. Verified: the supervisor logged `SUPERVISOR_STOPPING reason=SIGTERM`, SIGKILLed the stubborn hub after its 20 s grace, and nothing of the run remained.
+- SIGTERM, SIGINT, SIGHUP, SIGALRM, SIGQUIT and `atexit` kill exactly the process groups of live runs, and nothing else. Verified: `timeout -s TERM` interrupted the full suite mid-scenario and 0 processes of the run remained.
+- After every run, the run's process group must drain within 3 s × scale. Otherwise the test fails (`leftover processes in the process group`) and the group is killed. Only a test that expects a stuck child (`expect_leftovers`, the KILL_PENDING case) opts out.
+- `tests/mp_harness.h` was checked and already safe: its children have `PR_SET_PDEATHSIG(SIGKILL)` and a parent check.
+
+**Tests** (fail-first: 23 failures across the new and changed scenarios):
+
+| Test | Shows |
+|---|---|
+| `e_orderly_shutdown` | SHUTDOWN to readers, their exits, then SHUTDOWN to the hub; all exit 0; the capture running at SIGTERM read back after reopen; `shutdown=clean exited=3`; nothing counted |
+| `e_sigterm_before_hub_ready` | first startup phase, silent hub: no reader spawned, hub SIGKILLed after the grace, `shutdown=forced` |
+| `e_sigterm_during_startup` (existing) | authorization phase |
+| `e_shutdown_escalates_stopped_children` | SIGSTOPped light and hub: SIGKILL after the 500 ms grace, reaped, about 1.0 s in total, `shutdown=forced killed=2` |
+| `e_second_signal_skips_grace` | a 20 s grace ended about 0.1 s after the second SIGTERM |
+| `e_shutdown_incomplete_kill_pending` | both SIGKILLs swallowed by the test seam: `KILL_PENDING`, `shutdown=incomplete kill_pending=1`, exit 4, the reader really left behind (then removed by the harness) |
+| `e_parent_death_children_exit` | supervisor SIGKILLed: real children and a deaf proxy gone; the run's group drained |
+| `e_shutdown_during_reader_recovery` | SIGTERM while a replacement waits for its ACK: nothing spawned, `shutdown=clean exited=2` |
+| `e_shutdown_no_restart`, `e_shutdown_during_hub_recovery` (existing) | backoff and hub recovery |
+
+- **Intentional expectation change:** `e_supervised_pipeline` now expects the children's CONTROL_STOP reason SHUTDOWN instead of CONTROL_EOF.
+- **Fake hubs** obey SHUTDOWN like real children; `hub_stubborn` still ignores it.
+- **Selective mutation check:** 5/5 detected: hub stopped before the readers, no SIGKILL escalation, second signal ignored, KILL_PENDING reported as clean, no parent-death signal.
+
+**Verification** (convention in CLAUDE.md), on the final Slice 6 code:
+
+| Check | Result |
+|---|---|
+| `make test` | rc 0 |
+| `make asan` | rc 0, 0 FAIL, 0 sanitizer reports |
+| `memcheck-spawn` (the `oc_spawn` change) | rc 0 |
+| test processes or temporary run directories left after the suites | none |
+
+- **Two problems in the first final run**, fixed before the passing run:
+  - The ASan build rejected `(void)write(...)` in the new signal handler (`warn_unused_result` under fortification).
+  - The incomplete-shutdown test checked the stuck child's liveness after the supervisor exited. That check was racy and tested the simulation rather than the supervisor (see "Orphaned process group" above). It now uses the seam's record of both swallowed SIGKILLs and passed three repeated runs.
+- The full `memcheck-supervisor` remains scheduled for Slice 7.
 
 ## 10. Open low-level review items
 

@@ -118,14 +118,30 @@
  * stdout (oc_runlog): STARTUP_COMPLETE / STARTUP_FAILED and SUMMARY
  * (critical), STAT (routine, every --stat-ms).
  *
- * ---- Teardown (SIGTERM/SIGINT, --lifetime-ms, or a startup failure) ----
- * Readers first: their control channels are closed (children observe EOF and
- * exit) and they are reaped within --teardown-ms; then the hub the same way.
- * Anything still alive is sent SIGKILL and waited for up to
- * OC_SPAWN_KILL_WAIT_MS; a child that still has not exited (blocked in the
- * kernel) is logged KILL_PENDING and left unreaped when the supervisor exits
- * (init adopts it). This is the slice-4 minimum; SHUTDOWN with grace is
- * slice 6.
+ * ---- Orderly shutdown (S4.6; SIGTERM/SIGINT, --lifetime-ms, startup failure) ----
+ * Every restart policy is stopped first (no exit during shutdown is counted or
+ * restarted). Then readers, then the hub:
+ *   1. SHUTDOWN (reason NORMAL, grace_ms = --teardown-ms) to each running child,
+ *      channel kept open and drained (final reports); a SHUTDOWN that cannot be
+ *      sent falls back to control EOF. The hub, stopped last, has read the
+ *      readers' BYEs, then finishes its capture and closes the store.
+ *   2. Wait up to the grace for the exits; a second SIGTERM/SIGINT ends the
+ *      grace at once (SHUTDOWN_FORCED).
+ *   3. Still alive (unresponsive, SIGSTOPped, ignoring the request, or already
+ *      killed by the policy): SIGKILL (a stopped process cannot ignore it), then
+ *      up to OC_SPAWN_KILL_WAIT_MS.
+ *   4. Still alive after that (blocked in the kernel): KILL_PENDING, left
+ *      unreaped at exit (init adopts it). User space cannot always terminate a
+ *      process; this is reported, never claimed as stopped.
+ * Outcome (SUPERVISOR_STOP and SUMMARY): shutdown=clean (every child exited by
+ * itself), forced (some needed SIGKILL, all reaped) or incomplete (something
+ * left KILL_PENDING; exit 4).
+ *
+ * ---- Supervisor death (S4.6) ----
+ * Children notice an unexpected supervisor death (even SIGKILL) by control EOF
+ * (the kernel closes the socketpair) and, for a child not reading its channel,
+ * by the parent-death signal SIGTERM set in oc_spawn; both lead to an orderly
+ * stop. A SIGSTOPped child cannot act on either until it is continued.
  *
  * ---- Signals ----
  * SIGTERM, SIGINT and SIGCHLD are blocked and read from a signalfd; SIGPIPE
@@ -135,9 +151,10 @@
  * (an inherited SIG_IGN would make the kernel reap children behind our back,
  * which oc_spawn forbids). Nothing else reaps children.
  *
- * Exit codes: 0 stopped on request (even if DEGRADED: the SUMMARY says so),
- * 2 usage, 3 configuration (log directory unusable), 4 startup failure or
- * runtime failure. */
+ * Exit codes: 0 stopped on request (even if DEGRADED: the SUMMARY says so;
+ * shutdown clean or forced), 2 usage, 3 configuration (log directory
+ * unusable), 4 startup failure, runtime failure, or an incomplete shutdown
+ * (a child left KILL_PENDING). */
 
 #include <stddef.h>
 #include <stdint.h>
