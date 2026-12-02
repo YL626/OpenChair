@@ -239,3 +239,47 @@ Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (p
 
 **Tests** (`tests/test_flash.c`, 26 groups, deterministic SYNTHETIC input): configuration (ordering, overlap, resolution, limits; no default profile), invalid input leaves state untouched, clean candidate with exact timing envelopes and frozen verdict, five pattern shapes up to 16 flashes and 8 groups, group/flash overflow, 22 phase offsets across a cycle, partial first cycle never counted, noise + jitter + ambient ramp + spikes, uncertainty boundaries for flash, intra gap, group gap, cycle-gap minimum and maximum, conflicts (direct, missed flash, across an anomaly), missing samples (lead, flash, cycle gap) and a timestamp stall, six invalid statuses incl. saturation, identity change (instance, session, origin), initial binding after a reader restart, runtime undersampling of flashes and of gaps, the pinned aliasing limitation, four timeout reasons incl. no samples at all, tick never establishing darkness, a new attempt after a verdict on the same stream, provenance for LIVE/SIMULATED/REPLAYED labels, the quality snapshot, precedence (BREAK and identity change on the deciding sample), determinism, the state size, exclusion of pre-attempt dark and late-delivered pre-attempt samples, and the quality snapshot age.
 
+
+## 13. S5 status, agreed decisions and outstanding dependencies (issue #33)
+
+**State.** S5.1 (`91886e5`) and S5.2 (`55d835c`) are on branch `YL626-S5-optical`, in PR #52 against `main` (review requested from Kacper; not merged). Issue #33 stays open for hardware calibration and controller validation. The branch was created from `main` at `16afc6b` and does not depend on PR #50 (S4 supervisor) or PR #32.
+
+**Decisions agreed for S5 (Alan, with Claude Code) [REVIEW by Kacper in PR #52].**
+1. Only count-coded flash groups are supported, provisionally, until verified controller documentation exists. Other protocols cannot always be identified from intensity alone (section 12).
+2. Controller timing profiles are always supplied by the caller. No controller defaults exist in code.
+3. Complete cycles that disagree cause a final rejection (CONFLICT). There is no majority vote and no "latest wins".
+4. By default, two consecutive identical complete cycles are required. This is configurable (2-8) and marked [REVIEW].
+5. Once an attempt has begun, any BREAK, or any change of session, instance or origin, rejects it. The pulse detector may resynchronise, but a new attempt is needed. Samples timestamped before the attempt start only feed the detector.
+6. Edge timing keeps nominal and conservative bounds. Classification uses the conservative bounds, and an ambiguous value is rejected, never rounded.
+7. Sampling resolution is checked twice: in the configuration (`on_min`, `gap_min` >= `min_samples` x nominal period) and at runtime (sample counts per flash and per dark gap). Aliasing that leaves no sample is a documented, test-pinned limitation.
+8. Issue #51: a read-only quality view exposes existing values only (baseline, contrast, noise, saturation, continuity). No ambient-light algorithm is added. Flags are not interpreted as "too much ambient light" without measurements. The result's snapshot carries `quality_age_ns`.
+9. Polarity: a larger ADC code means brighter light. This is taken from the breakout circuit and is [MEASURE].
+
+**Verification on the final code** (raw output with checksums in `YL626/evidence/s5-1-pulse/` and `YL626/evidence/s5-2-flash/`).
+- Fail-first runs against `-ENOSYS` stubs for both modules, and for the pre-attempt/quality-age regressions.
+- `make`, `make test-optic`, `make asan-optic` and `make memcheck-optic` all exit 0 (`boundary-check/`).
+- `make test` exited 0 once, on the S5.2 code immediately before the boundary-check change (only `oc_flash` and its tests changed after it). It has not been re-run since.
+- Not run, by agreement: supervisor-specific suites, a full `make asan`, a full multiprocess Valgrind run, and a comprehensive mutation campaign.
+- A few hand mutants were spot-checked:
+  - S5.1: 2 mutants, both killed.
+  - S5.2: 3 mutants. 2 were killed. The third (removing a dark-reset guard) survived; it is equivalent, because every path it covers already clears dark tracking or rejects the attempt.
+- No fresh-context review was run.
+
+**Limitations.** See sections 11-12. In short:
+- results are SYNTHETIC only;
+- ambient changes are not reliably separable from flashes;
+- undersampling and aliasing are not always detectable;
+- unsupported protocols can be misread as count patterns;
+- conservative bounds of about ±60 ms at 20 ms sampling require wide profile bands;
+- the quality snapshot is not proof of current sensor health.
+
+**Outstanding dependencies.**
+- #11: live `light_probe` captures. These must measure the sampling rate and noise, confirm polarity and saturation level, and tune the [MEASURE] defaults (`min_contrast`, `optical_sat_counts`, warmup, nominal period) from evidence.
+- Verified controller documentation: a real timing profile, and confirmation that the controller is count-coded.
+- #34 fusion: a hub adapter from `oc_hub_sample_info` to `oc_optic_key` + `oc_sample`, a distance/stability gate, and use of `quality_age_ns`.
+- #35: mapping a candidate pattern to a controller-specific code, from documentation only.
+- #41: accuracy evaluation on real captures.
+- #51: lighting/quality guidance in S6/S9.
+- Kacper's review of PR #52. Its consumer-side assumptions about `oc_sample` include treating `IO_ERR` (status 7, itself still pending his approval) as a BREAK.
+- Merging the optical tests into `make test`/`asan`/`memcheck` lands with PR #52.
+- Raw Claude Code transcripts for this work are refreshed in `YL626/transcripts/` but not committed; they are committed at the next milestone.
