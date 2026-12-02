@@ -24,10 +24,25 @@
  *   - a timestamp that goes backwards.
  * Each emptying is counted in discontinuities (non-OK samples are not).
  *
+ * Input domain: an OK sample's value must be a VL6180X range, 0..255 mm
+ * (OC_POSITION_MM_MIN..OC_POSITION_MM_MAX; the driver configures 1x scaling,
+ * see oc_vl6180x.h). oc_sample_validate accepts any int32 for any source, so
+ * this module checks the domain itself. Together with window_n <=
+ * OC_POSITION_WINDOW_MAX this bounds every median and spread computation; the
+ * arithmetic is also done in 64 bits, so it cannot overflow either way.
+ *
+ * Rejected input (see oc_position_push) is never ignored: it empties the
+ * window and the verdict is FAULT with input_rejected set until the next
+ * accepted sample. A caller that drops push's return code therefore still
+ * cannot get STABLE out of a window that the bad input should have broken.
+ *
  * Verdict (oc_position_eval), first match wins:
  *   UNAVAILABLE   no sample yet, the newest is older than max_age_ns, or it is
  *                 NACK / TIMEOUT / IO_ERR / any status other than OK/RANGE_ERR
- *   FAULT         the newest is RANGE_ERR with a system error code (1-5)
+ *   FAULT         the newest input was rejected by oc_position_push
+ *                 (input_rejected; origin NONE, since the input is untrusted),
+ *                 or the newest sample is RANGE_ERR with a system error code
+ *                 (1-5)
  *   NO_TARGET     the newest is RANGE_ERR with any other code (nothing usable
  *                 in front of the sensor: too far, too close, weak signal)
  *   SETTLING      fewer than window_n OK samples since the window was emptied
@@ -52,6 +67,9 @@
 #include "oc_sample.h"
 
 #define OC_POSITION_WINDOW_MAX 32u
+/* Accepted value range of an OK distance sample (RESULT__RANGE_VAL, u8 mm). */
+#define OC_POSITION_MM_MIN 0
+#define OC_POSITION_MM_MAX 255
 
 enum oc_position_state : uint8_t {
     OC_POS_UNAVAILABLE = 1,
@@ -83,6 +101,7 @@ struct oc_position_verdict {
     uint8_t origin;       /* enum oc_origin (see Provenance) */
     uint8_t last_status;  /* newest sample's status, 0 if none */
     uint8_t range_error;  /* its VL6180X error code if RANGE_ERR, else 0 */
+    bool input_rejected;  /* the newest input was rejected (state FAULT) */
     uint32_t n;           /* OK samples in the window */
     int32_t median_mm;    /* window median (mean of the two middle values,
                              rounded down, for even n); 0 if n == 0 */
@@ -104,18 +123,29 @@ struct oc_position {
     uint8_t last_origin;
     uint32_t last_aux;
     uint32_t discontinuities;   /* window emptied by a seq or time break */
+    bool input_rejected;        /* the newest push was rejected; cleared by the
+                                   next accepted sample or oc_position_reset */
+    uint32_t rejected;          /* pushes rejected since init */
 };
 
 /* -EINVAL for NULL, min_mm > max_mm, a negative max_spread_mm, window_n
  * outside 1..OC_POSITION_WINDOW_MAX, or max_age_ns == 0. */
 int oc_position_init(struct oc_position *p, const struct oc_position_cfg *cfg);
 
-/* Forgets every sample (e.g. on a new reader instance); keeps cfg and the
- * discontinuity count. */
+/* Forgets every sample and a pending rejection (e.g. on a new reader
+ * instance); keeps cfg and the discontinuity and rejection counts. */
 void oc_position_reset(struct oc_position *p);
 
-/* Adds one sample. -EINVAL (and no change) for NULL, a sample that fails
- * oc_sample_validate, or a source other than DISTANCE. */
+/* Adds one sample. Errors:
+ *   -EINVAL  p is NULL (nothing changes), or s is NULL, fails
+ *            oc_sample_validate, or is not a DISTANCE sample;
+ *   -EDOM    an OK sample whose value is outside
+ *            OC_POSITION_MM_MIN..OC_POSITION_MM_MAX.
+ * On any error with p non-NULL the input is rejected, not skipped: the window
+ * is emptied, input_rejected is set (the verdict is FAULT until the next
+ * accepted sample) and rejected is incremented. The rejected sample's fields
+ * are untrusted and are not recorded, so the seq continuity check of the next
+ * accepted sample is against the last ACCEPTED one. */
 int oc_position_push(struct oc_position *p, const struct oc_sample *s);
 
 /* Computes the verdict as of now_ns (CLOCK_MONOTONIC, same clock as the

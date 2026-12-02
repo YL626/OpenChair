@@ -116,11 +116,98 @@ static void test_push_rejects_invalid(void)
     CHECK(oc_position_push(&f.p, &s) == -EINVAL);
     s = mk(0, 1, 99, 0, 0);
     CHECK(oc_position_push(&f.p, &s) == -EINVAL);
+    CHECK(f.p.rejected == 4);   /* the NULL-p call changes nothing and is not counted */
     struct oc_position_verdict v;
-    CHECK(oc_position_eval(&f.p, 1, &v) == 0 && v.state == OC_POS_UNAVAILABLE);   /* unchanged */
+    CHECK(oc_position_eval(&f.p, 1, &v) == 0 && v.state == OC_POS_FAULT && v.input_rejected);
     CHECK(v.origin == OC_ORIGIN_NONE && v.last_status == 0 && v.n == 0);
     CHECK(oc_position_eval(nullptr, 1, &v) == -EINVAL);
     CHECK(oc_position_eval(&f.p, 1, nullptr) == -EINVAL);
+}
+
+/* OK distances outside 0..255 mm are -EDOM; the bounds are inclusive. Values
+ * like INT32_MIN/INT32_MAX used to reach the max - min subtraction. */
+static void test_push_rejects_out_of_domain(void)
+{
+    static const int32_t bad_mm[] = {-1, 256, INT32_MIN, INT32_MAX, INT32_MIN + 1, 1000};
+    for (size_t i = 0; i < sizeof bad_mm / sizeof bad_mm[0]; i++) {
+        struct feed f;
+        feed_init(&f, &cfg4);
+        struct oc_sample s = mk(0, f.t, OC_ST_OK, bad_mm[i], 1);
+        CHECK(oc_position_push(&f.p, &s) == -EDOM);
+        struct oc_position_verdict v = now(&f);
+        CHECK(v.state == OC_POS_FAULT && v.input_rejected && v.n == 0);
+        CHECK(v.origin == OC_ORIGIN_NONE && v.spread_mm == 0 && v.median_mm == 0);
+    }
+    struct oc_position_cfg wide = cfg4;   /* accepts the whole domain */
+    wide.min_mm = 0;
+    wide.max_mm = 255;
+    wide.max_spread_mm = 255;
+    struct feed f;
+    feed_init(&f, &wide);
+    ok(&f, 0); ok(&f, 255); ok(&f, 0); ok(&f, 255);
+    struct oc_position_verdict v = now(&f);
+    CHECK(v.state == OC_POS_STABLE && v.spread_mm == 255 && v.median_mm == 127);
+    CHECK(!v.input_rejected && f.p.rejected == 0);
+}
+
+/* The overflow case itself: INT32_MIN and INT32_MAX in one window would have
+ * made max - min overflow. Both are rejected, so the window never holds them
+ * and the verdict can never be STABLE, even with window_n = 1 and the widest
+ * possible thresholds. */
+static void test_extreme_values_never_stable(void)
+{
+    const struct oc_position_cfg c = {
+        .min_mm = INT32_MIN, .max_mm = INT32_MAX, .max_spread_mm = INT32_MAX, .window_n = 1,
+        .max_age_ns = UINT64_MAX,
+    };
+    struct feed f;
+    feed_init(&f, &c);
+    struct oc_sample lo = mk(f.seq++, f.t, OC_ST_OK, INT32_MIN, 1);
+    struct oc_sample hi = mk(f.seq++, f.t, OC_ST_OK, INT32_MAX, 1);
+    CHECK(oc_position_push(&f.p, &lo) == -EDOM);
+    CHECK(oc_position_push(&f.p, &hi) == -EDOM);
+    struct oc_position_verdict v;
+    CHECK(oc_position_eval(&f.p, f.t, &v) == 0);
+    CHECK(v.state == OC_POS_FAULT && v.input_rejected && v.n == 0);
+}
+
+/* A rejected input after a STABLE window must not leave STABLE in place for
+ * a caller that ignores push's return code. The next accepted sample starts
+ * a new window; the seq the rejected sample used shows up as a gap. */
+static void test_rejection_breaks_stable_window(void)
+{
+    struct feed f;
+    feed_init(&f, &cfg4);
+    for (int i = 0; i < 4; i++)
+        ok(&f, 50);
+    CHECK(now(&f).state == OC_POS_STABLE);
+
+    struct oc_sample s = mk(f.seq++, f.t, OC_ST_OK, 300, 1);
+    f.t += 100 * MS;
+    (void)oc_position_push(&f.p, &s);   /* a careless caller */
+    struct oc_position_verdict v = now(&f);
+    CHECK(v.state == OC_POS_FAULT && v.input_rejected && v.n == 0);
+
+    ok(&f, 50);   /* accepted: rejection cleared, window restarts */
+    v = now(&f);
+    CHECK(v.state == OC_POS_SETTLING && !v.input_rejected && v.n == 1);
+    CHECK(f.p.discontinuities == 1 && f.p.rejected == 1);
+    for (int i = 0; i < 3; i++)
+        ok(&f, 50);
+    CHECK(now(&f).state == OC_POS_STABLE);
+
+    struct oc_sample light = mk(f.seq++, f.t, OC_ST_OK, 50, 1);   /* misrouted LIGHT sample */
+    light.source = OC_SOURCE_LIGHT;
+    f.t += 100 * MS;
+    CHECK(oc_position_push(&f.p, &light) == -EINVAL);
+    CHECK(now(&f).state == OC_POS_FAULT);
+    CHECK(oc_position_push(&f.p, nullptr) == -EINVAL);
+    CHECK(now(&f).state == OC_POS_FAULT && f.p.rejected == 3);
+
+    oc_position_reset(&f.p);   /* reset forgets the pending rejection, keeps the count */
+    struct oc_position_verdict r;
+    CHECK(oc_position_eval(&f.p, f.t, &r) == 0);
+    CHECK(r.state == OC_POS_UNAVAILABLE && !r.input_rejected && f.p.rejected == 3);
 }
 
 /* Steady readings inside the window: SETTLING until window_n, then STABLE. */
@@ -364,6 +451,9 @@ int main(void)
 {
     RUN(test_init_validation);
     RUN(test_push_rejects_invalid);
+    RUN(test_push_rejects_out_of_domain);
+    RUN(test_extreme_values_never_stable);
+    RUN(test_rejection_breaks_stable_window);
     RUN(test_settling_then_stable);
     RUN(test_window_slides);
     RUN(test_moving);

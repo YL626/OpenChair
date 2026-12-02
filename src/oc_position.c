@@ -1,6 +1,7 @@
 #include "oc_position.h"
 
 #include <errno.h>
+#include <stdint.h>
 
 #include "oc_store.h"     /* enum oc_origin */
 #include "oc_vl6180x.h"   /* range error helpers */
@@ -30,6 +31,7 @@ void oc_position_reset(struct oc_position *p)
     if (p == nullptr)
         return;
     clear_window(p);
+    p->input_rejected = false;
     p->have_last = false;
     p->last_seq = 0;
     p->last_t_ns = 0;
@@ -45,11 +47,28 @@ static bool continues(const struct oc_position *p, const struct oc_sample *s)
     return (uint32_t)(s->seq - p->last_seq) == 1u && s->t_mono_ns >= p->last_t_ns;
 }
 
+/* 0, or why s cannot be used (see oc_position_push). */
+static int check_input(const struct oc_sample *s)
+{
+    if (s == nullptr || oc_sample_validate(s) != 0 || s->source != OC_SOURCE_DISTANCE)
+        return -EINVAL;
+    if (s->status == OC_ST_OK && (s->value < OC_POSITION_MM_MIN || s->value > OC_POSITION_MM_MAX))
+        return -EDOM;
+    return 0;
+}
+
 int oc_position_push(struct oc_position *p, const struct oc_sample *s)
 {
-    if (p == nullptr || s == nullptr || oc_sample_validate(s) != 0 ||
-        s->source != OC_SOURCE_DISTANCE)
+    if (p == nullptr)
         return -EINVAL;
+    const int rc = check_input(s);
+    if (rc != 0) {   /* never silently skipped: a stale STABLE must not survive it */
+        clear_window(p);
+        p->input_rejected = true;
+        p->rejected++;
+        return rc;
+    }
+    p->input_rejected = false;
 
     if (p->have_last && !continues(p, s)) {
         clear_window(p);
@@ -106,7 +125,10 @@ static void window_stats(const struct oc_position *p, struct oc_position_verdict
         const int64_t sum = (int64_t)a[m - 1] + a[m];
         v->median_mm = (int32_t)(sum >= 0 ? sum / 2 : -((-sum + 1) / 2));
     }
-    v->spread_mm = a[p->n - 1] - a[0];
+    /* values are 0..255 (push checks the domain), but compute in 64 bits so
+     * the subtraction is safe whatever the ring holds */
+    const int64_t spread = (int64_t)a[p->n - 1] - a[0];
+    v->spread_mm = spread > INT32_MAX ? INT32_MAX : (int32_t)spread;
     v->origin = origin;
 }
 
@@ -116,6 +138,12 @@ int oc_position_eval(const struct oc_position *p, uint64_t now_ns,
     if (p == nullptr || out == nullptr)
         return -EINVAL;
     struct oc_position_verdict v = {.state = OC_POS_UNAVAILABLE, .origin = OC_ORIGIN_NONE};
+    if (p->input_rejected) {   /* untrusted input: no origin, no window */
+        v.state = OC_POS_FAULT;
+        v.input_rejected = true;
+        *out = v;
+        return 0;
+    }
     if (!p->have_last) {
         *out = v;
         return 0;
