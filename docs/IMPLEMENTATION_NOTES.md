@@ -1455,7 +1455,7 @@ Decode checks every enum, reserved byte, pattern/flag consistency and method/out
 - GPIO buttons;
 - coexistence of the PiTFT on SPI with the ADS1115 and VL6180X on I2C.
 
-No further software before that.
+No further software before that. *(Superseded 2026-12-02 by team decision: hardware-independent software continues; see section 20.)*
 
 **Branches and commits.**
 
@@ -1564,3 +1564,61 @@ If Kacper pushes #32 corrections first, inspect them, report any shared-API impa
 Both depend on #32, #50 and #52 being approved and merged, a clean replay onto main and the full integrated regression. Do not merge, rebase or force-push them without explicit approval.
 
 **Workflow from 2026-12-02 (approved).** Stacked development branches and draft PRs are allowed. A later stage may build on earlier unmerged work when its dependencies require it. Commit, push and open a draft PR at each meaningful subsystem boundary instead of waiting for all upstream reviews. Keep each PR focused and disclose its dependencies (base commit, upstream PRs). One PR may cover several related issues, but each issue stays open until its acceptance criteria are met.
+
+## 20. S8: display model, debounced input and list navigation (host-only)
+
+**Scope** (issue #36, host-side part only; one slice). New, all in `src/ui/` and linked into the library:
+- `oc_disp` (`include/oc_disp.h`): a bounded character-cell screen model with a backend vtable, plus a host text backend;
+- `oc_input` (`include/oc_input.h`): debounced logical button events from caller-timestamped raw levels;
+- `oc_ui_list` (`include/oc_ui_list.h`): cursor, wraparound, scrolling and rendering for one list.
+
+Not touched: the hub, `oc_dsess`, `oc_diag*`, `oc_store`, the supervisor, IPC. Nothing calls the new modules in production yet; S9 wires them into the hub loop. There is no GPIO code, no framebuffer/DRM backend, no font and no menu.
+
+**Base.** Branch `YL626-S8-ui` from `YL626-S7-lookup` `7dfae97` (S7, draft PR #54), which stacks on `YL626-S6-fusion` `48956d6` (#53) and the local-only `local/s6-base` `1072a5c` (#50 `48a89ae`, #52 `6e9a19e`, #32 `c9bf978`). All PR heads were unchanged since section 19 when S8 started.
+
+**Approved decisions (2026-12-02).**
+1. Hardware-independent software continues before hardware installation (section 19's pause is superseded).
+2. Four logical actions UP / DOWN / ENTER and an optional BACK. Three-button operation is a supported mode: every list can append a selectable `< Back` item. **[REVIEW: Kacper]** for the optional fourth button (DESIGN.md).
+3. Character-cell display model. Default 20 x 10 cells (16 x 24 px) is **PROVISIONAL**; the grid is configurable up to 40 x 15 at init.
+4. No auto-repeat; an event fires on the settled press.
+5. One slice.
+
+**Display (`oc_disp`).**
+- Fixed arrays, no allocation; size set at init within `OC_DISP_MAX_COLS`/`ROWS`.
+- Change-driven: a write sets a row's dirty bit only when a cell (character or attribute) changes; `oc_disp_flush` calls the backend with the dirty-row mask only, and not at all when clean. Init marks every row dirty (physical contents unknown).
+- Printable ASCII only; any other byte shows as `?`. Writes clip; `oc_disp_wrap` word-wraps a region, splits oversized words, clears unused region rows and marks overflow with `>` in the region's last cell.
+- Selection and status never rely on colour: inverse plus a `>` marker; status text carries tags.
+- Failure: the first backend error (or a positive return) latches `failed`/`last_err`; the backend is never called again and flush keeps returning the error, so S9 reports `UI_FAIL` once and runs headless (DESIGN.md failure table). Recovery is a new init.
+- `oc_disp_text_flush` (ctx = `FILE *`) is the host text backend for tests, demos and the CLI. It uses stdio, which may block, so **it must never run in the hub's latency-sensitive loop**.
+
+**Input (`oc_input`).**
+- Each button starts UNKNOWN. A level counts after it is stable for `debounce_ns` (default 30 ms **[MEASURE]**); every change before that restarts the timer. Settling is lazy, at the next `level`/`tick` call, so the hub must tick each loop pass.
+- One event per settled released->pressed transition. Holding produces nothing more; a new event needs a settled release first.
+- A button whose first settled level is pressed (held at init or across a hub restart) never produces an event (`held_at_start`).
+- A timestamp earlier than the last accepted one is rejected (`-ERANGE`, counted) and changes nothing.
+- 8-entry FIFO; on overflow the newest event is dropped and counted.
+- `oc_input_fault` latches failure and discards queued events, so an ENTER queued before a fault is never delivered after it. Recovery is a new init (buttons UNKNOWN again).
+- UP, DOWN and ENTER are required in the mask; BACK is optional; a level for an absent button returns `-ENODEV`.
+
+**List (`oc_ui_list`).** Item count plus a label callback; nothing hardcoded. UP/DOWN wrap; ENTER selects (or returns BACK on the `< Back` item); BACK returns BACK anywhere. The window follows the cursor; `^`/`v` in the last column mark entries above/below. `test_registry_list` builds the list from the shipped SHARK definition's `n_codes` and code table.
+
+**Build.** `LIB_SRC` now includes `src/ui/*.c`; objects share the flat build trees, so the Makefile stops with an error on a duplicate object name. New `test-ui` / `asan-ui` / `memcheck-ui`, also listed under `test` / `asan` / `memcheck` like the other module targets.
+
+**Tests** (host-only; levels SIMULATED).
+- `test_disp` (7 groups): init bounds and configurable sizes, clipping and sanitising, full-width lines, wrap and overflow, change-driven flush masks, failure latch (including a positive backend return and re-init), the text backend's exact output and a stdio failure.
+- `test_input` (10 groups): config, clean press, press and release chatter, a 10 s hold, held at start (two forms), time regressions, overflow with a dropped ENTER that is never delivered late, fault discarding a queued ENTER, three-button mask with interleaved presses, determinism over a 2000-step pseudo-random script.
+- `test_ui_list` (5 groups): init, four-button wrap and BACK, three-button Back item, scrolling render, a registry-generated list.
+
+**Verification on the final code** (`YL626/evidence/s8-ui/`): fail-first against `-ENOSYS` stubs (all three fail); `make all` under `-Wall -Wextra -Werror -pedantic`; `test-ui`, `asan-ui`, `memcheck-ui`; `test-diag` as a library regression. Four targeted hand mutants (held-at-start fires, fault keeps the queue, no display latch, no time-regression check) were each killed and the sources restored; no campaign. **Not run, by agreement:** `make test` / `make asan` / `make memcheck` (they include the supervisor suites), multiprocess suites (the hub is unchanged), a fresh-context review.
+
+**Carried to S9.**
+- **History blocking.** `oc_diag_history` is a synchronous scan of the whole evidence stream (up to 64 MiB) inside the hub. A "Loading" screen does not stop it blocking sensing, IPC, capture deadlines and heartbeats. Before S9 exposes history: measure the scan on the Pi under a full stream, and if it is not well below the heartbeat budget, bound it (e.g. keep the newest results in memory from start-up readback plus each append, or scan incrementally across loop passes). Do not add a second store opener.
+- **Controller status.** Manual lookup labels follow `doc_status`: a PROPOSED table is shown as such (`OC_DIAG_MANUAL_UNVERIFIED`), and only DOCUMENTED entries may be offered as documented categories. Results are categories, never root causes; manual provenance is preserved by `oc_diag_manual`/`oc_diag_append`.
+- Hub wiring: `ui_service(now)` per loop pass (drain input, at most one transition, one dirty-row flush); the hardware display backend's write cost must be measured before it runs in the loop.
+
+**Deferred until hardware.** PiTFT revision and switch GPIOs, polarity, pull-ups and real bounce (the 30 ms default), overlay and driver configuration, the framebuffer backend and font/cell size, GPIO input backend, SPI/I2C coexistence, render timing on the Pi. None of S8 is hardware-verified.
+
+**Learning notes.**
+- Two independent features (start-up held buttons and fault handling) both reduce to one rule: an event needs evidence of a fresh press, so the debouncer starts UNKNOWN and a fault drops the queue rather than draining it.
+- A rejected timestamp caught a bug in the test script itself (arming at t = 0 after ticking to 30 ms): the strict rule was right and the script was fixed, not the rule.
+- Enumerator names are global in C: `OC_LVL_*` already existed in `oc_pulse.h`, hence `OC_BTN_LVL_*`.
