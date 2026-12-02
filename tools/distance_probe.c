@@ -6,8 +6,13 @@
  *   defaults:                                            /dev/i2c-1  50     100
  *
  *   --offset MM           write part-to-part offset MM (-128..127) at setup
- *                         and verify it; without it the factory value is kept
- *                         and nothing is written to that register
+ *                         and verify it. The value STAYS IN EFFECT after the
+ *                         probe exits, for every later user of the sensor
+ *                         (the reader included), until the sensor is
+ *                         power-cycled. Without --offset nothing is written
+ *                         to that register and its current value is kept,
+ *                         which is the factory value only if nothing wrote
+ *                         it since power-on (see "# offset ... origin=")
  *   --calibrate KNOWN_MM  hold a flat target at KNOWN_MM (1..255) during the
  *                         run; prints the current and the suggested offset.
  *                         Writes nothing beyond the normal setup.
@@ -355,6 +360,17 @@ int main(int argc, char **argv)
             break;
         }
     }
+
+    /* The offset in effect after the last successful setup, and whether it
+     * is known to be the factory (NVM) value. */
+    printf("# offset origin=%s offset_mm=%d\n", oc_vl6180x_offset_origin_name(dist.dev.offset_origin),
+           (int)dist.dev.offset_mm);
+    fprintf(stderr, "summary: offset origin=%s offset_mm=%d\n",
+            oc_vl6180x_offset_origin_name(dist.dev.offset_origin), (int)dist.dev.offset_mm);
+    if (o.set_offset)
+        fprintf(stderr, "distance_probe: WARNING: offset %d stays in effect until the sensor is "
+                        "power-cycled; power-cycle it before running the reader or demo\n",
+                (int)o.offset_mm);
 
     bool cal_ok = true;
     if (o.calibrate)

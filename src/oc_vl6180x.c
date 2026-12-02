@@ -157,17 +157,22 @@ static int verify_all(const struct oc_vl6180x *d, const struct reg_value *rv, si
     return 0;
 }
 
-static int apply_offset(const struct oc_vl6180x *d)
+/* SET: write and verify. FACTORY: write nothing; the register keeps whatever
+ * it holds, which is the NVM value only if nothing has written it since
+ * power-on (see enum oc_vl6180x_offset_mode). Either way the value in effect
+ * is read back into *in_effect. */
+static int apply_offset(const struct oc_vl6180x *d, int8_t *in_effect)
 {
-    if (d->cfg.offset_mode != OC_VL6180X_OFFSET_SET)
-        return 0;   /* FACTORY: keep the part's own calibration, write nothing */
+    const bool set = d->cfg.offset_mode == OC_VL6180X_OFFSET_SET;
     const uint8_t raw = (uint8_t)d->cfg.offset_mm;   /* two's complement [REVIEW] */
-    int rc = write_reg(d, REG_PART_TO_PART_OFFSET, raw);
+    int rc = set ? write_reg(d, REG_PART_TO_PART_OFFSET, raw) : 0;
     uint8_t back = 0;
     if (rc == 0)
         rc = read_reg(d, REG_PART_TO_PART_OFFSET, &back);
-    if (rc == 0 && back != raw)
+    if (rc == 0 && set && back != raw)
         rc = -EPROTO;
+    if (rc == 0)
+        *in_effect = (int8_t)back;
     return rc;
 }
 
@@ -175,6 +180,8 @@ int oc_vl6180x_setup(struct oc_vl6180x *d)
 {
     if (d == nullptr)
         return -EINVAL;
+    d->offset_origin = OC_VL6180X_OFFSET_ORIGIN_UNKNOWN;   /* until this setup succeeds */
+    d->offset_mm = 0;
     uint8_t model = 0;
     int rc = read_reg(d, REG_MODEL_ID, &model);
     if (rc != 0)
@@ -184,7 +191,8 @@ int oc_vl6180x_setup(struct oc_vl6180x *d)
 
     uint8_t fresh = 0;
     rc = read_reg(d, REG_FRESH_OUT_OF_RESET, &fresh);
-    if (rc == 0 && (fresh & 0x01u) != 0) {
+    const bool was_fresh = rc == 0 && (fresh & 0x01u) != 0;
+    if (was_fresh) {
         rc = write_all(d, private_settings,
                        sizeof private_settings / sizeof private_settings[0]);
         if (rc == 0)
@@ -193,8 +201,9 @@ int oc_vl6180x_setup(struct oc_vl6180x *d)
     const size_t n = sizeof range_settings / sizeof range_settings[0];
     if (rc == 0)
         rc = write_all(d, range_settings, n);
+    int8_t offset = 0;
     if (rc == 0)
-        rc = apply_offset(d);
+        rc = apply_offset(d, &offset);
     if (rc == 0)
         rc = verify_all(d, range_settings, n);
     if (rc == 0) {   /* the fresh flag must stay cleared, or reset detection is blind */
@@ -202,7 +211,19 @@ int oc_vl6180x_setup(struct oc_vl6180x *d)
         if (rc == 0 && (fresh & 0x01u) != 0)
             rc = -EPROTO;
     }
-    return rc;
+    if (rc != 0)
+        return rc;
+    d->offset_mm = offset;
+    d->offset_origin = d->cfg.offset_mode == OC_VL6180X_OFFSET_SET ? OC_VL6180X_OFFSET_ORIGIN_SET
+                       : was_fresh ? OC_VL6180X_OFFSET_ORIGIN_NVM
+                                   : OC_VL6180X_OFFSET_ORIGIN_INHERITED;
+    return 0;
+}
+
+const char *oc_vl6180x_offset_origin_name(uint8_t origin)
+{
+    static const char *const names[] = {"UNKNOWN", "NVM", "INHERITED", "SET"};
+    return origin < sizeof names / sizeof names[0] ? names[origin] : "?";
 }
 
 int oc_vl6180x_fresh_out_of_reset(struct oc_vl6180x *d, bool *fresh)

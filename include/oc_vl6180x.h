@@ -92,12 +92,39 @@ enum oc_vl6180x_range_err : uint8_t {
 };
 #define OC_VL6180X_RANGE_OK OC_VL6180X_ERR_NONE
 
-/* SYSRANGE__PART_TO_PART_RANGE_OFFSET handling. FACTORY leaves the value the
- * part was calibrated with and writes nothing; SET writes offset_mm (two's
- * complement, [REVIEW] against the datasheet) and verifies it by readback. */
+/* SYSRANGE__PART_TO_PART_RANGE_OFFSET handling.
+ *
+ * SET writes offset_mm (two's complement, [REVIEW] against the datasheet) and
+ * verifies it by readback.
+ *
+ * FACTORY writes nothing: it PRESERVES WHATEVER VALUE THE REGISTER HOLDS. The
+ * device loads its factory calibration from NVM into the register only at
+ * power-on (or a hardware reset through GPIO0/CE, which this design does not
+ * wire), and the NVM value cannot be read back any other way. So after a SET
+ * (e.g. `distance_probe --offset`), the SET value stays in effect for every
+ * later FACTORY user, the reader process included, until the sensor is
+ * power-cycled. The driver cannot restore the factory value, so it does not
+ * pretend to: setup records where the value in effect came from
+ * (enum oc_vl6180x_offset_origin) and what it is, so a leftover offset is
+ * visible instead of silent. Procedure after an offset experiment: power-cycle
+ * the sensor (docs/vl6180x.md section 4). */
 enum oc_vl6180x_offset_mode : uint8_t {
     OC_VL6180X_OFFSET_FACTORY = 0,
     OC_VL6180X_OFFSET_SET = 1,
+};
+
+/* Where the offset in effect after the last successful setup came from. */
+enum oc_vl6180x_offset_origin : uint8_t {
+    OC_VL6180X_OFFSET_ORIGIN_UNKNOWN = 0,     /* no successful setup yet */
+    /* FACTORY, and this setup found the device fresh out of reset, so the
+     * register still held the value loaded from NVM at power-on. */
+    OC_VL6180X_OFFSET_ORIGIN_NVM = 1,
+    /* FACTORY, device NOT fresh out of reset: the value is whatever the last
+     * writer left. It may be the factory value, or a previous SET that is
+     * still in effect; the driver cannot tell which. Conservative: a setup
+     * that is retried after a failure partway through also lands here. */
+    OC_VL6180X_OFFSET_ORIGIN_INHERITED = 2,
+    OC_VL6180X_OFFSET_ORIGIN_SET = 3,         /* SET: written and verified */
 };
 
 struct oc_vl6180x_cfg {
@@ -114,6 +141,11 @@ struct oc_vl6180x {
     struct oc_i2c_bus bus;
     struct oc_clock clk;
     struct oc_vl6180x_cfg cfg;
+    /* Offset in effect after the last successful setup, read back from the
+     * device, and its origin. UNKNOWN/0 until a setup succeeds; a failed
+     * setup resets them to UNKNOWN/0. */
+    uint8_t offset_origin;   /* enum oc_vl6180x_offset_origin */
+    int8_t offset_mm;
 };
 
 /* Validates everything; touches no hardware. -EINVAL for NULL, an invalid
@@ -125,7 +157,9 @@ int oc_vl6180x_init(struct oc_vl6180x *d, const struct oc_i2c_bus *bus,
 /* Brings the device up: checks the model ID, loads ST's mandatory settings if
  * the device is fresh out of reset (then clears that flag), writes and reads
  * back every ranging setting this driver relies on, and applies the offset
- * configuration. Safe to call again, e.g. after the sensor was power-cycled. */
+ * configuration. Safe to call again, e.g. after the sensor was power-cycled.
+ * On success, d->offset_origin and d->offset_mm describe the offset in effect
+ * (read back from the device in both modes); see oc_vl6180x_offset_origin. */
 int oc_vl6180x_setup(struct oc_vl6180x *d);
 
 /* Reads SYSTEM__FRESH_OUT_OF_RESET. *fresh is true when the device has reset
@@ -140,6 +174,9 @@ int oc_vl6180x_range(struct oc_vl6180x *d, uint8_t *mm, uint8_t *range_status);
 
 /* Reads the current part-to-part range offset (two's complement mm). */
 int oc_vl6180x_read_offset(struct oc_vl6180x *d, int8_t *offset_mm);
+
+/* "UNKNOWN", "NVM", "INHERITED", "SET"; "?" for anything else. */
+const char *oc_vl6180x_offset_origin_name(uint8_t origin);
 
 /* The error code in a RESULT__RANGE_STATUS byte. */
 static inline uint8_t oc_vl6180x_range_error(uint8_t range_status)
