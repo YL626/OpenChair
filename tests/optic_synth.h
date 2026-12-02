@@ -94,6 +94,35 @@ static inline bool syn_lit(const struct syn_led *l, uint64_t rel_ns)
     return false;
 }
 
+/* Repeats a count-coded flash pattern ncycles times starting at start_ns,
+ * which may be negative (phase offset): intervals ending at or before 0 are
+ * dropped and one straddling 0 is clipped. Each cycle is followed by
+ * cycle_gap. Returns the time after the last cycle gap. */
+static inline int64_t syn_led_pattern(struct syn_led *l, int64_t start_ns,
+                                      const uint8_t *groups, size_t ng,
+                                      uint64_t on, uint64_t gap,
+                                      uint64_t group_gap, uint64_t cycle_gap,
+                                      unsigned ncycles)
+{
+    int64_t t = start_ns;
+    for (unsigned c = 0; c < ncycles; c++) {
+        for (size_t g = 0; g < ng; g++) {
+            for (unsigned f = 0; f < groups[g]; f++) {
+                int64_t a = t, b = t + (int64_t)on;
+                if (b > 0)
+                    (void)syn_led_add(l, (uint64_t)(a < 0 ? 0 : a), (uint64_t)b);
+                t = b;
+                if (f + 1u < groups[g])
+                    t += (int64_t)gap;
+            }
+            if (g + 1 < ng)
+                t += (int64_t)group_gap;
+        }
+        t += (int64_t)cycle_gap;
+    }
+    return t;
+}
+
 /* Renders samples covering [0, total_ns). Returns the count (<= cap). */
 static inline size_t syn_render(const struct syn_cfg *c, const struct syn_led *l,
                                 uint64_t total_ns, struct oc_sample *out,

@@ -1,0 +1,1577 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_flash.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_flash.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_flash
+== test_cfg
+== test_invalid_input
+== test_clean_square
+== test_noise_spikes_jitter
+== test_spikes_without_median_are_pulses
+== test_ambient_ramp
+== test_ambient_step_stuck_high
+== test_led_on_too_long
+== test_low_contrast_and_constant
+== test_status_breaks
+== test_optical_saturation
+== test_optical_saturation_full
+== test_seq_gap_and_duplicate
+== test_seq_wrap
+== test_timestamp_breaks
+== test_no_edge_across_break_median_off
+== test_non_ok_run_is_not_dark
+== test_reset_on_identity_change
+== test_reset_restarts_seq_tracking
+== test_first_flash_after_long_dark
+== test_quality_view
+== test_stats
+== test_determinism
+== test_drift_alone_never_opens_gate
+== test_extreme_ramp_no_false_pulse
+== test_outlier_at_edge_conservative_bounds
+== test_ambient_flash_like_step_is_a_pulse
+test_pulse: all passed
+== test_config
+FAIL tests/test_flash.c:152: d.agree_cycles == 2 && d.min_samples == 3
+FAIL tests/test_flash.c:153: d.capture_max_ns == 60000 * MS
+FAIL tests/test_flash.c:154: oc_pulse_cfg_check(&d.pulse) == 0
+FAIL tests/test_flash.c:155: oc_flash_cfg_check(&d) == -EINVAL
+FAIL tests/test_flash.c:156: oc_flash_cfg_check(NULL) == -EINVAL
+FAIL tests/test_flash.c:159: oc_flash_cfg_check(&c) == 0
+FAIL tests/test_flash.c:166: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:167: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:168: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:169: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:170: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:171: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:172: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:173: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:174: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:175: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:176: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:177: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:178: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:179: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:180: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:181: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:182: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:183: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:184: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:185: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:186: oc_flash_cfg_check(&b) == -EINVAL
+FAIL tests/test_flash.c:191: oc_flash_cfg_check(&b) == 0
+FAIL tests/test_flash.c:196: oc_flash_init(&f, &d, 1) == -EINVAL
+FAIL tests/test_flash.c:198: oc_flash_init(NULL, &c, 1) == -EINVAL
+FAIL tests/test_flash.c:199: oc_flash_init(&f, NULL, 1) == -EINVAL
+FAIL tests/test_flash.c:200: oc_flash_begin(NULL, 1) == -EINVAL
+FAIL tests/test_flash.c:201: oc_flash_tick(NULL, 1) == -EINVAL
+== test_invalid_push
+FAIL tests/test_flash.c:213: oc_flash_init(&f, &c, buf[0].t_mono_ns) == 0
+FAIL tests/test_flash.c:214: feed(&f, NULL, 0, 30) == 0
+FAIL tests/test_flash.c:218: oc_flash_push(&f, &k, &buf[30]) == -EINVAL
+FAIL tests/test_flash.c:219: oc_flash_push(NULL, &KEY, &buf[30]) == -EINVAL
+FAIL tests/test_flash.c:220: oc_flash_push(&f, NULL, &buf[30]) == -EINVAL
+FAIL tests/test_flash.c:221: oc_flash_push(&f, &KEY, NULL) == -EINVAL
+FAIL tests/test_flash.c:224: oc_flash_push(&f, &KEY, &bad) == -EINVAL
+FAIL tests/test_flash.c:226: oc_flash_result(&f)->verdict == OC_FLASH_PENDING
+== test_clean_candidate_and_frozen
+FAIL tests/test_flash.c:236: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:237: oc_flash_phase(&f) == OC_FP_SEEK
+FAIL tests/test_flash.c:241: feed(&f, NULL, 0, cut) == 0
+FAIL tests/test_flash.c:243: r->verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:245: pat_is(&r->pattern, P23, 2)
+FAIL tests/test_flash.c:246: r->cycles_agreed == 2 && r->cycles_complete == 2
+FAIL tests/test_flash.c:248: r->key_bound && r->key.session_id == KEY.session_id && r->key.instance == KEY.instance && r->key.origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_flash.c:250: r->t_start_ns == s.t0_ns
+FAIL tests/test_flash.c:251: r->t_first_cycle_ns == s.t0_ns + CYC(1)
+FAIL tests/test_flash.c:253: r->t_verdict_ns > s.t0_ns + CYC(2) + 3100 * MS + 2500 * MS
+FAIL tests/test_flash.c:255: r->on.lo == 140 * MS && r->on.hi == 260 * MS
+FAIL tests/test_flash.c:256: r->gap.lo == 240 * MS && r->gap.hi == 360 * MS
+FAIL tests/test_flash.c:257: r->group_gap.lo == 1140 * MS && r->group_gap.hi == 1260 * MS
+FAIL tests/test_flash.c:258: r->cycle_gap.lo == 2940 * MS && r->cycle_gap.hi == 3060 * MS
+FAIL tests/test_flash.c:259: r->quality.flags == 0 && r->quality.origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_flash.c:263: feed(&f, NULL, cut, n) == 0
+FAIL tests/test_flash.c:269: oc_flash_push(&f, &KEY, &nack) == 0
+FAIL tests/test_flash.c:270: oc_flash_tick(&f, s.t0_ns + 1000000 * MS) == 0
+== test_pattern_shapes
+FAIL tests/test_flash.c:287: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:288: pat_is(&r.pattern, cases[k].g, cases[k].ng)
+FAIL tests/test_flash.c:287: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:288: pat_is(&r.pattern, cases[k].g, cases[k].ng)
+FAIL tests/test_flash.c:287: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:288: pat_is(&r.pattern, cases[k].g, cases[k].ng)
+FAIL tests/test_flash.c:287: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:288: pat_is(&r.pattern, cases[k].g, cases[k].ng)
+FAIL tests/test_flash.c:287: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:288: pat_is(&r.pattern, cases[k].g, cases[k].ng)
+== test_limits_exceeded
+FAIL tests/test_flash.c:303: r.anomalies[OC_FA_TOO_MANY_FLASHES] >= 3
+FAIL tests/test_flash.c:311: r.anomalies[OC_FA_TOO_MANY_GROUPS] >= 3
+== test_phase_offsets
+  offset 0 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 290 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 580 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 870 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 1160 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 1450 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 1740 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 2030 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 2320 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 2610 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 2900 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 3190 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 3480 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 3770 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 4060 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 4350 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 4640 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 4930 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 5220 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 5510 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 5800 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+  offset 6090 ms: verdict 0 reason 0
+FAIL tests/test_flash.c:327: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:328: pat_is(&r.pattern, P23, 2)
+== test_partial_first_cycle_never_counts
+FAIL tests/test_flash.c:341: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:342: feed(&f, NULL, 0, n) == 0
+FAIL tests/test_flash.c:343: oc_flash_result(&f)->verdict == OC_FLASH_PENDING
+FAIL tests/test_flash.c:344: oc_flash_result(&f)->cycles_complete == 1
+FAIL tests/test_flash.c:345: oc_flash_tick(&f, s.t0_ns + c.capture_max_ns) == 0
+FAIL tests/test_flash.c:347: r->verdict == OC_FLASH_REJECTED
+FAIL tests/test_flash.c:348: r->reason == OC_FR_TIMEOUT_NO_AGREEMENT
+FAIL tests/test_flash.c:349: pat_is(&r->pattern, P23, 2)
+== test_noise_jitter_ambient
+FAIL tests/test_flash.c:364: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:365: pat_is(&r.pattern, P23, 2)
+== test_uncertainty_boundaries
+FAIL tests/test_flash.c:388: r.verdict == OC_FLASH_CANDIDATE && pat_is(&r.pattern, P23, 2)
+FAIL tests/test_flash.c:391: r.anomalies[OC_FA_GAP_AMBIGUOUS] > 0
+FAIL tests/test_flash.c:395: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:398: r.anomalies[OC_FA_PULSE_AMBIGUOUS] > 0
+FAIL tests/test_flash.c:402: r.anomalies[OC_FA_GAP_AMBIGUOUS] > 0
+FAIL tests/test_flash.c:405: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:412: r.anomalies[OC_FA_GAP_AMBIGUOUS] > 0
+FAIL tests/test_flash.c:414: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:418: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:421: r.anomalies[OC_FA_OVERLONG_CYCLE_GAP] > 0
+FAIL tests/test_flash.c:422: r.reason == OC_FR_TIMEOUT_NO_AGREEMENT || r.verdict == OC_FLASH_PENDING
+FAIL tests/test_flash.c:427: r.anomalies[OC_FA_PULSE_RANGE] > 0
+== test_conflict
+FAIL tests/test_flash.c:453: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_CONFLICT
+FAIL tests/test_flash.c:454: pat_is(&r.pattern, P23, 2)
+FAIL tests/test_flash.c:455: pat_is(&r.conflict, p24, 2)
+FAIL tests/test_flash.c:456: r.cycles_complete == 2
+FAIL tests/test_flash.c:463: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_CONFLICT
+FAIL tests/test_flash.c:464: pat_is(&r.conflict, p22, 2)
+FAIL tests/test_flash.c:476: r.anomalies[OC_FA_PULSE_RANGE] + r.anomalies[OC_FA_GAP_AMBIGUOUS] > 0
+FAIL tests/test_flash.c:477: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_CONFLICT
+FAIL tests/test_flash.c:478: pat_is(&r.conflict, p33, 2)
+== test_missing_samples
+FAIL tests/test_flash.c:494: r.verdict == OC_FLASH_REJECTED
+FAIL tests/test_flash.c:495: r.reason == OC_FR_DISCONTINUITY && r.brk == OC_PULSE_BRK_SEQ
+FAIL tests/test_flash.c:494: r.verdict == OC_FLASH_REJECTED
+FAIL tests/test_flash.c:495: r.reason == OC_FR_DISCONTINUITY && r.brk == OC_PULSE_BRK_SEQ
+FAIL tests/test_flash.c:494: r.verdict == OC_FLASH_REJECTED
+FAIL tests/test_flash.c:495: r.reason == OC_FR_DISCONTINUITY && r.brk == OC_PULSE_BRK_SEQ
+FAIL tests/test_flash.c:505: r.reason == OC_FR_DISCONTINUITY && r.brk == OC_PULSE_BRK_TS_GAP
+== test_invalid_statuses
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+FAIL tests/test_flash.c:527: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_DISCONTINUITY
+FAIL tests/test_flash.c:528: r.brk == cases[k].brk
+== test_identity
+FAIL tests/test_flash.c:555: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_IDENTITY_CHANGED
+FAIL tests/test_flash.c:556: r.key.instance == KEY.instance && r.key.origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_flash.c:555: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_IDENTITY_CHANGED
+FAIL tests/test_flash.c:556: r.key.instance == KEY.instance && r.key.origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_flash.c:555: r.verdict == OC_FLASH_REJECTED && r.reason == OC_FR_IDENTITY_CHANGED
+FAIL tests/test_flash.c:556: r.key.instance == KEY.instance && r.key.origin == OC_ORIGIN_SIMULATED
+== test_initial_binding_is_not_a_change
+FAIL tests/test_flash.c:577: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:578: feed(&f, keys, 0, i) == 0
+FAIL tests/test_flash.c:579: oc_flash_begin(&f, buf[i].t_mono_ns) == 0
+FAIL tests/test_flash.c:580: feed(&f, keys, i, n) == 0
+FAIL tests/test_flash.c:582: r->verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:583: r->key.instance == 9
+FAIL tests/test_flash.c:584: pat_is(&r->pattern, P23, 2)
+== test_undersampling_runtime
+FAIL tests/test_flash.c:596: oc_flash_cfg_check(&c) == 0
+FAIL tests/test_flash.c:607: r.anomalies[OC_FA_UNDERSAMPLED_ON] > 0
+FAIL tests/test_flash.c:614: r.anomalies[OC_FA_UNDERSAMPLED_DARK] > 0
+== test_aliasing_limitation_pinned
+FAIL tests/test_flash.c:641: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:642: pat_is(&r.pattern, p22, 2)
+== test_timeouts
+FAIL tests/test_flash.c:654: oc_flash_init(&f, &c, 1000 * MS) == 0
+FAIL tests/test_flash.c:655: oc_flash_tick(&f, 1000 * MS + c.capture_max_ns - 1) == 0
+FAIL tests/test_flash.c:656: oc_flash_result(&f)->verdict == OC_FLASH_PENDING
+FAIL tests/test_flash.c:657: oc_flash_tick(&f, 1000 * MS + c.capture_max_ns) == 0
+FAIL tests/test_flash.c:659: r->verdict == OC_FLASH_REJECTED && r->reason == OC_FR_TIMEOUT_NO_SIGNAL
+FAIL tests/test_flash.c:660: r->t_verdict_ns == 1000 * MS + c.capture_max_ns
+FAIL tests/test_flash.c:662: r->quality.flags & OC_PQ_NO_STREAM
+FAIL tests/test_flash.c:670: rr.verdict == OC_FLASH_REJECTED && rr.reason == OC_FR_TIMEOUT_NO_SIGNAL
+FAIL tests/test_flash.c:671: rr.t_verdict_ns >= s.t0_ns + 10000 * MS && rr.t_verdict_ns < s.t0_ns + 10040 * MS
+FAIL tests/test_flash.c:678: rr.reason == OC_FR_TIMEOUT_NO_BOUNDARY && rr.pulses_seen > 0
+FAIL tests/test_flash.c:684: rr.reason == OC_FR_TIMEOUT_INCOMPLETE && rr.cycles_complete == 0
+== test_tick_never_establishes_darkness
+FAIL tests/test_flash.c:697: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:698: feed(&f, NULL, 0, cut) == 0
+FAIL tests/test_flash.c:699: oc_flash_phase(&f) == OC_FP_IN_CYCLE
+FAIL tests/test_flash.c:704: oc_flash_result(&f)->verdict == OC_FLASH_PENDING
+FAIL tests/test_flash.c:705: oc_flash_tick(&f, s.t0_ns + c.capture_max_ns) == 0
+FAIL tests/test_flash.c:706: oc_flash_result(&f)->reason == OC_FR_TIMEOUT_INCOMPLETE
+== test_new_attempt_after_verdict
+FAIL tests/test_flash.c:716: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:718: feed(&f, NULL, 0, cut) == 0
+FAIL tests/test_flash.c:719: oc_flash_result(&f)->verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:720: oc_flash_begin(&f, buf[cut].t_mono_ns) == 0
+FAIL tests/test_flash.c:721: oc_flash_result(&f)->verdict == OC_FLASH_PENDING
+FAIL tests/test_flash.c:722: oc_flash_phase(&f) == OC_FP_SEEK
+FAIL tests/test_flash.c:723: feed(&f, NULL, cut, n) == 0
+FAIL tests/test_flash.c:725: r->verdict == OC_FLASH_CANDIDATE && pat_is(&r->pattern, P23, 2)
+FAIL tests/test_flash.c:726: r->t_start_ns == buf[cut].t_mono_ns
+== test_provenance
+FAIL tests/test_flash.c:745: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:746: r.key.origin == origins[k] && r.quality.origin == origins[k]
+FAIL tests/test_flash.c:745: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:746: r.key.origin == origins[k] && r.quality.origin == origins[k]
+FAIL tests/test_flash.c:745: r.verdict == OC_FLASH_CANDIDATE
+FAIL tests/test_flash.c:746: r.key.origin == origins[k] && r.quality.origin == origins[k]
+== test_quality_low_contrast
+FAIL tests/test_flash.c:760: oc_flash_init(&f, &c, s.t0_ns) == 0
+FAIL tests/test_flash.c:761: feed(&f, NULL, 0, n) == 0
+FAIL tests/test_flash.c:763: r->verdict == OC_FLASH_REJECTED && r->reason == OC_FR_TIMEOUT_NO_SIGNAL
+FAIL tests/test_flash.c:764: r->quality.flags & OC_PQ_CONTRAST_LOW
+FAIL tests/test_flash.c:766: oc_flash_quality(&f, &q) == 0
+FAIL tests/test_flash.c:767: q.flags & OC_PQ_CONTRAST_LOW
+FAIL tests/test_flash.c:768: oc_flash_quality(NULL, &q) == -EINVAL
+FAIL tests/test_flash.c:769: oc_flash_quality(&f, NULL) == -EINVAL
+== test_precedence
+FAIL tests/test_flash.c:787: r.reason == OC_FR_DISCONTINUITY && r.brk == OC_PULSE_BRK_TS_GAP
+FAIL tests/test_flash.c:788: r.cycles_complete == 1
+FAIL tests/test_flash.c:794: oc_flash_init(&f, &c2, s.t0_ns) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:797: oc_flash_push(&f, &KEY, &buf[k]) == 0
+FAIL tests/test_flash.c:808: r.reason == OC_FR_IDENTITY_CHANGED
+== test_determinism
+FAIL tests/test_flash.c:821: a.verdict == OC_FLASH_CANDIDATE
+== test_memory_bounded
+  sizeof(struct oc_flash) = 864
+test_flash: 1498 FAILED
+make: *** [Makefile:125: test-optic] Error 1
+exit=2

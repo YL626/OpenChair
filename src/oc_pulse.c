@@ -356,6 +356,8 @@ static void process_output(struct oc_pulse *p, struct oc_pulse_out *o,
     p->st.outputs++;
     o->has_output = true;
     o->t_ns = t;
+    o->t_w0_ns = w0;
+    o->t_w2_ns = w2;
     o->value = x;
     p->last_x = x;
 

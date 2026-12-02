@@ -235,6 +235,9 @@ struct oc_pulse_out {
     uint8_t brk;          /* enum oc_pulse_break when OC_PEV_BREAK */
     bool has_output;      /* the filter produced an output for this sample */
     uint64_t t_ns;        /* that output's timestamp (middle sample) */
+    uint64_t t_w0_ns;     /* oldest raw sample time in that output's window */
+    uint64_t t_w2_ns;     /* newest raw sample time in that output's window
+                           * (w0 == t == w2 without median3) */
     int32_t value;        /* that output's filtered value */
     uint8_t state;        /* enum oc_pulse_state after this sample */
     uint8_t level;        /* enum oc_pulse_level after this sample */

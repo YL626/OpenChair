@@ -45,7 +45,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_backoff $(PLAIN)/test_role_args $(PLAIN)/test_multiproc \
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
-		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair test-store
+		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair test-store test-optic
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -69,7 +69,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair asan-store
+		$(ASAN)/openchair asan-store asan-optic
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -91,7 +91,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 
 
 
-memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store
+memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic
 	@command -v valgrind >/dev/null || { echo "memcheck: valgrind not installed" >&2; exit 1; }
 	valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,possible \
 		--trace-children=yes --log-file=$(BUILD)/valgrind-%p.log ./$(PLAIN)/test_smoke
@@ -115,10 +115,9 @@ memcheck-store: $(addprefix $(PLAIN)/,$(STORE_TESTS))
 	[ $$verr -eq 0 ] && [ $$tfail -eq 0 ]
 
 # S5 optical analysis tests (pure logic, deterministic SYNTHETIC samples only;
-# no hardware, sockets or files). Not yet part of test/asan/memcheck: they are
-# added there when S5 is complete.
+# no hardware, sockets or files). Also run by test, asan and memcheck.
 .PHONY: test-optic asan-optic memcheck-optic
-OPTIC_TESTS := test_pulse
+OPTIC_TESTS := test_pulse test_flash
 $(addprefix $(PLAIN)/,$(OPTIC_TESTS)) $(addprefix $(ASAN)/,$(OPTIC_TESTS)): $(TEST)/optic_synth.h
 
 test-optic: $(addprefix $(PLAIN)/,$(OPTIC_TESTS))
