@@ -78,9 +78,28 @@ Mechanisms **E** (multi-process isolation and supervision) and **D** (custom cra
     └── REFLECTION.md
 ```
 
+### Deployment and the soak (S10.4, #43/#45; DRAFT, not yet performed on the Pi)
+
+Nothing below has been run on the Raspberry Pi yet. Hardware access (I2C, PiTFT, GPIO buttons) is verified on the device first; this procedure deliberately does not guess device overlays, pin mappings or group memberships.
+
+1. **Clean Pi.** Raspberry Pi OS (Lite, 64-bit preferred), `sudo apt install build-essential git` (gcc, make; `python3` and `flock` are part of the base system: check `python3 --version` (>= 3.9 for pidfd) and `flock --version`). Enable I2C (`sudo raspi-config` > Interface Options > I2C) and **verify** the devices before going further: `ls -l /dev/i2c-1`, then `make probe` / `make probe-light` (docs/vl6180x.md, docs/light_probe.md).
+2. **Build.** Clone to `/opt/openchair`, check out the approved final commit, `make release`. `build/release/plain/BUILDINFO` must show `dirty=0`.
+3. **Configure.** `sudo cp deploy/openchair.env.example /etc/openchair/openchair.env` and adjust (paths are absolute; `OC_INPUT=live`; the UI lines only once the physical UI is verified). Create the service user `openchair` (`sudo useradd --system --home /var/lib/openchair openchair`) and give it access to the device nodes you verified in step 1.
+4. **Ordinary operation (systemd).** `sudo cp deploy/openchair.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now openchair`. systemd only starts our supervisor, restarts the supervisor itself, and asks it to stop (`KillMode=mixed`: SIGTERM to the supervisor, which stops its children in order). The supervisor restarts the hub and readers. The service has no network dependency. Logs: `/var/log/openchair/fallback.log*` and `journalctl -u openchair`.
+5. **Soak.** Stop the service first (`sudo systemctl stop openchair`); the launcher's instance lock (`OC_LOCK`) refuses a second instance anyway. Measure the storage rate with a rehearsal, then start the graded run as the service user:
+   ```
+   sudo -u openchair python3 tools/soak/ocsoak.py start --env /etc/openchair/openchair.env \
+        --run-dir /var/lib/openchair/soak/rehearsal-1 --rehearsal                 # 1 h, 4 faults
+   make soakcheck RUN=/var/lib/openchair/soak/rehearsal-1                         # evidence_bytes_per_hour
+   sudo systemd-run --unit=openchair-soak --uid=openchair --gid=openchair -p KillMode=process --collect \
+        python3 /opt/openchair/tools/soak/ocsoak.py start --env /etc/openchair/openchair.env \
+        --run-dir /var/lib/openchair/soak/graded-1 --graded --expected-bytes-per-hour <measured>
+   ```
+   `KillMode=process` matters: if the runner exits, systemd must not kill the supervisor it launched. (Alternatively start the runner under `setsid nohup`; it ignores SIGHUP and the supervisor runs in its own session either way.) A graded run refuses SIMULATED input, an unidentified or dirty build, a changed schedule, a missing storage rate and, unless explicitly approved, a headless UI. If the runner itself is interrupted: `ocsoak.py resume RUN` (same boot only; the verdict then reports the run INCOMPLETE because the supervisor's exit status can no longer be observed). Abort: `ocsoak.py stop RUN`. Verdict: `make soakcheck RUN=...`. Details and pass/fail criteria: `tools/soak/README.md`.
+
 ## Build and test
 
-The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The single executable, `openchair`, offers `--version` / `--help` and the `--role` processes described below. It is not yet the application: there is no supervisor, analysis or UI, and it produces no diagnoses.
+The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation; the Raspberry Pi deployment procedure (above) is a draft not yet performed on the device. The single executable, `openchair`, offers `--version` / `--help` and the `--role` processes described below. It is not yet the application: there is no supervisor, analysis or UI, and it produces no diagnoses.
 
 | Target | Behavior |
 |--------|----------|
@@ -117,7 +136,11 @@ The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation
 | `make test-supervisor` / `asan-supervisor` / `memcheck-supervisor` | S4 slices 4C/4D: `openchair --role supervisor` end to end: authorized startup sequence, both SIMULATED streams into the hub and `oc_store` (capture PASS), startup-failure paths with a fake child, teardown. Since S4.5B: reader crash, hang (SIGSTOP), control-EOF and startup-failure recovery, restart storm to EXHAUSTED, delayed termination (KILL_PENDING via the test-only `openchair_killseam`), deferral while the hub is unavailable, stale-instance rejection, shutdown without restart. Since S4.5C: hub crash, hang, control-EOF, startup-failure and KILL_PENDING recovery, re-authorization of surviving readers (fresh auth_seq, matching ACK; NOT_READY reconnects), refused/unacknowledged authorization charged to the hub, simultaneous hub and reader failure, hub recovery with a reader EXHAUSTED, storage recovery with a second capture readback, shutdown during hub recovery. Since S4.5D: claims reconciled from heartbeat level state when hub events are lost (SOURCE_DOWN, FIRST_SAMPLE, SOURCE_VALID, STORE_RECOVER, STORE_FAIL), no resurrection of retired instances, critical evidence preserved under a routine log flood, sustained invalid traffic treated as one protocol failure, drain fairness under a flood. Since S4.6: orderly shutdown (SHUTDOWN with bounded grace, readers before the hub, SIGKILL escalation for stopped or unresponsive children, a second signal skips the grace, KILL_PENDING reported as an incomplete shutdown with exit 4), children exit when the supervisor dies (control EOF, parent-death signal), and every run's process group is cleaned up even when the test is interrupted. No hardware. Part of `make test` / `make asan`. |
 | `make test-recovery` / `asan-recovery` / `memcheck-recovery` | S4 slice 5A: the supervisor's per-child recovery policy (pure state machine with deterministic timestamps: startup grace, 3-missed-heartbeat hang, 1-30 s backoff, 5-failures-in-10-minutes budget, KILL_PENDING). Not yet wired into the supervisor. Part of `make test` / `make asan`. |
 | `make clean` | Removes `build/`. |
-| `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
+| `make release` | S10.4: builds the deployed binary from scratch in its own tree (`build/release/plain/openchair`, the tested plain flags; development trees untouched) and writes `BUILDINFO` next to it (commit, dirty flag, compiler, flags, binary SHA-256). |
+| `make test-soaktools` | S10.4 Python unit tests of the soak runner and verdict (`tools/soak/`): synthetic run directories, log collection under rotation, schedule state, build identity, disk decisions, launcher and runner locks. |
+| `make soak-smoke` | S10.4 short **SIMULATED** process-level smoke test (about 3 min): two real short rehearsals, concurrent launch refused, runner killed and resumed. Exercises the tooling only; never soak evidence. |
+| `make soakcheck RUN=dir` | S10.4: offline soak verdict over a run directory (writes `RUN/derived/` only). Rehearsals and SIMULATED runs are reported as `REHEARSAL-...` and never as a graded pass. |
+| `make run` | **Not available.** Prints a message and exits nonzero. |
 | `make deploy` | Does not exist. |
 
 ### Role processes (SIMULATED by default; LIVE since M3-B, host-tested only)

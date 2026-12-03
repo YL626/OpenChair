@@ -534,17 +534,22 @@ Clean (removes build artifacts):
 
     make clean
 
-Unavailable targets (exit nonzero with a NOT AVAILABLE message; never
+Unavailable target (exits nonzero with a NOT AVAILABLE message; never
 
-treat them as verification):
+treat it as verification):
 
     make run
 
-    make soakcheck
+Soak and deployment tooling (S10.4; host-tested, SIMULATED only; nothing
+run on the Pi):
 
-Deploy is not implemented (no such target exists; planned only):
+    make release                 clean build in build/release + BUILDINFO
+    make test-soaktools          deterministic soak runner/verdict tests
+    make soak-smoke              ~3 min SIMULATED process smoke test
+    make soakcheck RUN=<dir>     offline verdict (rehearsals never pass as graded)
 
-    make deploy PI=<pi-host>
+Deployment uses deploy/ (launcher with instance lock, env, systemd unit);
+there is no `make deploy` target. Procedure: README.md, tools/soak/README.md.
 
 A change is DONE only when the applicable build/tests pass and the
 
@@ -864,8 +869,10 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
 
 - PHASE: application stages S1-S9 and integration/evaluation slices S10.1-S10.3
   are complete HOST-SIDE (SIMULATED only; nothing hardware-verified). No new
-  application features. Next slice when authorized: S10.4 (deployment, soak
-  automation, verdict tooling). Not started.
+  application features. S10.4 (deployment, soak runner, verdict; section 29)
+  is IMPLEMENTED HOST-SIDE and awaiting review (uncommitted at the stop
+  point); the one-hour SIMULATED rehearsal needs approval of its report. The
+  graded 48 h soak waits for the final integration acceptance gate (E).
 
 - Dependencies:
   - #32 (Kacper, VL6180X + oc_position) MERGED into main at b01ebb5 (PR head

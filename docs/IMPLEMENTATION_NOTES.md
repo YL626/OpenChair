@@ -2091,3 +2091,29 @@ No issue was found in descriptor ownership and UI isolation, bounded stale-input
 - Existing tests changed only where the interface changed (C1 `test_target_rows` builds trials instead of summaries, same assertions; C3 key index and gap entry gain the session; C4 injector tests use a fake pidfd instead of `kill=`).
 
 **Deferred (recorded, not run).** `asan-ui`, `asan-ui-mp`, `memcheck-supervisor-sui` for the S10.3 hub changes (R8), and the full `memcheck-supervisor`: batched to the integration milestone (acceptance gate C). No mutation campaign for C1-C5 (targeted fail-first tests only).
+
+
+## 29. S10.4: deployment, soak runner and verdict (#43, #45; host-tested, SIMULATED)
+
+**Scope.** Tooling and deployment files only; no application code changed. Decisions (approved 2026-12-02): the soak runner launches the supervisor directly; systemd is for ordinary deployment only; the graded schedule includes a hub SIGKILL; external `/proc` monitoring is sufficient for supervisor RSS (no new C logging); host rehearsals may run headless, the graded soak uses the integrated physical UI unless a deviation is approved and documented.
+
+**Files.** `deploy/openchair-run.sh` (single launcher: validation, directories, instance `flock` inherited by the exec'd supervisor, no `--lifetime-ms`), `deploy/openchair.env.example`, `deploy/openchair.service` (minimal; `KillMode=mixed`, `Restart=on-failure`, exit 75/2 not restarted, no network dependency, hardware groups left to verification), `tools/soak/ocsoak.py`, `tools/soak/soak_verdict.py`, `tools/soak/buildinfo.sh`, `tools/soak/smoke.py`, `tools/soak/tests/`, `tools/soak/README.md` (procedure, evidence layout, criteria), Makefile targets `release`, `test-soaktools`, `soak-smoke`, `soakcheck RUN=` (replaces the NOT AVAILABLE placeholder), README deployment section (draft, not performed on the Pi), DESIGN.md section 4 correction (the fallback log rotates 4 x 4 MiB; the runner, not the log, keeps everything).
+
+**Key rules** (full text in `tools/soak/README.md`):
+- Graded duration = fallback-log `STARTUP_COMPLETE` -> `SUPERVISOR_STOPPING` on CLOCK_MONOTONIC of one boot; planned stop 48 h 30 min after `STARTUP_COMPLETE`; pass needs >= 48 h. The supervisor's 24 h `--lifetime-ms` maximum is never used.
+- Faults (graded): 8 h light SIGKILL, 20 h distance SIGKILL, 32 h light SIGSTOP, 40 h hub SIGKILL; pidfd with verified identity; `ATTEMPT` fsynced before each injection, never repeated; postponement (system not complete or settling) and skipping recorded.
+- Evidence: stdout/stderr appended directly to files by the supervisor; fallback-log inodes hard-linked every 5 s (same filesystem checked; one link per inode; link-by-name cannot attach a wrong file); a missed rotation is detected as a sequence gap (INCOMPLETE), not prevented; `SHA256SUMS` written once at finalization; derived output only in `derived/`.
+- Resume: same boot ID and supervisor PID + starttime only; never relaunches; one runner per run (`runner.lock`); a recorded STOP is never re-sent; the exit status after a resume is recorded as unavailable and the verdict is INCOMPLETE.
+- Concurrency: the launcher's instance lock (`OC_LOCK`) refuses a second instance (systemd or soak) on the same store with exit 75.
+- Build identity: `make release` builds from scratch into `build/release/` and writes `BUILDINFO` (commit, dirty flag from the tree state before and after the build including untracked sources, compiler, flags, binary SHA-256); a graded run refuses a missing, dirty, stale (hash mismatch) or other-commit build.
+- Disk guard: start needs `reserve + 2 x measured rate x duration`; every 60 s run-dir + store consumption, hourly growth and free space; warnings for projection shortfall and 10x rate spikes; below the reserve an orderly stop (FAIL). Mitigation, not a guarantee against ENOSPC.
+- Verdict classes: course (3.4/12), project (ours), performance (warnings only); FAIL > INCOMPLETE > REVIEW > PASS; heartbeat and monitor coverage include both ends; rehearsals and non-LIVE runs are `REHEARSAL-...` only.
+
+**Defects found while building it (fixed before the final runs).**
+- Unit tests: `plan()` validated `OC_INPUT` as a path; `write_once` could replace an existing file through `rename` (now `link`, which fails with EEXIST).
+- First smoke run (`smoke-1`, preserved): `cumulative_counts` FAILED on a real log because the hub's heartbeat `c4` is a status-bit level (include/oc_ctl_msg.h), not a count; the verdict now exempts it (test `test_hub_status_bits_may_drop`). The same run showed a smoke-script bug (collector records carry no `boot_id`).
+- The storage rate was 0 for short runs (disk records only every 5 min); a `DISK_FINAL` record at finalization now gives the measured rate.
+
+**Verification on the final code** (raw output in `YL626/evidence/s10-4-soak/`): `make test-soaktools`, `make test-evaltools`, `make soak-smoke` (final run `smoke-3`), `make release` (BUILDINFO, `dirty=1` correctly reported for the uncommitted tree), `sh -n` of the shell scripts. No C code changed in S10.4, so no C suites were run for it.
+
+**Not done / hardware-dependent.** No one-hour rehearsal (needs approval of this report). Nothing installed or run on the Pi: pidfd support, `flock`, `systemd-run`, the service user's device permissions, SD-card write rate and latency, the LIVE storage rate, network-down operation and the physical UI configuration are unverified. The graded soak waits for acceptance gate E.

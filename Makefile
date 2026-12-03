@@ -46,7 +46,7 @@ VALGRIND_SCALE := 8
 ASAN_ENV := ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 \
 	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 
-.PHONY: all test asan memcheck run soakcheck clean test-store asan-store memcheck-store \
+.PHONY: all test asan memcheck run soakcheck release test-soaktools soak-smoke clean test-store asan-store memcheck-store \
 	test-roles asan-roles test-multiproc asan-multiproc memcheck-multiproc \
 	test-stress asan-stress test-live asan-live probe-light memcheck-live test-capture asan-capture memcheck-capture test-m3a asan-m3a memcheck-m3a
 .DEFAULT_GOAL := all
@@ -610,8 +610,34 @@ $(PLAIN)/test_ctl_chan $(ASAN)/test_ctl_chan: LDWRAP := -Wl,--wrap=recvmsg,--wra
 run:
 	@echo "NOT AVAILABLE: no application exists yet (only a scaffold CLI)." >&2; exit 1
 
+# S10.4 (#43): offline soak verdict over a run directory written by tools/soak/ocsoak.py.
+# Reads RUN/meta and RUN/raw only; writes RUN/derived. A SIMULATED or rehearsal run can
+# never produce a graded pass.
 soakcheck:
-	@echo "NOT AVAILABLE: no soak test exists; requires live hardware and a real application." >&2; exit 1
+	@test -n "$(RUN)" || { echo "usage: make soakcheck RUN=<run directory>" >&2; exit 2; }
+	python3 tools/soak/soak_verdict.py "$(RUN)"
+
+# S10.4: reproducible deployed binary. Builds from scratch in its own tree
+# (build/release/plain/openchair, the tested CFLAGS_PLAIN configuration; the
+# development trees are untouched) and writes BUILDINFO next to it: commit, dirty
+# flag, compiler, flags, binary hash.
+RELEASE_TREE := $(BUILD)/release
+release:
+	@rm -rf $(RELEASE_TREE)
+	@before=$$(sh tools/soak/buildinfo.sh --state) && \
+	$(MAKE) --no-print-directory BUILD=$(RELEASE_TREE) all && \
+	sh tools/soak/buildinfo.sh $(RELEASE_TREE)/plain/openchair "$(CC)" "$(CFLAGS_PLAIN)" "$$before" \
+		> $(RELEASE_TREE)/plain/BUILDINFO.tmp && \
+	mv $(RELEASE_TREE)/plain/BUILDINFO.tmp $(RELEASE_TREE)/plain/BUILDINFO && \
+	cat $(RELEASE_TREE)/plain/BUILDINFO
+
+# S10.4 soak tooling: deterministic unit tests, and a short SIMULATED process-level
+# smoke test (about 3 minutes; runner kill and resume, concurrent-launch refusal).
+test-soaktools:
+	python3 -m unittest discover -s tools/soak/tests -t tools/soak -v
+
+soak-smoke: $(PLAIN)/openchair
+	python3 tools/soak/smoke.py --exe $(abspath $(PLAIN)/openchair)
 
 clean:
 	rm -rf $(BUILD)
