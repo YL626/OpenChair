@@ -82,5 +82,24 @@ class Analysis(unittest.TestCase):
         self.assertEqual((t["status"], t["valid_ms"]), ("NOT_RECOVERED", None))
 
 
+class Resources(unittest.TestCase):
+    """Review F1: a summed CPU figure carries one tick of uncertainty per process."""
+
+    def test_total_cpu_uncertainty_scales_with_the_process_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "monitor.jsonl"), "w") as f:
+                for pid in (11, 12, 13, 14):
+                    for t, ticks in ((0, 0), (50, 2)):
+                        f.write(json.dumps({"type": "proc", "pid": pid, "starttime": 1, "role": "r",
+                                            "mono_ns": t * S, "utime": ticks, "stime": 0, "rss_kib": 1000,
+                                            "threads": 1, "fds": 3}) + "\n")
+            open(os.path.join(d, "pss.jsonl"), "w").close()
+            r = bc.resources(d, 0, 50 * S)
+        tick = 100.0 / bc.ocmon.CLK_TCK / 50
+        self.assertAlmostEqual(r["cpu_tick_resolution_pct"], round(tick, 3))
+        self.assertAlmostEqual(r["cpu_total_uncertainty_pct"], round(4 * tick, 3))
+        self.assertAlmostEqual(r["cpu_pct_total"], round(100.0 * 8 / bc.ocmon.CLK_TCK / 50, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

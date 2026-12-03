@@ -1,0 +1,15 @@
+.....E
+======================================================================
+ERROR: test_total_cpu_uncertainty_scales_with_the_process_count (tests.test_baseline_compare.Resources.test_total_cpu_uncertainty_scales_with_the_process_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-rauld-projects-OpenChair/f248c867-b6bc-4ae4-83b6-dd5905453441/scratchpad/ff/eval/tests/test_baseline_compare.py", line 100, in test_total_cpu_uncertainty_scales_with_the_process_count
+    self.assertAlmostEqual(r["cpu_total_uncertainty_pct"], round(4 * tick, 3))
+                           ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'cpu_total_uncertainty_pct'
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.003s
+
+FAILED (errors=1)
+exit=1

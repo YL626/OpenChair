@@ -547,7 +547,12 @@ static void handle(unsigned src, struct oc_rec_result r, uint64_t t)
         if (NABANDONED < MAX_ABANDONED)
             ABANDONED[NABANDONED++] = w;
         else
-            (void)pthread_detach(w->th);            /* bounded bookkeeping; leaks w (reported) */
+            /* Bounded bookkeeping; leaks w (reported). A detached thread is never
+             * joined, so if it were still inside oc_bq_push at shutdown it could
+             * race oc_bq_destroy (review F6). Unreachable with the injected faults
+             * (a hung worker never pushes and only 16 hangs fit a run); a real
+             * design would have to keep the queue alive past such threads. */
+            (void)pthread_detach(w->th);
         emit("BEV ev=ABANDON src=%s inst=%u abandoned=%u t_ns=%" PRIu64, src_name(src), w->instance, NABANDONED, t);
         handle(src, oc_rec_exited(&S[src].rec, t, w->pseudo_pid), t);
     }

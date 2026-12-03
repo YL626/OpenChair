@@ -119,3 +119,35 @@ make accuracy-eval OUT=<new directory> [ACC_SEED=370]      # seconds
 - **One fixture timing profile.** The fixture's code table only exercises lookup. It says nothing about any real controller's codes.
 - **The positioning thresholds are `[MEASURE]` placeholders** (#32). Results with these values say nothing about physical placement.
 - **The harness drives `oc_dsess` in process.** Reader processes, IPC, the supervisor and the UI are not in the path (they are covered by other suites). Hub delivery is idealised: receive order, monotonic receive times, `gap` reported.
+
+## Review findings and recorded limitations (S10.6 review, 2026-12-03)
+
+**Recorded results**
+- **Two evidence seeds (370, 371):**
+  - 274/274 scored synthetic trials matched their expected outcomes;
+  - 0 incorrect acceptances in 170 expected rejections;
+  - 0 unsafe outputs across 344 synthetic trials (band-edge trials included).
+- **60-seed battery (seeds 100–159, review F2; `YL626/evidence/s10-6-review/battery/`):**
+  - 8218/8220 scored trials as specified;
+  - 0 incorrect acceptances in 5100 expected rejections;
+  - 0 unsafe outputs in 10320 trials;
+  - **2 false rejections in 3120 expected accepts**, both in `timing_within` (2 of 720).
+- **The generator's "within tolerance" rule is not sufficient at the lower edge of the flash-gap band.**
+  - A no-jitter sweep accepts flash gaps from 220 ms and rejects them at 210 ms and below, against a 150 ms band minimum.
+  - The effective minimum is therefore about 65–70 ms above nominal, which is more than the 60 ms margin.
+  - In both failing trials the ±30 ms jitter put dark intervals of 214–217 ms inside cycles, so consecutive cycles could not agree (TIMEOUT_NO_AGREEMENT).
+  - These are genuine false rejections: in-band timing, safely rejected. The harness scored them correctly. The ground truth was **not** retuned to the decoder.
+  - The band-edge sweep covers on time at both edges, the flash-gap maximum and the group-gap minimum. It does not cover the flash-gap minimum or the cycle-gap edges.
+
+**Scoring note (review F4).** Headline accuracy counts any rejection of an expected-rejection trial as correct, whatever its reason. Reason and outcome agreement are reported separately (`rejection_reason_agreement`, `rejection_outcome_agreement`).
+
+**Correction (review F3).** A duplicated result line stays INCONCLUSIVE. Every duplicate line is now kept, and an unsafe line among them counts in `unsafe_outputs_all_trials`. Previously the second line replaced the first, which could hide an unsafe first line (the integrity problem was always reported).
+
+**Limitations carried forward**
+- These are constructed software evaluation scenarios, **not real-world diagnostic accuracy**.
+- The observed timing margins are specific to the synthetic profile and this sampling configuration (20 ms light, 50 ms distance, no sample-time jitter, default pulse and flash parameters).
+- Some optical rejections take about 60 s: the full capture window.
+- Physical emulator scoring is not implemented. It needs a replay input and a definition-policy decision (LED_EMULATOR.md).
+- Synthetic controller definitions must **not** be enabled for LIVE or REPLAYED production input to make evaluation easier.
+- The physical evaluation path must keep the actual acquisition provenance (LIVE samples from real sensors), and must keep emulator measurements apart from wheelchair-controller measurements.
+- **No controller-specific diagnosis has been validated.**

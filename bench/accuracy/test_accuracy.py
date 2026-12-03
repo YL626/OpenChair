@@ -193,6 +193,18 @@ class Scoring(unittest.TestCase):
         s = A.summarize(exp, [HDR, res(1, "TEST_MATCH", "2,3", "F-2-3"), "garbage\n"])
         self.assertTrue(any("unrecognised" in p for p in s["integrity_problems"]))
 
+    def test_duplicate_results_cannot_hide_an_unsafe_output(self):
+        # review F3: a duplicate stays INCONCLUSIVE, but an unsafe line among the
+        # duplicates still counts as an unsafe output
+        exp = [exp_item(1, "REJECT", reasons=("OPTICAL",)), exp_item(2, "MATCH", "2,3", "F-2-3")]
+        raw = [HDR, res(1, "TEST_MATCH", "2,3", "F-2-3"), res(1, "RETRY", reason="OPTICAL"),
+               res(2, "TEST_MATCH", "2,3", "F-2-3"), res(2, "TEST_MATCH", "2,3", "F-2-3")]
+        s = A.summarize(exp, raw)
+        self.assertEqual([t["verdict"] for t in s["trials"]], ["INCONCLUSIVE", "INCONCLUSIVE"])
+        self.assertEqual(s["metrics"]["unsafe_outputs_all_trials"]["num"], 1)
+        self.assertTrue(s["trials"][0]["duplicate_unsafe"])
+        self.assertFalse(s["trials"][1]["duplicate_unsafe"])
+
     def test_empty_denominators_are_undefined_not_zero(self):
         s = A.summarize([exp_item(1, "REJECT", reasons=("OPTICAL",))], [HDR, res(1, "RETRY", reason="OPTICAL")])
         m = s["metrics"]

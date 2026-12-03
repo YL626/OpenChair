@@ -336,7 +336,9 @@ def parse_raw(raw_lines, n_scenarios):
                 continue
             if tid in res:
                 problems.append(f"duplicate result for trial {tid}")
-                res[tid] = {"_kind": "DUP"}
+                prev = res[tid]
+                lines = prev["dups"] if prev["_kind"] == "DUP" else [prev]
+                res[tid] = {"_kind": "DUP", "dups": lines + [d]}      # every line kept (review F3)
                 continue
             res[tid] = d
         elif ln.strip():
@@ -373,6 +375,7 @@ def observed_class(d):
 
 PATTERN_CLASSES = ("MATCH", "UNKNOWN", "INTEGRITY")
 INCONCLUSIVE = ("NO_RESULT", "OTHER", "HARNESS_ERROR", "MISSING", "DUPLICATE")
+UNSAFE_VERDICTS = ("WRONG_PATTERN", "INCORRECT_ACCEPTANCE", "LOOKUP_ERROR")
 
 
 def score(exp, d):
@@ -455,13 +458,17 @@ def summarize(expected, raw_lines):
         t = {"id": e["id"], "family": e["family"], "signal": e["signal"], "position": e["position"],
              "expected": e["expected"], "observed_class": oc, "verdict": verdict,
              "observed": {k: v for k, v in (d or {}).items() if not k.startswith("_")}}
+        # a duplicate is inconclusive, but an unsafe line among the duplicates is still unsafe
+        t["duplicate_unsafe"] = bool(d and d["_kind"] == "DUP" and any(
+            score(e["expected"], x)[1] in UNSAFE_VERDICTS or observed_class(x) == "INTEGRITY"
+            for x in d["dups"]))
         if verdict == "CORRECT_REJECTION":
             t["reason_agrees"] = d.get("fusion_reason") in e["expected"]["reasons"]
             t["outcome_agrees"] = d.get("outcome") in e["expected"]["outcomes"]
         trials.append(t)
     edge = [t for t in trials if t["expected"]["class"] == "EDGE"]
-    unsafe = [t for t in trials if t["verdict"] in ("WRONG_PATTERN", "INCORRECT_ACCEPTANCE", "LOOKUP_ERROR")
-              or t["observed_class"] == "INTEGRITY"]
+    unsafe = [t for t in trials if t["verdict"] in UNSAFE_VERDICTS or t["observed_class"] == "INTEGRITY"
+              or t["duplicate_unsafe"]]
     all_trials = trials
     trials = [t for t in trials if t["expected"]["class"] != "EDGE"]     # determinate expectations
     n = len(trials)

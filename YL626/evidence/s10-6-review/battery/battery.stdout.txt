@@ -1,0 +1,21 @@
+{
+ "seeds": 60,
+ "accuracy.num": 8218,
+ "accuracy.den": 8220,
+ "incorrect_acceptance_rate.num": 0,
+ "incorrect_acceptance_rate.den": 5100,
+ "false_rejection_rate.num": 2,
+ "false_rejection_rate.den": 3120,
+ "wrong_pattern_rate.num": 0,
+ "wrong_pattern_rate.den": 3120,
+ "lookup_error_rate.num": 0,
+ "lookup_error_rate.den": 3120,
+ "inconclusive_rate.num": 0,
+ "inconclusive_rate.den": 8220,
+ "unsafe_outputs_all_trials.num": 0,
+ "unsafe_outputs_all_trials.den": 10320,
+ "integrity_problems": 0,
+ "timing_within.den": 720
+}
+seed 142 {'id': 24, 'family': 'timing_within', 'expected': 'MATCH', 'expected_pattern': '5', 'observed_class': 'REJECT', 'verdict': 'FALSE_REJECTION', 'outcome': 'RETRY', 'pattern': '-', 'fusion_reason': 'OPTICAL', 'flash_reason': 'TIMEOUT_NO_AGREEMENT'}
+seed 157 {'id': 22, 'family': 'timing_within', 'expected': 'UNKNOWN', 'expected_pattern': '4', 'observed_class': 'REJECT', 'verdict': 'FALSE_REJECTION', 'outcome': 'RETRY', 'pattern': '-', 'fusion_reason': 'OPTICAL', 'flash_reason': 'TIMEOUT_NO_AGREEMENT'}

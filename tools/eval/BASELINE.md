@@ -82,6 +82,8 @@ make baseline-compare OUT=<new directory>      # about 15 minutes
 ## Carried forward to the final evaluation (S10.5 acceptance, 2026-12-02)
 
 - **Scope of the current results.** Host-only, SIMULATED, idle CPU. Five isolated trials per fault type are preliminary demonstrations, not distributions.
+- **CPU resolution (review F1).** A summed CPU figure is uncertain by up to one 100 Hz tick per process. In the 54 s demonstration that is ±0.074 % for MP (4 processes) and ±0.019 % for BL, so the observed 0.41 % against 0.33 % does NOT resolve a CPU difference. `baseline_compare.py` now reports `cpu_total_uncertainty_pct`. The final comparison needs longer or repeated windows.
+- **Unaffected-source continuity (review F5).** "Never interrupted" means no distance-instance or hub change, and no gap between consecutive 1 s SAMPLAT intervals. A gap inside one interval is not visible to that check.
 - **Memory.** Summed RSS double-counts shared pages. Use PSS and private memory on the Pi where available.
 - **Abandoned threads.** Under repeated hangs they may accumulate resources (stack, backend) until they return. No resource growth has been quantified, and none may be claimed without evidence.
 - **Fault classes.** Process-fatal faults and contained thread errors are distinct, and are never merged in results.

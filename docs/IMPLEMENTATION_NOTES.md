@@ -2196,7 +2196,7 @@ Authorized after the section 30 corrections. Raw evidence and full measurements:
 - a process-fatal fault ends every thread, so recovery needs an external restarter (the harness, using the policy's backoff sequence).
 
 **Results (host demonstration; 5 isolated trials per kind, one repeated run per kind).** Full tables: `YL626/evidence/s10-5-baseline/README.md`.
-- *Steady state:* MP 0.41 % CPU in total against BL 0.33 %. Summed RSS 9.3 MiB against 2.4 MiB, but private memory 488 KiB against 528 KiB. Descriptors 32 against 3. Sample-to-hub p99 latency 59–63 µs against 43–47 µs; BL maximum about 2 ms against MP 0.4 ms. Accounting exact on both sides.
+- *Steady state:* MP 0.41 % CPU in total against BL 0.33 %. **Corrected by review F1 (section 34):** the summed MP figure is uncertain by ±0.074 % (4 processes × 1 tick over 54 s) and BL by ±0.019 %, so the 0.074-point difference is NOT resolved. Summed RSS 9.3 MiB against 2.4 MiB, but private memory 488 KiB against 528 KiB. Descriptors 32 against 3. Sample-to-hub p99 latency 59–63 µs against 43–47 µs; BL maximum about 2 ms against MP 0.4 ms. Accounting exact on both sides.
 - *Process-fatal light fault:*
   - MP: the reader restarted, valid again after 1.03 s; distance and the hub never interrupted.
   - BL: everything died. The external restart made light valid after 1.02 s, but distance had a 1.05 s outage and the hub state and session were lost.
@@ -2206,7 +2206,7 @@ Authorized after the section 30 corrections. Raw evidence and full measurements:
 
 **Benefits and overheads of process isolation, as measured.**
 - *Benefit:* fault containment for process-fatal faults. The unaffected sensor and hub state survive and no external restarter is needed.
-- *Cost:* about 22 % more CPU at this load (0.41 % vs 0.33 % of one CPU); more descriptors; higher, though still sub-0.1 ms, p99 latency from IPC; and RSS that looks 4x larger only because shared pages are counted per process (private memory is similar).
+- *Cost:* no CPU difference resolved at this tick resolution (0.41 % ± 0.074 vs 0.33 % ± 0.019; the earlier "about 22 % more CPU" was withdrawn after review F1); more descriptors; higher, though still sub-0.1 ms, p99 latency from IPC; and RSS that looks 4x larger only because shared pages are counted per process (private memory is similar).
 - *Equivalent:* recovery from hangs and contained errors when the threaded design has a watchdog.
 
 **Verification** (`YL626/evidence/s10-5-baseline/`):
@@ -2257,7 +2257,7 @@ The first harness run is preserved: it found fault times in phase with the BL he
   - Its candidate light source is an on-board Pi LED through the LED class; every property of it must be verified first.
   - It records the analysis gap: there is no replay input yet, and a definition policy for recorded input must be decided. The `oc_dsess` refusal of synthetic definitions for LIVE/REPLAYED input is kept.
 
-**Results (seeds 370 and 371, `YL626/evidence/s10-6-accuracy/`).**
+**Results (seeds 370 and 371, `YL626/evidence/s10-6-accuracy/`).** These figures hold for these two seeds only. The 60-seed battery of review F2 (section 34) found 2 false rejections in 3120 expected accepts.
 - *Determinate trials:* 137/137 conform for both seeds.
   - Incorrect acceptance 0/85; wrong pattern 0/52; false rejection 0/52; inconclusive 0/137.
   - Rejection reason in the expected set 85/85.
@@ -2293,3 +2293,59 @@ The first harness run is preserved: it found fault times in phase with the BL he
 - `run.json` records a dirty tree (uncommitted S10.6 files).
 
 **Not done (out of scope).** Emulator tooling, replay input, physical runs, the full regression, new controller families and threshold changes.
+
+## 34. Fresh-context review of S10.5 and S10.6 and corrections (2026-12-03; host-only)
+
+One independent fresh-context review covered 49bb8c3 (S10.5) and 292f885 (S10.6). It found **no blocker**. `src/` and `include/` are untouched by both slices. Raw corrections evidence: `YL626/evidence/s10-6-review/`. The committed evidence directories of S10.5 and S10.6 are left unchanged.
+
+**Confirmed and corrected.**
+- **F1, important, S10.5: CPU claim.** "About 22 % more CPU" was not supported. Summed tick counts are uncertain by one tick per process: MP ±0.074 % (4 processes, 54 s), BL ±0.019 %, against a difference of 0.074 points. The claim is withdrawn in section 32 and BASELINE.md. `baseline_compare.py` now reports `cpu_total_uncertainty_pct`, with a fail-first test.
+- **F2, important, S10.6: false rejections beyond the two seeds.** The "0 false rejections" result holds for seeds 370 and 371 only.
+  - A 60-seed battery (100–159) gave 8218/8220 scored trials as specified, 2 false rejections in 3120 expected accepts (both `timing_within`, 2/720), 0 incorrect acceptances in 5100 expected rejections and 0 unsafe outputs in 10320 trials.
+  - Cause: the effective flash-gap minimum is about 220 ms (no-jitter sweep) against the nominal 150 ms, more than the generator's 60 ms "within tolerance" margin. Jittered dark gaps of 214–217 ms broke cycle agreement.
+  - The harness scored these correctly. The claims are now scoped to their seeds, and the ground truth was not retuned.
+  - The band-edge sweep does not cover the flash-gap minimum or the cycle-gap edges.
+- **F3, minor, S10.6: duplicates hid unsafe lines.** A duplicate result line replaced the first, which could hide an unsafe line (the integrity problem was still reported, with exit 3). Every duplicate is now kept, and an unsafe one counts as unsafe; fail-first test.
+
+**Documented.**
+- **F4:** headline accuracy counts any rejection of an expected rejection as correct; reason agreement is reported separately.
+- **F5:** "never interrupted" cannot see a gap inside one 1 s SAMPLAT interval.
+- **F6:** a detached abandoned worker (after 16) could race queue destruction; not reachable with the injected faults; commented.
+- **F7:** `rel_ms_x1000` renamed `rel_us`; no behaviour change.
+
+**Found sound by the review.**
+- *S10.5:*
+  - `oc_bq` condvar and close/drain ordering;
+  - worker ownership, join and free;
+  - retired-instance rejection;
+  - fault jitter shared between MP and BL;
+  - isolated and repeated trials separated;
+  - backoff never subtracted;
+  - every MP/BL functional difference documented;
+  - the S10.5 figures cross-checked against `summary.json` (latency, RSS/PSS/private, descriptors, recovery, accounting).
+- *S10.6:*
+  - ground truth independent of the decoder;
+  - reproducibility;
+  - denominators;
+  - MISSING, ERR, NO_RESULT, DUPLICATE and OTHER never score as correct;
+  - wrong pattern, lookup error and DIAGNOSED/UNVALIDATED always unsafe;
+  - EDGE trials excluded from the rates;
+  - SIMULATED provenance checked;
+  - the `oc_dsess` LIVE gate (synthetic definitions refused for LIVE/REPLAYED; DIAGNOSED never for synthetic) not weakened;
+  - C driver bounds and arithmetic.
+
+**Verification (final code, targeted).**
+- `test-accuracy` 24 OK; `asan-accuracy` 24 OK; `test-evaltools` 61 OK; `test-baseline` 7 OK.
+- Fail-first logs for F1 and F3 against the committed code.
+- The final binary reproduces seed 370 byte for byte, and the corrected scorer gives identical metrics.
+- No mutation campaign and no application regression were run (as instructed). `memcheck-accuracy` and `tsan/memcheck-baseline` were not rerun: the C changes are a rename and a comment.
+
+**Evaluation limitations recorded at S10 close.**
+- **Results:** 274/274 scored synthetic trials matched across two seeds; 0 incorrect acceptances in 170 expected rejections; 0 unsafe outputs across 344 synthetic trials (and the battery above).
+- **Constructed scenarios, not real-world accuracy:** these are software evaluation scenarios, not real-world diagnostic accuracy.
+- **Margins:** the timing margins are specific to the synthetic profile and this sampling configuration.
+- **Slow rejections:** some optical rejections take about 60 s.
+- **Emulator scoring:** not implemented.
+- **Definition policy:** synthetic controller definitions are not to be enabled for LIVE or REPLAYED production input to make evaluation easier.
+- **Physical provenance:** the physical evaluation path must keep actual acquisition provenance and keep emulator measurements apart from wheelchair-controller measurements.
+- **No controller-specific diagnosis has been validated.**

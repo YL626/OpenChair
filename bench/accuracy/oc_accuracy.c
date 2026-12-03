@@ -286,9 +286,9 @@ static int build_led(const struct scen *s)
     return 0;
 }
 
-static bool in_window(long rel_ms_x1000, long at, long len)
+static bool in_window(long rel_us, long at, long len)
 {
-    return at >= 0 && rel_ms_x1000 >= at * 1000 && rel_ms_x1000 < (at + len) * 1000;
+    return at >= 0 && rel_us >= at * 1000 && rel_us < (at + len) * 1000;
 }
 
 static bool after(long rel_us, long at)

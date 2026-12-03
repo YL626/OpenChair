@@ -415,6 +415,10 @@ def resources(d: str, steady_from_ns: int, steady_to_ns: int) -> dict:
             "processes": max(nproc) if nproc else 0,
             "cpu_pct_total": round(100.0 * cpu / span, 3) if span > 0 else None,
             "cpu_tick_resolution_pct": round(100.0 / ocmon.CLK_TCK / span, 3) if span > 0 else None,
+            # each process's tick difference is uncertain by up to one tick, so the
+            # summed figure is uncertain by up to one tick per process (review F1)
+            "cpu_total_uncertainty_pct": (round(len(per_proc) * 100.0 / ocmon.CLK_TCK / span, 3)
+                                          if span > 0 else None),
             "rss_kib_total_max": max(rss_tot) if rss_tot else None,
             "pss_kib_total_max": max((tot(p, "Pss") for p in pss), default=None),
             "private_kib_total_max": max((tot(p, "Private_Clean") + tot(p, "Private_Dirty") for p in pss),
@@ -525,7 +529,7 @@ def render(s: dict) -> str:
             continue
         r = st["resources"]
         L.append(f"  {arch}: processes={r['processes']} threads={r['threads_total_max']} cpu={r['cpu_pct_total']}% "
-                 f"(tick resolution {r['cpu_tick_resolution_pct']}%) rss_sum={r['rss_kib_total_max']} KiB "
+                 f"+/- {r.get('cpu_total_uncertainty_pct')}% ({r['processes']} processes x 1 tick) rss_sum={r['rss_kib_total_max']} KiB "
                  f"pss_sum={r['pss_kib_total_max']} KiB private={r['private_kib_total_max']} KiB "
                  f"fds={r['fds_total_max']} window={r['window_s']} s")
         for src in ("light", "distance"):
