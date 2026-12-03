@@ -205,6 +205,16 @@ static struct oc_hello make_hello(uint8_t source, uint8_t origin, uint32_t insta
                              .instance = instance, .pid = (uint32_t)getpid()};
 }
 
+/* Field by field: struct oc_sample has a padding byte after status, and
+ * memcmp would compare it too. Its value is unspecified, so a memcmp that
+ * passes on one compiler/architecture can fail on another (it did on the Pi). */
+static bool same_sample(const struct oc_sample *a, const struct oc_sample *b)
+{
+    return a->t_mono_ns == b->t_mono_ns && a->seq == b->seq &&
+           a->source == b->source && a->origin == b->origin &&
+           a->status == b->status && a->value == b->value && a->aux == b->aux;
+}
+
 static struct oc_sample make_sample(uint32_t seq)
 {
     return (struct oc_sample){.t_mono_ns = 1000u + seq, .seq = seq, .source = OC_SOURCE_LIGHT,
@@ -1169,11 +1179,11 @@ static void test_message_boundaries(void)
     CHECK(m.type == OC_MSG_HELLO && m.u.hello.instance == 9 &&
           m.u.hello.session_id == TEST_SESSION);
     CHECK_EQ(oc_ipc_recv(&p.hub, &m), 0);
-    CHECK(m.type == OC_MSG_SAMPLE && memcmp(&m.u.sample, &s1, sizeof s1) == 0);
+    CHECK(m.type == OC_MSG_SAMPLE && same_sample(&m.u.sample, &s1));
     CHECK_EQ(oc_ipc_recv(&p.hub, &m), 0);
     CHECK(m.type == OC_MSG_BYE && m.u.bye.reason == OC_BYE_NORMAL);
     CHECK_EQ(oc_ipc_recv(&p.hub, &m), 0);
-    CHECK(m.type == OC_MSG_SAMPLE && memcmp(&m.u.sample, &s2, sizeof s2) == 0);
+    CHECK(m.type == OC_MSG_SAMPLE && same_sample(&m.u.sample, &s2));
     CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EAGAIN);
     CHECK_EQ(p.hub.st.rx_msgs, 4);
     CHECK(p.hub.st.rx_malformed == 0 && p.hub.st.rx_oversized == 0);
