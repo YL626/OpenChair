@@ -2225,3 +2225,71 @@ The first harness run is preserved: it found fault times in phase with the BL he
 - Hub faults are not compared.
 - Latency excludes sensor conversion.
 - Accounting across kills is inexact on both sides.
+
+## 33. S10.6: diagnostic-accuracy evaluation harness (#41; host-only, SYNTHETIC)
+
+**Status:** implemented host-side, uncommitted for review. It is the last planned hardware-independent implementation slice. No production code changed (`src/`, `include/` and `tests/` are untouched), and no threshold, controller family or definition was added to the registry.
+
+**What it is** (`bench/accuracy/`, outside `src/`; method in `bench/accuracy/ACCURACY.md`):
+- **`oc_accuracy.c`, the C driver.**
+  - It renders each scenario with `tests/optic_synth.h` plus a distance stream and hub events, and feeds them in receive order to a fresh production `oc_dsess` with default configuration. It prints one raw `RES` or `ERR` line per scenario.
+  - Its only fixture is the controller definition: the registry's SYNTHETIC_TEST rev 1 profile copied at run time, with an eight-code table so that varied patterns can be looked up. Its status is SYNTHETIC, so SIMULATED input only and never DIAGNOSED.
+  - `--list-codes` prints the fixture. `--schedules` prints the exact LED intervals per scenario, for an emulator.
+- **`accuracy.py`.**
+  - `generate` writes the scenarios and, separately, the ground truth from a seed. The ground truth is fixed by the documented contracts, never by the decoder.
+  - `report` scores the raw output and writes the summaries; raw files are never modified.
+  - `run` generates, runs, reports, and records `run.json` and `SHA256SUMS`.
+- **Ground truth.**
+  - 137 determinate trials: MATCH 32–35, UNKNOWN 17–20 (depending on the seed), REJECT 85. They span 27 families covering every requested category.
+  - 35 band-edge trials (EDGE): a deterministic sweep that is not scored for accuracy. Near a band edge, the correct pattern and a rejection are both safe; a wrong pattern is unsafe.
+  - "Within" and "beyond" tolerance keep a 60 ms margin (three light periods) from every band edge.
+- **Metrics.** Explicit numerator and denominator; failed, refused and no-result trials stay in the denominators; an empty denominator is undefined, not 0. The report gives:
+  - accuracy, incorrect acceptance, wrong pattern, lookup error, false rejection, correct rejection and inconclusive;
+  - pattern recognition separately from table lookup;
+  - rejection reason and outcome agreement;
+  - a confusion matrix;
+  - tables by signal condition, positioning condition and family;
+  - unsafe outputs over all trials.
+
+  Controller-specific diagnosis verification is reported as NOT EVALUATED, 0 trials.
+- **`LED_EMULATOR.md`.** The physical procedure, which is not run.
+  - It keeps three evidence classes apart: synthetic, led-emulator and wheelchair.
+  - Its candidate light source is an on-board Pi LED through the LED class; every property of it must be verified first.
+  - It records the analysis gap: there is no replay input yet, and a definition policy for recorded input must be decided. The `oc_dsess` refusal of synthetic definitions for LIVE/REPLAYED input is kept.
+
+**Results (seeds 370 and 371, `YL626/evidence/s10-6-accuracy/`).**
+- *Determinate trials:* 137/137 conform for both seeds.
+  - Incorrect acceptance 0/85; wrong pattern 0/52; false rejection 0/52; inconclusive 0/137.
+  - Rejection reason in the expected set 85/85.
+  - UNKNOWN_PATTERN observed 17 and 20, all expected.
+  - DIAGNOSED observed 0.
+- *Unsafe outputs:* 0/172 for each seed.
+- *Band edge* (the main finding). The effective acceptance window is narrower than the nominal profile bands. With no noise and no jitter:
+  - on time is accepted at 160–340 ms against a 100–400 ms band;
+  - flash gap is accepted at 420–440 ms and rejected at 460 ms and above, against a 500 ms band maximum;
+  - group gap is rejected at 940 ms and below and accepted at 960 ms, against a 900 ms band minimum.
+
+  Every edge trial was either accepted with the correct pattern (8) or rejected (27); none produced a wrong pattern. Real controller profiles will need band limits that account for this margin of about 40–60 ms (conservative interval envelopes at a 20 ms sample period). This is recorded, not changed.
+- *Decision time from request.* Accepts: p50 18.7 s and maximum 28.7 s (seed 370); p50 20.3 s and maximum 29.3 s (seed 371). Optical rejections that time out take the full 60 s capture. Per seed, 54 trials were decided at 60.2 s: 27 of the 85 expected rejections and all 27 edge rejections. That is a usability observation for the UI phase, not a defect.
+
+**Verification (final code).**
+- `make test-accuracy`, `asan-accuracy` (including the full 172-trial run under ASan/UBSan) and `memcheck-accuracy`: 23 tests OK, exit 0. The Valgrind run skips the end-to-end test.
+- A separate Valgrind run of the full scenario set was clean, and its output was byte-identical to the plain run. That separate run was on the binary before `--schedules` was added, whose scenario path is unchanged.
+- `-O2 -Werror` compile clean.
+- A rerun of seed 370 reproduced `scenarios.txt`, `expected.jsonl` and `raw_results.txt` byte for byte.
+- **Targeted mutants.**
+  - M1–M3 and M5–M7 (scoring, integrity, wrong-pattern detection, drift, alternate cycle, empty denominators) were killed.
+  - M4 (hub `gap` not reported) first survived: `oc_position` independently rejects the seq break, with reason POSITION or COVERAGE_GAP. The end-to-end test now also requires reason agreement, and M4 is killed on recheck.
+  - M1–M7 ran before `--schedules` and the reason assertion were added. Only M4 was rechecked afterwards.
+
+**Limitations.**
+- Synthetic signals only: a square-wave LED, uniform noise, an exact 20 ms period, an ideal distance stream. No ALS-PT19 response time, flicker, reflections or VL6180X behaviour.
+- The ground truth is the designer's reading of the contracts.
+- Few trials per family.
+- One timing profile; the fixture codes exercise lookup only.
+- The positioning thresholds are `[MEASURE]` placeholders.
+- Hub delivery is idealised, and the multiprocess path is not exercised.
+- The stale_light reason set was widened (to include OPTICAL_SILENT) after an exploratory development run. It follows the documented deadline order, and the expected class was unchanged; this is disclosed in ACCURACY.md.
+- `run.json` records a dirty tree (uncommitted S10.6 files).
+
+**Not done (out of scope).** Emulator tooling, replay input, physical runs, the full regression, new controller families and threshold changes.

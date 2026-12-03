@@ -554,6 +554,12 @@ never part of openchair; host-tested, SIMULATED):
     make test-baseline asan-baseline tsan-baseline memcheck-baseline
     make baseline-compare OUT=<new dir>   ~15 min; method tools/eval/BASELINE.md
 
+Diagnostic-accuracy harness (S10.6, #41; bench/accuracy, evaluation only;
+SYNTHETIC input, never emulator or wheelchair evidence):
+
+    make test-accuracy asan-accuracy memcheck-accuracy
+    make accuracy-eval OUT=<new dir> [ACC_SEED=370]   method bench/accuracy/ACCURACY.md
+
 Deployment uses deploy/ (launcher with instance lock, env, systemd unit);
 there is no `make deploy` target. Procedure: README.md, tools/soak/README.md.
 
@@ -878,11 +884,14 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
   application features. S10.4 (deployment, soak runner, verdict; section 29)
   committed 94e3dbb; its fresh-context review (section 30) found no false-PASS
   path, corrections 5af8486 + dec2f7d. One-hour SIMULATED rehearsal (section 31)
-  on 5af8486: REHEARSAL-PASS, about 514 kB/h on the host. Next (not started):
-  S10.5 baseline, S10.6 accuracy harness. The graded 48 h soak waits for the
+  on 5af8486: REHEARSAL-PASS, about 514 kB/h on the host. The graded 48 h soak waits for the
   final integration acceptance gate (E) and a LIVE rehearsal on the Pi.
   S10.5 (Mechanism E threaded comparison baseline, section 32) IMPLEMENTED
-  HOST-SIDE and awaiting review (uncommitted at the stop point). Carry forward:
+  HOST-SIDE, committed 49bb8c3. S10.6 (accuracy harness, section 33) IMPLEMENTED
+  HOST-SIDE and awaiting review (uncommitted at the stop point): 0/172 unsafe
+  outputs on two seeds; band-edge sweep shows the effective timing window is
+  ~40-60 ms narrower than the nominal bands. Next: physical integration
+  (bench/accuracy/LED_EMULATOR.md is a procedure only, not run). Carry forward:
   263 unaccounted samples in the one-hour rehearsal (never claim zero loss);
   occasional descriptor-count variation; release optimization flags undecided;
   25 MB storage projection preliminary; LIVE Pi write rates unmeasured.
@@ -929,8 +938,8 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
 - Outstanding: final clean
   integration; PiTFT/GPIO adapters; sensor calibration and physical validation
   (VL6180X physical verification mandatory before feature freeze); final
-  Mechanism E/D evaluations (D is Kacper's); S10.5 baseline; S10.6 accuracy
-  harness; 48-hour soak; documentation and individual deliverables.
+  Mechanism E/D evaluations (D is Kacper's); Pi-side Mechanism E comparison
+  (idle and loaded) and LED-emulator accuracy runs; 48-hour soak; documentation and individual deliverables.
 - FINAL INTEGRATION ACCEPTANCE GATE: RECORDED 2026-12-02, NOT YET SATISFIED.
   Full verbatim text: IMPLEMENTATION_NOTES.md section 27. It is a future gate,
   NOT authorization to integrate now. Must be satisfied before final

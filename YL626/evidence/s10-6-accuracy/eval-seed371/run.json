@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "/home/rauld/projects/OpenChair/build/plain/oc_accuracy",
+  "--scenarios",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-6-accuracy/eval-seed371/scenarios.txt"
+ ],
+ "exe": "/home/rauld/projects/OpenChair/build/plain/oc_accuracy",
+ "exe_sha256": "d8e8940b2e9081d7824fde19f0ff593e93abdacd9fe9a464f166adc930afa115",
+ "fixture_spec_problems": [],
+ "git_dirty_tracked": true,
+ "git_head": "a2016993997c69d6d6ed49836d3d64b0a8dbef1f",
+ "input": "SIMULATED",
+ "returncode": 0,
+ "seed": 371
+}

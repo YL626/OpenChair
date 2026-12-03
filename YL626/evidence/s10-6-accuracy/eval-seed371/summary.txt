@@ -1,0 +1,141 @@
+SYNTHETIC / SIMULATED host evaluation - not hardware, not LED-emulator, not wheelchair evidence
+
+trials 137: expected MATCH 32, UNKNOWN 20, REJECT 85
+
+  accuracy (all trials)                                      137/137 = 100.0 %
+  incorrect acceptance (of expected rejections)              0/85 = 0.0 %
+  wrong pattern reported (of expected accepts)               0/52 = 0.0 %
+  lookup error (of expected accepts)                         0/52 = 0.0 %
+  false rejection (of expected accepts)                      0/52 = 0.0 %
+  correct rejection (of expected rejections)                 85/85 = 100.0 %
+  inconclusive (of all trials)                               0/137 = 0.0 %
+  reported patterns that were correct                        52/52 = 100.0 %
+  pattern recognition (of expected accepts)                  52/52 = 100.0 %
+  table lookup correct (given correct pattern)               52/52 = 100.0 %
+  rejection reason in expected set (of correct rejections)   85/85 = 100.0 %
+  rejection outcome as expected (of correct rejections)      85/85 = 100.0 %
+
+  UNKNOWN_PATTERN outcomes observed: 20 (expected UNKNOWN: 20)
+  inconclusive by class: NO_RESULT 0, OTHER 0, HARNESS_ERROR 0, MISSING 0, DUPLICATE 0
+  controller-specific diagnosis verification: NOT EVALUATED (trials 0; DIAGNOSED observed 0)
+
+confusion (rows expected, columns observed):
+  expected   MATCH:pok  MATCH:pwrong  UNKNOWN:pok  UNKNOWN:pwrong  INTEGRITY  REJECT  NO_RESULT  OTHER  HARNESS_ERROR  MISSING  DUPLICATE
+  MATCH             32             0            0               0          0       0          0      0              0        0          0
+  UNKNOWN            0             0           20               0          0       0          0      0              0        0          0
+  REJECT             0             0            0               0          0      85          0      0              0        0          0
+
+by signal condition:
+  group                               n  acc rej  ok  FR  IA  WP  LE  inc
+  ambient_ramp_slow                   4    4   0   4   0   0   0   0    0
+  clean                              50   20  30  50   0   0   0   0    0
+  conflicting_cycle                   6    0   6   6   0   0   0   0    0
+  contrast_below_min                  4    0   4   4   0   0   0   0    0
+  contrast_low_sufficient             6    6   0   6   0   0   0   0    0
+  light_delivered_late                3    0   3   3   0   0   0   0    0
+  light_samples_missing               6    0   6   6   0   0   0   0    0
+  light_source_down                   3    0   3   3   0   0   0   0    0
+  light_stream_stops                  3    0   3   3   0   0   0   0    0
+  light_unavailable                   2    0   2   2   0   0   0   0    0
+  noise_heavy                         4    0   4   4   0   0   0   0    0
+  noise_moderate                      6    6   0   6   0   0   0   0    0
+  saturated_ambient                   2    0   2   2   0   0   0   0    0
+  saturated_led                       3    0   3   3   0   0   0   0    0
+  single_cycle                        4    0   4   4   0   0   0   0    0
+  single_sample_spikes                4    4   0   4   0   0   0   0    0
+  timing_beyond_cycle_gap_too_long    3    0   3   3   0   0   0   0    0
+  timing_beyond_gap_between_bands     3    0   3   3   0   0   0   0    0
+  timing_beyond_group_gap_between_bands  3    0   3   3   0   0   0   0    0
+  timing_beyond_on_long               3    0   3   3   0   0   0   0    0
+  timing_beyond_on_short              3    0   3   3   0   0   0   0    0
+  timing_within                      12   12   0  12   0   0   0   0    0
+
+by positioning condition:
+  group                               n  acc rej  ok  FR  IA  WP  LE  inc
+  distance_delivered_late             3    0   3   3   0   0   0   0    0
+  distance_samples_missing            4    0   4   4   0   0   0   0    0
+  distance_source_down                3    0   3   3   0   0   0   0    0
+  distance_stream_stops               3    0   3   3   0   0   0   0    0
+  distance_unavailable                2    0   2   2   0   0   0   0    0
+  moved_during_capture                4    0   4   4   0   0   0   0    0
+  out_of_range                        4    0   4   4   0   0   0   0    0
+  slow_drift_over_limit               3    0   3   3   0   0   0   0    0
+  slow_drift_within_limit             3    3   0   3   0   0   0   0    0
+  stable                            104   49  55 104   0   0   0   0    0
+  unstable                            4    0   4   4   0   0   0   0    0
+
+by scenario family:
+  group                               n  acc rej  ok  FR  IA  WP  LE  inc
+  ambient_ramp                        4    4   0   4   0   0   0   0    0
+  clean                              17   17   0  17   0   0   0   0    0
+  conflicting_cycles                  6    0   6   6   0   0   0   0    0
+  distance_down                       3    0   3   3   0   0   0   0    0
+  distance_stops                      3    0   3   3   0   0   0   0    0
+  distance_unavailable                2    0   2   2   0   0   0   0    0
+  drift_over                          3    0   3   3   0   0   0   0    0
+  drift_within                        3    3   0   3   0   0   0   0    0
+  insufficient_agreement              4    0   4   4   0   0   0   0    0
+  light_down                          3    0   3   3   0   0   0   0    0
+  light_stops                         3    0   3   3   0   0   0   0    0
+  light_unavailable                   2    0   2   2   0   0   0   0    0
+  low_contrast_insufficient           4    0   4   4   0   0   0   0    0
+  low_contrast_sufficient             6    6   0   6   0   0   0   0    0
+  missing_distance                    4    0   4   4   0   0   0   0    0
+  missing_light                       6    0   6   6   0   0   0   0    0
+  movement                            4    0   4   4   0   0   0   0    0
+  noise_heavy                         4    0   4   4   0   0   0   0    0
+  noise_moderate                      6    6   0   6   0   0   0   0    0
+  position_out_of_range               4    0   4   4   0   0   0   0    0
+  position_unstable                   4    0   4   4   0   0   0   0    0
+  saturation_ambient                  2    0   2   2   0   0   0   0    0
+  saturation_led                      3    0   3   3   0   0   0   0    0
+  spikes                              4    4   0   4   0   0   0   0    0
+  stale_distance                      3    0   3   3   0   0   0   0    0
+  stale_light                         3    0   3   3   0   0   0   0    0
+  timing_beyond                      15    0  15  15   0   0   0   0    0
+  timing_within                      12   12   0  12   0   0   0   0    0
+
+  (acc/rej: expected accept/reject; ok correct; FR false rejection; IA incorrect acceptance;
+   WP wrong pattern; LE lookup error; inc inconclusive)
+
+band-edge characterisation (35 trials, not in the rates above): accepted with the correct pattern 8, rejected 27, wrong pattern or lookup 0, inconclusive 0
+  edge_on_near_min           on=  40 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on=  60 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on=  80 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on= 100 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on= 120 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on= 140 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_min           on= 160 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_on_near_min           on= 180 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_on_near_max           on= 320 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_on_near_max           on= 340 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_on_near_max           on= 360 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 380 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 400 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 420 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 440 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 460 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_on_near_max           on= 480 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 420 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_gap_near_max          gap= 440 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_gap_near_max          gap= 460 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 480 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 500 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 520 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 540 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 560 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_gap_near_max          gap= 580 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 820 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 840 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 860 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 880 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 900 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 920 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 940 ms -> EDGE_REJECT    RETRY pattern=- flash=TIMEOUT_INCOMPLETE
+  edge_group_gap_near_min    ggap= 960 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+  edge_group_gap_near_min    ggap= 980 ms -> EDGE_ACCEPT    TEST_MATCH pattern=2,3 flash=NONE
+
+unsafe outputs over all 172 trials (wrong pattern, incorrect acceptance, lookup error, DIAGNOSED/UNVALIDATED): 0/172 = 0.0 %
+
+nonconforming trials: 0
+correct rejections with an unexpected reason: 0

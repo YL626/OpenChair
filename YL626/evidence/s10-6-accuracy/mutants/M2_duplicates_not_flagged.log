@@ -1,0 +1,37 @@
+test_every_required_category_is_present (test_accuracy.Generator.test_every_required_category_is_present) ... ok
+test_expected_accepts_fit_the_capture_window (test_accuracy.Generator.test_expected_accepts_fit_the_capture_window) ... ok
+test_expected_classes_follow_the_table_not_the_decoder (test_accuracy.Generator.test_expected_classes_follow_the_table_not_the_decoder) ... ok
+test_refuses_an_existing_output_directory (test_accuracy.Generator.test_refuses_an_existing_output_directory) ... ok
+test_reproducible_and_seed_dependent (test_accuracy.Generator.test_reproducible_and_seed_dependent) ... ok
+test_scenario_lines_carry_no_ground_truth (test_accuracy.Generator.test_scenario_lines_carry_no_ground_truth) ... ok
+test_timing_margins (test_accuracy.Generator.test_timing_margins) ... ok
+test_all_correct (test_accuracy.Scoring.test_all_correct) ... ok
+test_band_edge_trials_are_separate_and_wrong_patterns_still_count_as_unsafe (test_accuracy.Scoring.test_band_edge_trials_are_separate_and_wrong_patterns_still_count_as_unsafe) ... ok
+test_check_codes_detects_a_fixture_mismatch (test_accuracy.Scoring.test_check_codes_detects_a_fixture_mismatch) ... ok
+test_empty_denominators_are_undefined_not_zero (test_accuracy.Scoring.test_empty_denominators_are_undefined_not_zero) ... ok
+test_incorrect_outcomes (test_accuracy.Scoring.test_incorrect_outcomes) ... ok
+test_integrity_problems (test_accuracy.Scoring.test_integrity_problems) ... FAIL
+test_missing_error_and_no_result_stay_in_the_denominators (test_accuracy.Scoring.test_missing_error_and_no_result_stay_in_the_denominators) ... ok
+test_reason_disagreement_is_reported_not_hidden (test_accuracy.Scoring.test_reason_disagreement_is_reported_not_hidden) ... ok
+test_report_writes_summaries_and_leaves_raw_untouched (test_accuracy.Scoring.test_report_writes_summaries_and_leaves_raw_untouched) ... ok
+test_deterministic_output (test_accuracy_proc.Harness.test_deterministic_output) ... ok
+test_end_to_end_run_keeps_ground_truth_away_from_the_harness (test_accuracy_proc.Harness.test_end_to_end_run_keeps_ground_truth_away_from_the_harness) ... ok
+test_fixture_matches_the_generator_spec (test_accuracy_proc.Harness.test_fixture_matches_the_generator_spec) ... ok
+test_known_unknown_and_rejected_trials (test_accuracy_proc.Harness.test_known_unknown_and_rejected_trials) ... ok
+test_refused_lines_are_reported_and_do_not_stop_the_run (test_accuracy_proc.Harness.test_refused_lines_are_reported_and_do_not_stop_the_run) ... ok
+test_usage_and_io_errors (test_accuracy_proc.Harness.test_usage_and_io_errors) ... ok
+
+======================================================================
+FAIL: test_integrity_problems (test_accuracy.Scoring.test_integrity_problems)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/bench/accuracy/test_accuracy.py", line 189, in test_integrity_problems
+    self.assertTrue(any("duplicate result" in p for p in s["integrity_problems"]))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.154s
+
+FAILED (failures=1)
+make: *** [Makefile:282: test-accuracy] Error 1

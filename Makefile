@@ -260,6 +260,40 @@ baseline-compare: $(PLAIN)/oc_baseline $(PLAIN)/openchair
 	python3 tools/eval/baseline_compare.py --mp-exe $(abspath $(PLAIN)/openchair) \
 		--bl-exe $(abspath $(PLAIN)/oc_baseline) --out $(abspath $(OUT))
 
+# S10.6 (#41): diagnostic-accuracy evaluation harness. EVALUATION TOOLING ONLY:
+# bench/accuracy is outside src/, so openchair is unchanged. The C driver feeds
+# SIMULATED streams (tests/optic_synth.h) through the production oc_dsess with
+# default thresholds; ground truth comes from bench/accuracy/accuracy.py, never
+# from the decoder. Method: bench/accuracy/ACCURACY.md.
+.PHONY: accuracy test-accuracy asan-accuracy memcheck-accuracy accuracy-eval
+ACC_DIR := bench/accuracy
+ACC_TEST := python3 -I -m unittest discover -s $(ACC_DIR) -p 'test_accuracy*.py' -v
+ACC_SEED ?= 370
+
+accuracy: $(PLAIN)/oc_accuracy
+
+$(PLAIN)/oc_accuracy: $(ACC_DIR)/oc_accuracy.c $(TEST)/optic_synth.h $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(TEST) $(ACC_DIR)/oc_accuracy.c $(PLAIN_LIB_OBJ) -o $@
+
+$(ASAN)/oc_accuracy: $(ACC_DIR)/oc_accuracy.c $(TEST)/optic_synth.h $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(TEST) $(ACC_DIR)/oc_accuracy.c $(ASAN_LIB_OBJ) -o $@
+
+test-accuracy: $(PLAIN)/oc_accuracy
+	OC_ACCURACY_BIN=$(abspath $(PLAIN)/oc_accuracy) $(ACC_TEST)
+
+asan-accuracy: $(ASAN)/oc_accuracy
+	$(ASAN_ENV) OC_ACCURACY_BIN=$(abspath $(ASAN)/oc_accuracy) $(ACC_TEST)
+
+memcheck-accuracy: $(PLAIN)/oc_accuracy
+	@command -v valgrind >/dev/null || { echo "memcheck-accuracy: valgrind not installed" >&2; exit 1; }
+	OC_ACCURACY_BIN=$(abspath $(PLAIN)/oc_accuracy) OC_ACCURACY_VALGRIND=1 $(ACC_TEST)
+
+# Full seeded host evaluation into a NEW directory (seconds; SIMULATED only).
+accuracy-eval: $(PLAIN)/oc_accuracy
+	@test -n "$(OUT)" || { echo "usage: make accuracy-eval OUT=<new dir> [ACC_SEED=370]" >&2; exit 2; }
+	python3 -I $(ACC_DIR)/accuracy.py run --exe $(abspath $(PLAIN)/oc_accuracy) --seed $(ACC_SEED) \
+		--out $(abspath $(OUT))
+
 # S7 controller registry, diagnostic decision, result codec, result storage over a real
 # oc_store in a temporary directory, and the in-hub lifecycle (SYNTHETIC fixtures and the
 # shipped registry; no hardware). Also run by test, asan and memcheck.
