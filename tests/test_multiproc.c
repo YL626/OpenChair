@@ -341,6 +341,29 @@ static void t9_clean_shutdown(void)
     CHECK(exited_ok(hub));
     CHECK(hub->summary[0] != '\0' && kv_eq(hub->summary, "exit", "0"));
     CHECK(hub->src[SRC_LIGHT][0] != '\0' && hub->src[SRC_DIST][0] != '\0');
+    /* S10.3 (#39): sample-to-hub latency reports. At orderly exit the final
+     * interval is flushed before the final SRC lines, so every delivered sample
+     * is in exactly one reported interval: the totals equal the callback count. */
+    for (int i = SRC_LIGHT; i <= SRC_DIST; i++) {
+        const char *fs = hub->src[i], *la = hub->lat[i];
+        CHECK_MSG(hub->lat_lines[i] > 0, "no SAMPLAT lines for source %d", i);
+        CHECK_MSG(hub->lat_n[i] == U(fs, "cb_samples"), "SAMPLAT n total %llu != cb_samples %llu",
+                  (unsigned long long)hub->lat_n[i], (unsigned long long)U(fs, "cb_samples"));
+        CHECK(hub->lat_bucket_sum[i] + hub->lat_neg[i] == hub->lat_n[i]);  /* buckets + neg + over == n */
+        CHECK(hub->lat_neg[i] == 0);                     /* one host CLOCK_MONOTONIC: none negative or over */
+        CHECK(hub->lat_parts_missing[i] == 0 && hub->lat_parts_seen[i] == hub->lat_parts_want[i]);
+        if (U(hub->summary, "log_dropped") == 0)
+            CHECK(hub->lat_iv_gaps[i] == 0);             /* iv contiguous from 1 when nothing was dropped */
+        /* the last interval may end at a STAT tick (source already idle), an
+         * identity change or the final flush; identity must match the stream */
+        CHECK(kv_eq(la, "why", "period") || kv_eq(la, "why", "final") || kv_eq(la, "why", "identity"));
+        CHECK(U(la, "hub_inst") == 0 && U(la, "inst") == U(fs, "inst") && U(la, "gen") == U(fs, "gen"));
+        CHECK(U(la, "max_us") < 1000000);                /* sanity: well under a second on the host */
+        printf("  T9 latency %s: intervals=%llu n=%llu last: p50_us=%llu p99_us=%llu max_us=%llu\n",
+               i == SRC_LIGHT ? "light" : "distance", (unsigned long long)hub->lat_lines[i],
+               (unsigned long long)hub->lat_n[i], (unsigned long long)U(la, "p50_us"),
+               (unsigned long long)U(la, "p99_us"), (unsigned long long)U(la, "max_us"));
+    }
     CHECK(access(g_sock, F_OK) != 0);                /* socket file unlinked */
     CHECK(!unix_socket_listed(g_sock));              /* and no listener left in the kernel table */
     CHECK(!child_alive(hub) && !child_alive(light) && !child_alive(dist));

@@ -21,6 +21,7 @@
 #include "oc_fusion.h"
 #include "oc_hub.h"
 #include "oc_hub_ui.h"
+#include "oc_lathist.h"
 #include "oc_role_ctl.h"
 #include "oc_runlog.h"
 #include "oc_sim_source.h"
@@ -58,12 +59,28 @@ struct src_acc {
     uint64_t origin_bad;        /* origin != the session's input mode */
 };
 
+/* S10.3 (#39): sample-to-hub latency (hub_rx_ns - sample t_mono_ns, both
+ * CLOCK_MONOTONIC) of every delivered sample, one interval histogram per
+ * source. An interval holds ONE (instance, generation); it is reported and
+ * reset at each periodic STAT tick, when the identity changes, and at orderly
+ * exit, as one SAMPLAT line plus SAMPLATB bucket lines (oc_lathist sparse
+ * form). iv counts reported intervals per source over the process lifetime,
+ * so a dropped routine line shows as an iv gap (and in log_dropped). Fixed
+ * memory; one bucket increment per sample; no per-sample output. */
+struct lat_acc {
+    struct oc_lathist h;
+    uint32_t inst, gen;
+    uint64_t iv;                /* intervals reported so far */
+    uint64_t first_rx_ns, last_rx_ns;
+};
+
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
     bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
+    struct lat_acc lat[OC_SOURCE_DISTANCE + 1];   /* S10.3 */
     uint64_t backoffs;          /* accept-error backoffs entered */
     uint64_t iter;              /* main-loop iterations */
     struct oc_capture *cap;     /* M3-A capture, or NULL */
@@ -159,6 +176,75 @@ static const char *close_name(enum oc_hub_close_reason r)
     return (unsigned)r < sizeof N / sizeof N[0] ? N[r] : "?";
 }
 
+static void pct_str(const struct oc_lathist *l, uint64_t num, uint64_t den, char *out, size_t cap)
+{
+    uint64_t v = 0;
+    const int rc = oc_lathist_quantile_us(l, num, den, &v);
+    if (rc == 0)
+        snprintf(out, cap, "%llu", (unsigned long long)v);
+    else
+        snprintf(out, cap, "%s", rc == -ERANGE ? "over" : "-");
+}
+
+/* Reports and resets one source's latency interval (no-op when empty).
+ * Routine lines: a full pipe drops them (counted in log_dropped); the parser
+ * detects that from iv and parts. */
+static void lat_flush(struct hub_run *h, unsigned src, const char *why)
+{
+    struct lat_acc *a = &h->lat[src];
+    if (a->h.n == 0)
+        return;
+    enum { PAYLOAD = 340 };
+    static_assert(PAYLOAD + 130 < OC_RUNLOG_MAX, "SAMPLATB line must fit the runlog bound");
+    char b[PAYLOAD];
+    unsigned parts = 0;
+    for (unsigned pos = 0; pos < OC_LATHIST_BUCKETS;) {
+        if (oc_lathist_format_sparse(&a->h, &pos, b, sizeof b) < 0)
+            break;
+        if (b[0] != '\0')
+            parts++;
+    }
+    a->iv++;
+    char p50[24], p95[24], p99[24];
+    pct_str(&a->h, 50, 100, p50, sizeof p50);
+    pct_str(&a->h, 95, 100, p95, sizeof p95);
+    pct_str(&a->h, 99, 100, p99, sizeof p99);
+    const bool ranked = a->h.n > a->h.neg;
+    (void)oc_runlog_line(&h->log,
+                         "SAMPLAT src=%s inst=%u gen=%u iv=%llu why=%s first_rx_us=%llu last_rx_us=%llu "
+                         "n=%llu neg=%llu over=%llu min_us=%llu p50_us=%s p95_us=%s p99_us=%s max_us=%llu "
+                         "sum_us=%llu parts=%u hub_inst=%u",
+                         src_name(src), a->inst, a->gen, (unsigned long long)a->iv, why,
+                         (unsigned long long)(a->first_rx_ns / 1000u), (unsigned long long)(a->last_rx_ns / 1000u),
+                         (unsigned long long)a->h.n, (unsigned long long)a->h.neg,
+                         (unsigned long long)a->h.over, (unsigned long long)(ranked ? a->h.min_us : 0), p50,
+                         p95, p99, (unsigned long long)a->h.max_us, (unsigned long long)a->h.sum_us, parts,
+                         h->opts->instance);
+    unsigned k = 0;
+    for (unsigned pos = 0; pos < OC_LATHIST_BUCKETS;) {
+        if (oc_lathist_format_sparse(&a->h, &pos, b, sizeof b) < 0 || b[0] == '\0')
+            break;
+        (void)oc_runlog_line(&h->log, "SAMPLATB src=%s inst=%u gen=%u iv=%llu hub_inst=%u part=%u/%u b=%s",
+                             src_name(src), a->inst, a->gen, (unsigned long long)a->iv, h->opts->instance, ++k,
+                             parts, b);
+    }
+    oc_lathist_reset(&a->h);
+}
+
+static void lat_record(struct hub_run *h, const struct oc_hub_sample_info *i)
+{
+    struct lat_acc *a = &h->lat[i->source];
+    if (a->h.n > 0 && (a->inst != i->instance || a->gen != i->generation))
+        lat_flush(h, i->source, "identity");
+    if (a->h.n == 0) {
+        a->inst = i->instance;
+        a->gen = i->generation;
+        a->first_rx_ns = i->hub_rx_ns;
+    }
+    a->last_rx_ns = i->hub_rx_ns;
+    oc_lathist_add_ns(&a->h, i->sample->t_mono_ns, i->hub_rx_ns);
+}
+
 static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
 {
     struct hub_run *h = ctx;
@@ -168,6 +254,7 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
         return;
     struct src_acc *a = &h->acc[i->source];
     a->cb_samples++;
+    lat_record(h, i);
     bool bad = false;
     if (i->origin != h->origin || i->sample->origin != h->origin) {
         a->origin_bad++;
@@ -259,7 +346,7 @@ static int fmt_src(struct hub_run *h, const struct oc_hub *hub, unsigned src, bo
         "SRC src=%s state=%s avail=%d authorized=%d inst=%u gen=%u accepted=%llu lost=%llu "
         "unobs=%llu dup=%llu regr=%llu ts_back=%llu last_seq=%u st_ok=%llu st_other=%llu "
         "ident_mismatch=%llu conns=%llu reconn=%llu resets=%llu cb_samples=%llu "
-        "check_fail=%llu origin_bad=%llu";
+        "check_fail=%llu origin_bad=%llu hub_inst=%u";
 #define SRC_ARGS                                                                              \
     src_name(src), state_name(st.state), st.available, st.authorized, st.instance,           \
         st.generation, (unsigned long long)st.seq.accepted, (unsigned long long)st.seq.lost, \
@@ -269,7 +356,7 @@ static int fmt_src(struct hub_run *h, const struct oc_hub *hub, unsigned src, bo
         (unsigned long long)st.identity_mismatches, (unsigned long long)st.connections,      \
         (unsigned long long)st.reconnects, (unsigned long long)st.resets,                    \
         (unsigned long long)a->cb_samples, (unsigned long long)a->check_fail,                \
-        (unsigned long long)a->origin_bad
+        (unsigned long long)a->origin_bad, h->opts->instance
     if (critical)
         return oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS, fmt, SRC_ARGS);
     (void)oc_runlog_line(&h->log, fmt, SRC_ARGS);
@@ -303,6 +390,8 @@ static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
     fmt_hub_stat(h, hub, "STAT");
     (void)fmt_src(h, hub, OC_SOURCE_LIGHT, false);
     (void)fmt_src(h, hub, OC_SOURCE_DISTANCE, false);
+    lat_flush(h, OC_SOURCE_LIGHT, "period");
+    lat_flush(h, OC_SOURCE_DISTANCE, "period");
     emit_capture_progress(h);
     emit_fusion_status(h);
     ui_stat(h, "STAT");
@@ -1568,6 +1657,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         (void)setrlimit(RLIMIT_NOFILE, &saved_nofile);
 
     /* Final snapshot BEFORE shutdown (shutdown marks every source down). */
+    lat_flush(&h, OC_SOURCE_LIGHT, "final");
+    lat_flush(&h, OC_SOURCE_DISTANCE, "final");
     for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
         rc = fmt_src(&h, &hub, s, true);
         if (rc != 0) {

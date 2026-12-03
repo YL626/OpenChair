@@ -1,0 +1,7 @@
+valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./build/plain/test_lathist
+== test_layout
+== test_quantile_bound_against_exact
+== test_small_exact_cases
+== test_neg_over_empty_args
+== test_sparse_chunks
+test_lathist: all tests passed

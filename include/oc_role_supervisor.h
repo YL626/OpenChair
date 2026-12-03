@@ -193,6 +193,7 @@ struct oc_sup_opts {
     const char *child_exe;              /* testing: exec this instead of /proc/self/exe */
     uint64_t lifetime_ms;               /* 0 = until SIGTERM/SIGINT */
     uint32_t stat_ms;                   /* 0 = no STAT lines */
+    uint32_t child_stat_ms;             /* S10.3: --stat-ms passed to every child (0 = none) */
     uint32_t heartbeat_ms;              /* children's heartbeat period */
     uint32_t startup_timeout_ms, ack_timeout_ms, spawn_timeout_ms, teardown_ms, hb_log_ms;
     /* S4.5B reader recovery policy (oc_recovery.h); 0 = the policy default.

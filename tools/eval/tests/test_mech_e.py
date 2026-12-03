@@ -1,0 +1,216 @@
+"""mech_e: trial timelines, missing / duplicate / inconsistent events, loss accounting, targets."""
+import unittest
+
+import mech_e
+import oclog
+
+MS = 1_000_000
+
+
+class Log:
+    """Builds a fallback log; times are ms on CLOCK_MONOTONIC."""
+
+    def __init__(self):
+        self.lines, self.seq = [], 0
+
+    def add(self, ms, ev, comp, inst, pid, msg="x"):
+        m = None if ms is None else int(ms * MS)
+        mono = "-" if m is None else f"{m // 10**9}.{m % 10**9:09d}"
+        self.lines.append(f"OCFL1 seq={self.seq} mono={mono} wall=1.000 sess=0abc ev={ev} comp={comp} inst={inst} "
+                          f"pid={pid} kind=SYSTEM origin=NONE inj=0 msg={msg}\n")
+        self.seq += 1
+        return self
+
+    def events(self):
+        return oclog.read_flog(self.lines)[0]
+
+
+def reader_start(log, t, comp, inst, pid):
+    log.add(t, "SPAWN", comp, inst, pid, "role=x exec=ok")
+    log.add(t + 1, "CHILD_READY", comp, inst, pid)
+    log.add(t + 20, "PIPELINE_UP", comp, inst, pid)
+    log.add(t + 21, "SENSOR_VALID", comp, inst, pid)
+
+
+def inj(t, comp="light", inst=1, pid=101, kind="crash", ok=True, iid="i1"):
+    return {"type": "injection", "id": iid, "kind": kind, "comp": comp, "inst": inst, "pid": pid,
+            "mono_ns": int(t * MS), "ok": ok, "origin": "SIMULATED"}
+
+
+def crash_recovery(log, t, comp, old, new, pid_old, pid_new):
+    log.add(t + 0.3, "CONTROL_EOF", comp, old, pid_old)
+    log.add(t + 0.4, "CHILD_EXIT", comp, old, pid_old, "status=signal:9")
+    log.add(t + 0.5, "RECOVERY_STATE", comp, old, pid_old, "from=READY to=BACKOFF reason=CRASH")
+    reader_start(log, t + 1000, comp, new, pid_new)
+
+
+class Trials(unittest.TestCase):
+    def test_crash_recovered_timeline(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        crash_recovery(log, 5000, "light", 1, 4, 101, 104)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual(t["status"], "RECOVERED")
+        self.assertAlmostEqual(t["detect_ms"], 0.3, places=3)
+        self.assertEqual(t["detect_event"], "CONTROL_EOF")
+        self.assertAlmostEqual(t["spawn_ms"], 1000.0, places=3)
+        self.assertAlmostEqual(t["ready_ms"], 1001.0, places=3)
+        self.assertAlmostEqual(t["first_sample_ms"], 1020.0, places=3)
+        self.assertAlmostEqual(t["valid_ms"], 1021.0, places=3)
+        self.assertEqual(t["new_inst"], 4)
+
+    def test_policy_backoff_recorded(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CHILD_EXIT", "light", 1, 101)
+        log.add(5000.4, "RECOVERY_STATE", "light", 1, 101,
+                "from=READY to=BACKOFF reason=CRASH counted=1 fails_in_window=3 next_delay_ms=4000 restarts=2")
+        reader_start(log, 9000, "light", 4, 104)
+        res = mech_e.analyze_injections([inj(5000)], log.events())
+        t = res["trials"][0]
+        self.assertEqual((t["policy_backoff_ms"], t["fails_in_window"]), (4000, 3))
+        self.assertAlmostEqual(res["summary"]["crash/reader"]["valid_minus_backoff_ms"]["max"], 21.0, places=3)
+
+    def test_spawn_is_not_recovery(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CHILD_EXIT", "light", 1, 101)
+        log.add(6000, "SPAWN", "light", 4, 104)
+        log.add(6001, "CHILD_READY", "light", 4, 104)            # ready, but never a valid sample
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual((t["status"], t["last_stage"]), ("NOT_RECOVERED", "ready"))
+        self.assertNotIn("valid_ms", t)
+
+    def test_not_detected(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual(t["status"], "NOT_DETECTED")
+
+    def test_pid_mismatch_and_dead_target(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        crash_recovery(log, 5000, "light", 1, 4, 101, 104)
+        t = mech_e.analyze_trial(inj(5000, pid=999), log.events(), None)
+        self.assertEqual(t["status"], "INCONSISTENT")
+        self.assertIn("pid_mismatch", t["reasons"])
+        t = mech_e.analyze_trial(inj(9000, inst=1, pid=101), log.events(), None)
+        self.assertIn("target_exited_before_injection", t["reasons"])
+        t = mech_e.analyze_trial(inj(5000, inst=77, pid=101), log.events(), None)
+        self.assertIn("target_instance_not_in_log", t["reasons"])
+
+    def test_injection_failed(self):
+        t = mech_e.analyze_trial(inj(1, ok=False) | {"error": "ESRCH"}, [], None)
+        self.assertEqual((t["status"], t["reasons"]), ("INJECTION_FAILED", ["ESRCH"]))
+
+    def test_hang_detection_and_early_exit(self):
+        log = Log()
+        reader_start(log, 0, "distance", 2, 102)
+        log.add(8000, "RECOVERY_STATE", "distance", 2, 102, "from=READY to=KILLING reason=HANG")
+        log.add(8000.1, "CHILD_KILLED", "distance", 2, 102, "reason=HANG policy SIGKILL")
+        log.add(8000.4, "CHILD_EXIT", "distance", 2, 102, "status=signal:9 ready=0 (killed)")
+        reader_start(log, 9000, "distance", 5, 105)
+        t = mech_e.analyze_trial(inj(5000, "distance", 2, 102, "hang"), log.events(), None)
+        self.assertEqual(t["status"], "RECOVERED")
+        self.assertAlmostEqual(t["detect_ms"], 3000.0, places=3)
+        self.assertEqual(t["detect_event"], "RECOVERY_STATE/HANG")
+        # a crash-type CHILD_EXIT before any hang detection: the "hang" was not what ended it
+        log2 = Log()
+        reader_start(log2, 0, "distance", 2, 102)
+        log2.add(5500, "CHILD_EXIT", "distance", 2, 102, "status=signal:11")
+        log2.add(5600, "RECOVERY_STATE", "distance", 2, 102, "reason=HANG")
+        t = mech_e.analyze_trial(inj(5000, "distance", 2, 102, "hang"), log2.events(), None)
+        self.assertEqual(t["status"], "INCONSISTENT")
+        self.assertIn("exited_before_hang_detection", t["reasons"])
+
+    def test_hub_needs_both_readers_valid(self):
+        log = Log()
+        reader_start(log, 0, "hub", 3, 103)
+        reader_start(log, 10, "light", 1, 101)
+        reader_start(log, 10, "distance", 2, 102)
+        log.add(5000.2, "CONTROL_EOF", "hub", 3, 103)
+        log.add(6000, "SPAWN", "hub", 6, 106)
+        log.add(6001, "CHILD_READY", "hub", 6, 106)
+        log.add(6500, "PIPELINE_UP", "light", 1, 101)
+        log.add(6501, "SENSOR_VALID", "light", 1, 101)
+        t = mech_e.analyze_trial(inj(5000, "hub", 3, 103), log.events(), None)
+        self.assertEqual((t["status"], t["last_stage"]), ("NOT_RECOVERED", "ready"))
+        self.assertAlmostEqual(t["first_sample_ms"], 1500.0, places=3)
+        log.add(6540, "PIPELINE_UP", "distance", 2, 102)
+        log.add(6550, "SENSOR_VALID", "distance", 2, 102)
+        t = mech_e.analyze_trial(inj(5000, "hub", 3, 103), log.events(), None)
+        self.assertEqual(t["status"], "RECOVERED")
+        self.assertAlmostEqual(t["valid_ms"], 1550.0, places=3)   # the LATER of the two readers
+
+    def test_window_bounds_and_untimed_events(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(None, "CHILD_EXIT", "light", 1, 101)               # mono '-': unusable for timing
+        crash_recovery(log, 5000, "light", 1, 4, 101, 104)
+        # a window that closes before the replacement's valid sample
+        t = mech_e.analyze_trial(inj(5000), log.events(), int(6010 * MS))
+        self.assertEqual((t["status"], t["last_stage"]), ("NOT_RECOVERED", "ready"))
+
+    def test_duplicate_lines_do_not_double_count(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        crash_recovery(log, 5000, "light", 1, 4, 101, 104)
+        lines = log.lines + log.lines                               # every line twice (file + stderr)
+        ev, rep = oclog.read_flog(lines)
+        self.assertEqual(rep.duplicates, len(log.lines))
+        res = mech_e.analyze_injections([inj(5000)], ev)
+        self.assertEqual(res["summary"]["crash/reader"]["valid_ms"]["n"], 1)
+
+    def test_summary_groups_and_next_injection_window(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        crash_recovery(log, 5000, "light", 1, 4, 101, 104)
+        crash_recovery(log, 10000, "light", 4, 7, 104, 107)
+        res = mech_e.analyze_injections([inj(10000, inst=4, pid=104, iid="b"), inj(5000, iid="a")], log.events())
+        self.assertEqual([t["id"] for t in res["trials"]], ["a", "b"])
+        s = res["summary"]["crash/reader"]
+        self.assertEqual((s["trials"], s["status"]), (2, {"RECOVERED": 2}))
+        self.assertEqual(res["trials"][0]["new_inst"], 4)            # not the later instance 7
+
+
+class Loss(unittest.TestCase):
+    def test_classes_kept_apart(self):
+        lines = [
+            "SRC src=light state=ACTIVE inst=1 gen=1 accepted=100 lost=2 unobs=0 dup=0 regr=0 ts_back=0 hub_inst=3",
+            "SRC src=light state=ACTIVE inst=1 gen=1 accepted=40 lost=0 unobs=30 dup=0 regr=0 ts_back=0 hub_inst=6",
+            "SRC src=light state=IDLE inst=0 gen=0 accepted=0 lost=0 hub_inst=6",
+            "STAT role=light origin=SIMULATED inst=1 attempted=150 sent=120 unsent_disc=25 bp_drop=5 send_fail=0",
+            "SUMMARY role=light origin=SIMULATED inst=1 attempted=180 sent=150 unsent_disc=25 bp_drop=5 send_fail=0 exit=0",
+            "STAT role=light origin=SIMULATED inst=1 attempted=1 sent=1 unsent_disc=0 bp_drop=0 send_fail=0",
+        ]
+        r = mech_e.loss_accounting(lines)
+        row = r["per_reader_instance"][0]
+        self.assertEqual(row["reader_line"], "SUMMARY")              # a stray later STAT does not win
+        self.assertEqual((row["sent"], row["delivered_at_hubs"], row["hub_seq_lost"]), (150, 140, 2))
+        self.assertEqual((row["drop_disconnected"], row["drop_backpressure"], row["unaccounted"]), (25, 5, 10))
+        self.assertEqual(len(r["hub_streams"]), 2)
+
+    def test_reader_without_lines(self):
+        r = mech_e.loss_accounting(["SRC src=distance inst=2 gen=1 accepted=5 lost=0 hub_inst=0"])
+        row = r["per_reader_instance"][0]
+        self.assertIsNone(row["sent"])
+        self.assertIsNone(row["unaccounted"])
+
+
+class Targets(unittest.TestCase):
+    def test_target_rows(self):
+        inj_res = {"summary": {"crash/reader": {"detect_ms": oclog.summarize([0.3, 150.0]),
+                                                "valid_ms": oclog.summarize([1000.0, 1100.0])},
+                               "hang/reader": {"detect_ms": oclog.summarize([3000.0, 3600.0])}}}
+        lat = {"windows": {"idle": {"light": {"p99_us": 59, "n": 100}},
+                           "loaded": {"light": {"p99_us": "over", "n": 10}}}}
+        rows = {r["target"]: r for r in mech_e.check_targets(inj_res, lat)}
+        self.assertFalse(rows["crash_detect_p99_ms (reader)"]["met"])     # 150 > 100: reported as a miss
+        self.assertTrue(rows["crash_first_valid_p95_ms (reader)"]["met"])
+        self.assertFalse(rows["hang_detect_max_ms (reader)"]["met"])
+        self.assertTrue(rows["latency_idle_p99_us (light)"]["met"])
+        self.assertFalse(rows["latency_loaded_p99_us (light)"]["met"])
+
+
+if __name__ == "__main__":
+    unittest.main()

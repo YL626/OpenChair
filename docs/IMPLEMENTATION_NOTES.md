@@ -1819,7 +1819,7 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
   - Mechanism, from code reading: `emit_periodic` prints the `SRC` lines before `FUSSTAT` in each `stat_ms` tick. The test waits for `reconn >= 1 && ready == 1`, and a pre-rejection FUSSTAT also has `ready=1`. If the rejection and the reconnect fall in the same tick, the wait can be satisfied between the two lines. This check is not guarded by `g_valgrind`, unlike F4a's other timing-dependent check, and the race exists in the committed test.
   - Follow-up, `f4a-valgrind-head-vs-s10-2.txt`: three alternating Valgrind runs each of committed HEAD and the S10.2 code, all 7/7 and all F4a `state=REJECTED`, with 0 Valgrind errors.
   - The failure did not reproduce, so the race explanation is from code reading, not a deterministic reproduction. The test was not changed; making it robust (wait for a FUSSTAT emitted after the FUSRESULT) is a separate test fix for review.
-- **Strict optimized compile.** Every `src/*.c` and `src/ui/*.c` compiles clean at `-std=c23 -Wall -Wextra -Werror -pedantic -O2` (49 files), and `oc_ipc.c` also at `-O3`. The default build (`make`) is clean and unchanged.
+- **Strict optimized compile.** Every `src/*.c` and `src/ui/*.c` compiles clean at `-std=c23 -Wall -Wextra -Werror -pedantic -O2` (48 files; `o2-all-sources.txt` has 49 `ok` lines because the extra `-O3` line for `oc_ipc.c` is counted too; corrected in S10.3, earlier reports and the `11c413d` commit message said 49), and `oc_ipc.c` also at `-O3`. The default build (`make`) is clean and unchanged.
 - **Not run, by agreement.** `make test` / `make asan` / `make memcheck` as a whole, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (no supervisor or control-channel code changed; the supervisor sees DP changes only as later SOURCE_DOWN timing inside the hub), mutation campaign, fresh-context review (still due once for the S10 slice group).
 
 **Addendum (after approval): F4a fresh-status test correction (test-only).** Source inspection established the race. In each tick `emit_periodic` prints the `SRC` lines before `FUSSTAT`. F1, F2 and F4b already require a FUSSTAT counted after the FUSRESULT (`fus_stat_n > n0`); F4a alone waited on `reconn >= 1 && ready == 1`, which a pre-rejection `state=CAPTURING ready=1` line also satisfies. F4a now records `n0 = fus_stat_n` after the FUSRESULT and also requires `fus_stat_n > n0`. The hub prints FUSRESULT before any later FUSSTAT and the harness reads lines in order, so that line reflects the terminal state. The expected behaviour (`state=REJECTED`, readiness back, reader alive) is unchanged; no product code changed. After the change, once each: `test-fusion-mp`, `asan-fusion-mp` and `memcheck-fusion-mp` 7/7, exit 0, no Valgrind errors (`f4a-fix-*.txt`). The original race was intermittent, so this correction has no deterministic fail-first run; the original failing output and the six comparison runs are kept unchanged.
@@ -1844,3 +1844,86 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
   - The three software review findings are resolved, and the revised `oc_position` interface is approved and compatible with S6. It is still not wired into the hub.
   - Physical VL6180X verification on the Pi remains mandatory before feature freeze.
 - The S6–S10 stack is **not** replayed or rebased. That waits until #50 and #52 are approved and merged; then S6..S10 are replayed onto the new `main` in order, followed by a full integrated regression.
+
+## 26. S10.3: Mechanism E instrumentation and evaluation tools (#39, host-tested, SIMULATED)
+
+**Scope.** This slice adds the minimum tooling needed to measure the Mechanism E rows of DESIGN.md §6. It is uncommitted for review, on `YL626-S10-integration` after `266f316`.
+- C changes:
+  - `include/oc_lathist.h`, `src/oc_lathist.c`: a new bounded latency histogram.
+  - `src/oc_role_hub.c`: per-source latency intervals, SAMPLAT/SAMPLATB lines, and `hub_inst=` on SRC.
+  - `src/oc_role_supervisor.c`, `include/oc_role_supervisor.h`: `--child-stat-ms`, which replaces the fixed `--stat-ms 0` in the child argv. No new argv slot.
+- Tests:
+  - `tests/test_lathist.c`;
+  - `tests/mp_harness.h` (SAMPLAT consistency counters);
+  - `tests/test_multiproc.c` (T9 latency checks);
+  - `tests/test_supervisor.c` (`e_parse`).
+- Makefile: `test-lathist`, `asan-lathist` and `memcheck-lathist` (also in `test`/`asan`/`memcheck`), plus `test-evaltools`.
+- Tools: `tools/eval/` (Python standard library; `oclog`, `ocmon`, `ocinject`, `mech_e`, `mech_e_demo`, tests and README).
+- Not changed: control protocol, IPC, recovery policy, store, readers, fusion. No new process, message or storage format.
+- The course PDF could not be read on this host (no PDF tools). Scope follows DESIGN.md §6 and issue #39, which cite the spec.
+
+**Design.**
+- **One clock.** Every timestamp is CLOCK_MONOTONIC: the reader's `t_mono_ns`, the hub's per-sample `hub_rx_ns`, the fallback log's `mono`, and the Python tools' `clock_gettime_ns`. Comparisons are therefore valid only on one host and boot.
+- **Latency in the hub.**
+  - Every delivered sample adds `hub_rx_ns - t_mono_ns` to a fixed 200-bucket histogram for its source. An interval holds one (instance, generation).
+  - An interval is reported and reset at the periodic tick, on an identity change, and at orderly exit, as one summary line plus sparse bucket lines. Nothing is written per sample.
+  - Resolution, overflow, negative values and the nearest-rank upper-bound percentile are documented in `include/oc_lathist.h` and `tools/eval/README.md`. The result is never below the exact value and at most 12.5 % above it.
+  - `iv` and `parts` make dropped routine lines detectable. `hub_inst` keys intervals and SRC counters per hub process, because counters restart in a replacement hub.
+- **Supervisor.** `--child-stat-ms N` (default 0, unchanged behaviour) lets supervised children print their periodic lines. This was needed because under supervision children got `--stat-ms 0`, so the hub reported nothing during a run.
+- **External tools.** The trial timeline is built from existing fallback-log events:
+  - detect: `CONTROL_EOF`, `CHILD_EXIT` or `RECOVERY_STATE` reason CRASH/HANG;
+  - then `SPAWN`, `CHILD_READY`, `PIPELINE_UP`, `SENSOR_VALID`.
+  - Only `SENSOR_VALID` counts as recovery. For a hub fault, both readers must report `SENSOR_VALID` after the new hub's SPAWN.
+  - Injections record id, kind, target PID and starttime, the instance from argv, and CLOCK_MONOTONIC immediately before the signal. The target must be the only live child with that role.
+  - The `/proc` monitor keys processes by (pid, starttime). Missing, duplicate and inconsistent events produce explicit statuses or counts; nothing is filled in.
+  - Policy backoff (`next_delay_ms`, `fails_in_window`) is recorded per trial, so recovery time can be split into policy delay and mechanism overhead.
+- **Line lengths.** SAMPLAT is at most 433 bytes and SAMPLATB at most 466 (`static_assert` on the payload), both under `OC_RUNLOG_MAX` 480. SRC with `hub_inst` is 415 bytes with 10-digit counters.
+  - Pre-existing, unchanged risk: with 20-digit counters SRC could reach 583 bytes (563 before this slice). That needs about 10^19 samples, so it is not a practical risk.
+
+**Tests and verification on the final code** (raw output: `YL626/evidence/s10-3-mech-e-tools/`):
+- **Fail-first:**
+  - Supervisor `e_parse` (`--child-stat-ms` unknown): 1 failed check.
+  - `test_multiproc` T9 against a build of `266f316` (no SAMPLAT): 6 failed checks, other scenarios passed.
+  - `oc_lathist` is a new module. Its tests were written with it, and 4 targeted mutants were run: off-by-one bucket bound, no clamp to the maximum, floor instead of ceiling rank, negative values binned. All 4 were killed (`lathist-mutants.txt`).
+- **Python:** `make test-evaltools`, 41 tests. They cover parsing, duplicate/conflict/gap handling, percentiles, histogram layout parity with C, interval validation, trial classification, the hub both-readers rule, windowing, policy backoff, loss classes, `/proc` parsing, PID reuse, steady-window growth, injector target choice and failed signals. 5 targeted mutants were run (spawn counted as recovery, any-reader hub recovery, no de-duplication, PID reuse merged, no C/Python percentile cross-check); all were killed (`evaltools-mutants.txt`).
+- **First T9 run:** a check I wrote expected `why=final` on the last interval. Both sources were already idle by then, so their last intervals ended at a periodic tick. I replaced it with the correct check (known `why` value plus identity). The property that matters, that interval totals equal `cb_samples` exactly with complete parts and no gaps, held throughout.
+- **Passed (exit 0), one sequential script:**
+  - Plain: `test-lathist`, `test-evaltools`, `test-hub`, `test-roles`, `test-multiproc` 8/8, `test-stress` 2/2, `test-live` 6/6, `test-m3a` 5/5, `test-fusion-mp` 7/7, `test-ui-mp` 7/7, `test-ctl-child`, `test-supervisor` (full; justified because the argv of every child changed).
+  - ASan: `asan-lathist`, `asan-roles`, `asan-multiproc`, `asan-ctl-child`, `asan-fusion-mp`, `asan-supervisor`.
+  - Valgrind: `memcheck-lathist`, `memcheck-multiproc`.
+  - Strict compile: all 49 sources at `-O2 -Werror` (48 earlier + `oc_lathist.c`; default build unchanged).
+- **Host demonstration** (`demo/`; raw artifacts in `demo/raw/`, summary regenerated from raw by the final analyzer; `demo-console.txt` keeps the first analysis as printed). One run with 3 crashes per reader, 1 hang per reader, 1 hub crash, a 10 s idle window and a 10 s window under 12 busy-loop processes. All 9 trials RECOVERED.
+
+  | Trial group | Detect (ms) | Valid service (ms) | Policy backoff (ms) | Valid − backoff (ms) |
+  |---|---|---|---|---|
+  | Reader crash (n=6) | p50 0.3, max 2.6 | 1033–4063 | 1000/2000/4000 | 32–65 |
+  | Reader hang (n=2) | 2136, 2573 | 10204, 10609 | 8000 (4th failure in window) | 2204, 2609 (includes detection) |
+  | Hub crash (n=1) | 0.3 | 1542 | 1000 | 542 |
+
+  - Latency in µs, upper bounds. Idle: light p50 43, p99 55 (n=450); distance p50 43, p99 74 (n=180). Loaded: light p50 13, p99 175, max 246; distance p50 21, p99 1279, max 1924.
+  - 125 intervals: 0 incomplete, 0 gaps, 0 C/Python percentile mismatches.
+  - Fallback log: 295 events, 0 duplicates, 0 gaps.
+  - Supervisor steady window: fd growth 0, RSS growth 0. Child fds constant across replacements: hub 9, readers 7.
+  - Monitor: 155 rounds, 0 processes vanished mid-read.
+  - Sample accounting: 105 drops while readers were disconnected (the hub outage), 0 backpressure drops, 0 hub sequence loss. `unaccounted` was −21 to +18 per instance (kill-boundary resolution, as documented).
+  - The DESIGN targets that could be evaluated were met at these small n. That is a HOST-GENERATED SIMULATED demonstration only, with n far below the ≥30 trials and 100 restarts the plan requires.
+- **Not run, by agreement:** `make test` / `asan` / `memcheck` as a whole, `memcheck-supervisor`, the restart campaign, the final benchmark campaign, a fresh-context review (still due for the S10 slice group) and a full mutation campaign.
+
+**Findings worth carrying into the evaluation.**
+- Time to valid service after a crash is dominated by the restart policy's backoff, which doubles within the 10-minute window. Successive faults on one child are not independent, so the campaign must either space trials beyond the policy window or report `valid_minus_backoff_ms` alongside raw recovery. Otherwise the "first valid sample p95 ≤ 5 s" target is a property of the backoff values, not of the mechanism. Example: the 4th failure gets an 8 s backoff, and the hang trials' 10.2–10.6 s recovery would miss the target if it applied to hangs.
+- Hang detection was 2.1–2.6 s, not 3 s. Liveness counts from the last heartbeat received, so the phase of `SIGSTOP` relative to the 1 Hz heartbeat matters. The campaign needs ≥30 trials for a distribution.
+- Under CPU saturation the median latency fell (43 → 13–21 µs) while the tail grew (p99 up to 1.3 ms). Plausibly the busy cores no longer enter deep idle states. This is host behaviour; the Pi must be measured.
+
+**Limitations.**
+- Host-only, SIMULATED; nothing is Pi evidence. CLOCK_MONOTONIC comparisons hold only on one host and boot.
+- Latency covers reader-read-return to hub-receive, not the sensor's conversion time.
+- A killed hub loses its open interval (≤ one `--child-stat-ms` tick). Reader and hub counters are as of each process's last line, so sample accounting at kill boundaries has that resolution.
+- The fd counts are those of the running children (hub 9, readers 7). DESIGN's "post-exec set exactly {0,1,2,3}" is a different instant: right after exec, before the role opens its sockets. The existing spawn/supervisor tests check that; this monitor samples at 0.5 s and cannot.
+- CPU resolution is `SC_CLK_TCK` (10 ms) over each process's sampled life. Short-lived processes give coarse percentages.
+- `UI_FAIL` and the hub's report lines are on the supervisor's stdout, so soak tooling must keep stdout (carried from S10.1).
+- No single-process baseline, no campaign, no loaded-CPU hang/crash runs, and no Mechanism D evaluation (Kacper's).
+
+**Learning notes.**
+- A spawned process is not a recovered service. The event log already separated SPAWN, READY, PIPELINE_UP and SENSOR_VALID; the tooling's job was to refuse to collapse them.
+- Measuring exposed the policy, not just the mechanism: the backoff schedule, not process restart, sets the recovery numbers.
+- Re-checking my own evidence found the "49 sources" error in the S10.2 report (the count included an extra `-O3` line). It is corrected in section 25, CLAUDE.md and the PR #57 description. The pushed `11c413d` commit message still says 49, and that cannot be changed without a force-push.

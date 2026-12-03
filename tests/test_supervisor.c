@@ -2607,6 +2607,14 @@ static void e_parse(void)
           o.restart_ready_ms == 900);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b");
     CHECK(rc == 0 && o.restart_backoff_ms == 0 && o.restart_grace_ms == 0);   /* 0 = policy default */
+    /* S10.3 (#39): --child-stat-ms forwards --stat-ms to every child; default 0 (unchanged) */
+    CHECK(o.child_stat_ms == 0);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "250");
+    CHECK(rc == 0 && o.child_stat_ms == 250);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "60001");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "x");
+    CHECK(rc == -EINVAL);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "2000",
        "--restart-backoff-cap-ms", "1000");
     CHECK(rc == -EINVAL);                                   /* cap below the initial backoff */

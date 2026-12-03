@@ -1,0 +1,33 @@
+timeout 300 ./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-oNuLy9
+  T1 elapsed=1601 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=454310 light=454250 distance=454362 (harness=454249)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=201 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=926 sent=248 bp_drop=58 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 58
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 201 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 454250, inst 7; reader attempted 946->1006 unsent_disc 620->640; hub last_seq 945->1005 lost 58->78 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=185 frozen; light accepted 328 -> 429; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=429 attempted=1127 (bp_drop=58 unsent_disc=640) | hub accepted=429 lost=78 unobs=620
+  T9 latency light: intervals=20 n=429 last: p50_us=39 p99_us=82 max_us=82
+  T9 latency distance: intervals=15 n=185 last: p50_us=39 p99_us=48 max_us=48
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 247 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]

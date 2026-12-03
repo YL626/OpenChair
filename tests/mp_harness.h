@@ -99,6 +99,10 @@ struct child {
     char ui_start[LINE_CAP], ui_fail[LINE_CAP], ui_stat[LINE_CAP], ui_input[LINE_CAP], ui_bind[LINE_CAP];
     unsigned ui_bind_n, ui_begin_n, ui_cancel_n;
     char diag_last[LINE_CAP];
+    /* S10.3 latency lines (hub), per source: running totals and consistency */
+    char lat[3][LINE_CAP];             /* latest SAMPLAT */
+    uint64_t lat_n[3], lat_neg[3], lat_lines[3], lat_iv_gaps[3], lat_parts_missing[3], lat_bucket_sum[3];
+    uint64_t lat_last_iv[3], lat_parts_want[3], lat_parts_seen[3];
     char recent[RECENT_N][LINE_CAP];
     unsigned recent_n;
 };
@@ -200,6 +204,47 @@ static void copy_line(char *dst, const char *src)
     dst[n] = '\0';
 }
 
+/* S10.3: SAMPLAT/SAMPLATB consistency for one hub process: iv contiguous from
+ * 1, every announced part seen, bucket counts sum to n - neg - over. */
+static void lat_close_interval(struct child *c, int idx)
+{
+    if (c->lat_parts_seen[idx] != c->lat_parts_want[idx])
+        c->lat_parts_missing[idx]++;
+    c->lat_parts_seen[idx] = c->lat_parts_want[idx] = 0;
+}
+
+static void lat_line(struct child *c, int idx, const char *line)
+{
+    if (strncmp(line, "SAMPLAT ", 8) == 0) {
+        if (c->lat_lines[idx] > 0)
+            lat_close_interval(c, idx);
+        const uint64_t iv = U(line, "iv");
+        if (iv != c->lat_last_iv[idx] + 1)
+            c->lat_iv_gaps[idx]++;
+        c->lat_last_iv[idx] = iv;
+        c->lat_lines[idx]++;
+        c->lat_n[idx] += U(line, "n");
+        c->lat_neg[idx] += U(line, "neg") + U(line, "over");
+        c->lat_parts_want[idx] = U(line, "parts");
+        copy_line(c->lat[idx], line);
+        return;
+    }
+    if (U(line, "iv") != c->lat_last_iv[idx])
+        return;                          /* counted as missing at the interval close */
+    c->lat_parts_seen[idx]++;
+    const char *b = strstr(line, " b=");
+    for (const char *p = b != nullptr ? b + 3 : ""; *p != '\0';) {
+        const char *colon = strchr(p, ':');
+        if (colon == nullptr)
+            break;
+        c->lat_bucket_sum[idx] += strtoull(colon + 1, nullptr, 10);
+        const char *comma = strchr(colon, ',');
+        if (comma == nullptr)
+            break;
+        p = comma + 1;
+    }
+}
+
 static void store_line(struct child *c, const char *line)
 {
     c->nlines++;
@@ -284,6 +329,10 @@ static void store_line(struct child *c, const char *line)
         copy_line(c->diaghist, line);
     } else if (strncmp(line, "STORE_CLOSE ", 12) == 0) {
         copy_line(c->store_close, line);
+    } else if (strncmp(line, "SAMPLAT ", 8) == 0 || strncmp(line, "SAMPLATB ", 9) == 0) {
+        int idx = kv_eq(line, "src", "light") ? SRC_LIGHT : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;
+        if (idx != SRC_NONE)
+            lat_line(c, idx, line);
     } else if (strncmp(line, "SRC ", 4) == 0) {
         int idx = kv_eq(line, "src", "light") ? SRC_LIGHT
                   : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;

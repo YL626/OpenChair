@@ -893,10 +893,15 @@ verification, limitations, remaining work). In short:
   only): DP-1/DP-2 + -O2, Mechanism E tooling, soak automation, baseline, accuracy.
 
 - S10.2 (IMPLEMENTATION_NOTES section 25): approved; DP-1, DP-2 and the
-  oc_ipc.c -O2 `now` fix committed (11c413d), all 49 sources compile at
+  oc_ipc.c -O2 `now` fix committed (11c413d), all 48 sources (not 49 as first reported) compile at
   -O2 -Werror (default build unchanged). memcheck-fusion-mp failed once (F4a
   stale FUSSTAT; no Valgrind errors); fixed test-only in 35bc65d (fresh-status
   rule). Re-verify F4a under Valgrind at final integration.
+
+- S10.3 (#39, IMPLEMENTATION_NOTES section 26): Mechanism E tooling, UNCOMMITTED
+  pending review: oc_lathist + hub SAMPLAT lines, supervisor --child-stat-ms,
+  tools/eval (parser, /proc monitor, injector, analyzer, host demo). Host
+  demo only (SIMULATED); campaign, baseline and soak runner not started.
 
 - Not implemented: PiTFT display backend/font and GPIO button backend.
 - SHARK (docs/controllers/shark.md) is PROPOSED: DOCUMENTED approval, timing

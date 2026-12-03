@@ -59,7 +59,7 @@ static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
 enum sopt {
     S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
     S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY,
-    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_COUNT
+    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_CSTAT, S_COUNT
 };
 
 static const struct {
@@ -93,6 +93,7 @@ static const struct {
     {"--ui", true, S_UI, 0, 0},
     {"--ui-in", true, S_UI_IN, 0, 0},
     {"--ui-out", true, S_UI_OUT, 0, 0},
+    {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports */
 };
 
 int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
@@ -187,6 +188,7 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
             case S_CAP_ARM: o->capture_arm_timeout_ms = (uint32_t)n; break;
             case S_LIFETIME: o->lifetime_ms = n; break;
             case S_STAT: o->stat_ms = (uint32_t)n; break;
+            case S_CSTAT: o->child_stat_ms = (uint32_t)n; break;
             case S_HB: o->heartbeat_ms = (uint32_t)n; break;
             case S_STARTUP: o->startup_timeout_ms = (uint32_t)n; break;
             case S_ACK: o->ack_timeout_ms = (uint32_t)n; break;
@@ -259,8 +261,11 @@ static void sup_usage(FILE *out)
           "                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]\n"
           "                 [--restart-grace-ms N] [--restart-ready-ms N]\n"
           "                 [--store-dir DIR] [--ui cli|cli3 --ui-in FIFO --ui-out FIFO]\n"
+          "                 [--child-stat-ms N]\n"
           "Starts and supervises the hub and both readers and restarts a failed child.\n"
-          "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n",
+          "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n"
+          "--child-stat-ms N (S10.3, evaluation): every child prints its periodic STAT/SRC/SAMPLAT\n"
+          "lines every N ms on the inherited stdout (default 0: none).\n",
           out);
 }
 
@@ -478,15 +483,16 @@ static void mark_degraded(struct sup *s, const char *why, const struct schild *c
 static int spawn_child(struct sup *s, enum cid id)
 {
     struct schild *c = &s->c[id];
-    char sess[20], inst[12], hb[12];
+    char sess[20], inst[12], hb[12], cstat[12];
     snprintf(sess, sizeof sess, "%llx", (unsigned long long)s->session);
+    snprintf(cstat, sizeof cstat, "%u", s->o->child_stat_ms);   /* S10.3: default 0 = no periodic lines */
     snprintf(inst, sizeof inst, "%u", c->instance);
     snprintf(hb, sizeof hb, "%u", s->o->heartbeat_ms);
     const char *role = id == C_HUB ? "hub" : id == C_LIGHT ? "light" : "distance";
     const char *av[32] = {"openchair", "--role", role, "--input",
                           s->o->input == OC_INPUT_LIVE ? "live" : "sim", "--supervised",
                           "--runtime-dir", s->o->runtime_dir, "--session-id", sess, "--instance", inst,
-                          "--heartbeat-ms", hb, "--stat-ms", "0"};
+                          "--heartbeat-ms", hb, "--stat-ms", cstat};
     int n = 16;
     char cms[12], carm[12];
     if (id == C_HUB && s->o->store_dir != nullptr) {
