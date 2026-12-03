@@ -1,0 +1,87 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -Wl,--wrap=kill,--wrap=execv build/asan/main.o tests/sup_kill_seam.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o -o build/asan/openchair_killseam
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' -DKILLSEAM_BIN='"./build/asan/openchair_killseam"' -DFAKE_CHILD_BIN='"./build/plain/ctl_fake_child"' tests/test_supervisor.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o -o build/asan/test_supervisor
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_supervisor
+== e_parse
+== e_supervised_pipeline
+  supervisor CPU over 3 s idle: 0 ticks; fds while running: 11
+  teardown took 51 ms
+== e_hub_never_acks
+  hub_no_ack: STARTUP_FAILED (reason=authorization_timeout) after 852 ms
+== e_ack_with_wrong_auth_seq
+  hub_bad_seq_ack: STARTUP_FAILED (reason=authorization_timeout) after 852 ms
+== e_authorization_rejected
+  hub_reject: STARTUP_FAILED (reason=authorization_rejected) after 51 ms
+== e_hub_wrong_identity
+  hub_wrong_session: STARTUP_FAILED (reason=hub_not_ready) after 852 ms
+  hub_wrong_pid: STARTUP_FAILED (reason=hub_not_ready) after 853 ms
+== e_reader_exits_during_startup
+  light_exit: STARTUP_FAILED (reason=light_exited_during_startup) after 51 ms
+== e_hub_dies_during_startup
+  hub_exit_late: STARTUP_FAILED (reason=hub_exited_during_startup) after 1052 ms
+== e_child_exe_missing
+== e_sigterm_during_startup
+== e_teardown_sigkill_fallback
+  stubborn hub killed; teardown took 551 ms (teardown-ms 500)
+== e_reader_crash_recovers
+== e_reader_sigstop_hang_recovers
+  light SIGSTOP -> HANG kill after 1755 ms (3 x 200 ms period)
+  distance SIGSTOP -> HANG kill after 1755 ms (3 x 200 ms period)
+== e_control_eof_recovers
+  supervisor CPU over 2 s after control-EOF recovery: 0 ticks
+== e_restart_storm_exhausts
+  storm: exhausted after 1554 ms (backoff 100/200/400/800 ms)
+== e_replacement_startup_failures
+== e_delayed_termination
+== e_hub_unavailable_defers
+== e_hub_unacknowledged_authorization
+== e_stale_instance_after_replacement
+== e_shutdown_no_restart
+== e_heartbeats_queued_during_slow_spawn
+  run 0: replacement spawn blocked the supervisor for 27002 ms
+  run 1: replacement spawn blocked the supervisor for 4502 ms
+  run 1: stopped distance judged hung 0 ms after supervision resumed
+== e_hub_sigkill_recovers
+== e_hub_sigstop_hang_recovers
+== e_hub_control_eof_recovers
+== e_hub_storage_recovers
+== e_sui_store_ui_recovery
+== e_sui_store_kill_pending
+== e_sui_endpoint_missing
+== e_sui_display_full_then_gone
+== e_hub_replacement_startup_failure
+== e_hub_kill_pending
+== e_hub_reauth_reconnect_and_stale_ack
+== e_hub_and_reader_simultaneous
+== e_hub_recovers_with_reader_exhausted
+== e_shutdown_during_hub_recovery
+== e_reconcile_dropped_source_down
+== e_reconcile_dropped_pipeline_sensor_storage
+== e_reconcile_dropped_store_fail
+== e_critical_evidence_under_routine_flood
+== e_sustained_invalid_traffic
+== e_drain_fairness_under_flood
+  SIGTERM under flood: stopped in 50 ms
+== e_flapping_sensor_is_routine
+== e_retired_instance_events_after_crash
+== e_reconcile_needs_new_samples
+== e_reconcile_waits_for_ack
+== e_reconcile_degraded_reader
+== e_validity_requires_hub_evidence
+== e_stale_validity_expires
+== e_orderly_shutdown
+== e_sigterm_before_hub_ready
+== e_shutdown_escalates_stopped_children
+  shutdown with two stopped children: 1052 ms (teardown-ms 500)
+== e_second_signal_skips_grace
+  second SIGTERM: stopped after 100 ms (teardown-ms 20000)
+== e_shutdown_incomplete_kill_pending
+== e_parent_death_children_exit
+  run 0 (real children): children gone 0 ms after the supervisor's SIGKILL
+  run 1 (deaf light proxy): children gone 0 ms after the supervisor's SIGKILL
+== e_shutdown_during_reader_recovery
+== e_shutdown_counts_abnormal_exit
+== e_shutdown_stop_request_without_channel
+  case arose: a live reader with a closed channel at shutdown (checked above)
+== e_noise_is_ignored
+== e_live_without_hardware
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]

@@ -1,0 +1,18 @@
+./build/plain/test_bq
+ring 0: pushed=12372 dropped=187628 popped=12372 high_water=16
+ring 1: pushed=8234 dropped=191766 popped=8234 high_water=16
+test_bq: OK
+OC_BASELINE_BIN=/home/rauld/projects/OpenChair/build/plain/oc_baseline python3 -I -m unittest discover -s bench/baseline -p 'test_baseline*.py' -v
+test_contained_thread_exit_is_restarted_without_touching_the_other_source (test_baseline_proc.Baseline.test_contained_thread_exit_is_restarted_without_touching_the_other_source) ... ok
+test_hang_detected_abandoned_replaced_and_joined_at_stop (test_baseline_proc.Baseline.test_hang_detected_abandoned_replaced_and_joined_at_stop) ... ok
+test_process_fatal_fault_ends_the_process (test_baseline_proc.Baseline.test_process_fatal_fault_ends_the_process) ... ok
+test_repeated_exits_follow_the_backoff_sequence (test_baseline_proc.Baseline.test_repeated_exits_follow_the_backoff_sequence) ... ok
+test_sigterm_stops_cleanly (test_baseline_proc.Baseline.test_sigterm_stops_cleanly) ... ok
+test_steady_state_exact_accounting_and_order (test_baseline_proc.Baseline.test_steady_state_exact_accounting_and_order) ... ok
+test_usage_errors (test_baseline_proc.Baseline.test_usage_errors) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 27.373s
+
+OK
+exit=0

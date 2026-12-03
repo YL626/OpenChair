@@ -1,0 +1,111 @@
+python3 -I -m unittest discover -s tools/eval/tests -t tools/eval -v
+test_classes_kept_apart (tests.test_mech_e.Loss.test_classes_kept_apart) ... ok
+test_reader_without_lines (tests.test_mech_e.Loss.test_reader_without_lines) ... ok
+test_supervisor_sessions_kept_apart (tests.test_mech_e.Loss.test_supervisor_sessions_kept_apart) ... ok
+test_empty_groups_never_pass (tests.test_mech_e.Targets.test_empty_groups_never_pass) ... ok
+test_inconsistent_and_failed_injections_fail_every_target (tests.test_mech_e.Targets.test_inconsistent_and_failed_injections_fail_every_target) ... ok
+test_isolated_and_repeated_failures_reported_separately (tests.test_mech_e.Targets.test_isolated_and_repeated_failures_reported_separately) ... ok
+test_not_detected_trial_fails_detection_target (tests.test_mech_e.Targets.test_not_detected_trial_fails_detection_target) ... ok
+test_not_recovered_counts_for_detection_but_fails_recovery (tests.test_mech_e.Targets.test_not_recovered_counts_for_detection_but_fails_recovery) ... ok
+test_summary_split_by_isolation (tests.test_mech_e.Targets.test_summary_split_by_isolation) ... ok
+test_target_rows (tests.test_mech_e.Targets.test_target_rows) ... ok
+test_unclassified_isolation_fails_closed (tests.test_mech_e.Targets.test_unclassified_isolation_fails_closed) ... ok
+test_crash_recovered_timeline (tests.test_mech_e.Trials.test_crash_recovered_timeline) ... ok
+test_duplicate_lines_do_not_double_count (tests.test_mech_e.Trials.test_duplicate_lines_do_not_double_count) ... ok
+test_hang_detection_and_early_exit (tests.test_mech_e.Trials.test_hang_detection_and_early_exit) ... ok
+test_hub_needs_both_readers_valid (tests.test_mech_e.Trials.test_hub_needs_both_readers_valid) ... ok
+test_injection_failed (tests.test_mech_e.Trials.test_injection_failed) ... ok
+test_not_detected (tests.test_mech_e.Trials.test_not_detected) ... ok
+test_pid_mismatch_and_dead_target (tests.test_mech_e.Trials.test_pid_mismatch_and_dead_target) ... ok
+test_policy_backoff_recorded (tests.test_mech_e.Trials.test_policy_backoff_recorded) ... ok
+test_spawn_is_not_recovery (tests.test_mech_e.Trials.test_spawn_is_not_recovery) ... ok
+test_summary_groups_and_next_injection_window (tests.test_mech_e.Trials.test_summary_groups_and_next_injection_window) ... ok
+test_window_bounds_and_untimed_events (tests.test_mech_e.Trials.test_window_bounds_and_untimed_events) ... ok
+test_dashes (tests.test_oclog.FlogParse.test_dashes) ... ok
+test_fields (tests.test_oclog.FlogParse.test_fields) ... ok
+test_mono_parse (tests.test_oclog.FlogParse.test_mono_parse) ... ok
+test_msg_with_spaces_and_equals (tests.test_oclog.FlogParse.test_msg_with_spaces_and_equals) ... ok
+test_dedup_conflict_gap_prefix_order (tests.test_oclog.FlogRead.test_dedup_conflict_gap_prefix_order) ... ok
+test_sessions_kept_apart (tests.test_oclog.FlogRead.test_sessions_kept_apart) ... ok
+test_layout_matches_oc_lathist (tests.test_oclog.Histogram.test_layout_matches_oc_lathist) ... ok
+test_quantile_over_and_none (tests.test_oclog.Histogram.test_quantile_over_and_none) ... ok
+test_hub_processes_counted_separately (tests.test_oclog.Intervals.test_hub_processes_counted_separately) ... ok
+test_neg_and_over_in_counts (tests.test_oclog.Intervals.test_neg_and_over_in_counts) ... ok
+test_problems_detected_not_merged (tests.test_oclog.Intervals.test_problems_detected_not_merged) ... ok
+test_real_hub_lines (tests.test_oclog.Intervals.test_real_hub_lines) ... ok
+test_supervisor_sessions_kept_apart (tests.test_oclog.Intervals.test_supervisor_sessions_kept_apart) ... ok
+test_window_excludes_straddling (tests.test_oclog.Intervals.test_window_excludes_straddling) ... ok
+test_bad_lines_counted (tests.test_oclog.Jsonl.test_bad_lines_counted) ... ok
+test_nearest_rank (tests.test_oclog.Percentiles.test_nearest_rank) ... ok
+test_summarize (tests.test_oclog.Percentiles.test_summarize) ... ok
+test_ambiguous_or_stopped_targets_refused (tests.test_ocmon.Injector.test_ambiguous_or_stopped_targets_refused) ... ok
+test_failed_signal_is_failed_injection (tests.test_ocmon.Injector.test_failed_signal_is_failed_injection) ... ERROR
+test_pid_recycled_before_pidfd_open_is_not_signalled (tests.test_ocmon.Injector.test_pid_recycled_before_pidfd_open_is_not_signalled) ... ERROR
+test_pidfd_unsupported_fails_closed (tests.test_ocmon.Injector.test_pidfd_unsupported_fails_closed) ... ERROR
+test_real_pidfd_signals_own_child (tests.test_ocmon.Injector.test_real_pidfd_signals_own_child) ... ERROR
+test_records_identity_before_signal (tests.test_ocmon.Injector.test_records_identity_before_signal) ... ERROR
+test_root_identity_checked (tests.test_ocmon.Injector.test_root_identity_checked) ... ERROR
+test_comm_with_spaces_and_paren (tests.test_ocmon.ProcParsing.test_comm_with_spaces_and_paren) ... ok
+test_gone_and_role (tests.test_ocmon.ProcParsing.test_gone_and_role) ... ok
+test_sample_root_and_children_only (tests.test_ocmon.ProcParsing.test_sample_root_and_children_only) ... ok
+test_children_compared_by_max_fds (tests.test_ocmon.Summaries.test_children_compared_by_max_fds) ... ok
+test_fd_growth_detected (tests.test_ocmon.Summaries.test_fd_growth_detected) ... ok
+test_pid_reuse_is_a_different_process (tests.test_ocmon.Summaries.test_pid_reuse_is_a_different_process) ... ok
+test_single_sample_has_no_cpu (tests.test_ocmon.Summaries.test_single_sample_has_no_cpu) ... ok
+test_steady_window_excludes_startup_and_shutdown (tests.test_ocmon.Summaries.test_steady_window_excludes_startup_and_shutdown) ... ok
+
+======================================================================
+ERROR: test_failed_signal_is_failed_injection (tests.test_ocmon.Injector.test_failed_signal_is_failed_injection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 167, in test_failed_signal_is_failed_injection
+    r = ocinject.inject(10, "hub", "crash", "inj-2", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
+TypeError: inject() got an unexpected keyword argument 'pidfd'
+
+======================================================================
+ERROR: test_pid_recycled_before_pidfd_open_is_not_signalled (tests.test_ocmon.Injector.test_pid_recycled_before_pidfd_open_is_not_signalled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 181, in test_pid_recycled_before_pidfd_open_is_not_signalled
+    r = ocinject.inject(10, "light", "crash", "inj-4", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
+TypeError: inject() got an unexpected keyword argument 'pidfd'
+
+======================================================================
+ERROR: test_pidfd_unsupported_fails_closed (tests.test_ocmon.Injector.test_pidfd_unsupported_fails_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 190, in test_pidfd_unsupported_fails_closed
+    r = ocinject.inject(10, "light", "crash", "inj-5", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
+TypeError: inject() got an unexpected keyword argument 'pidfd'
+
+======================================================================
+ERROR: test_real_pidfd_signals_own_child (tests.test_ocmon.Injector.test_real_pidfd_signals_own_child)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 203, in test_real_pidfd_signals_own_child
+    ops = ocinject.PidfdOps()
+          ^^^^^^^^^^^^^^^^^
+AttributeError: module 'ocinject' has no attribute 'PidfdOps'
+
+======================================================================
+ERROR: test_records_identity_before_signal (tests.test_ocmon.Injector.test_records_identity_before_signal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 145, in test_records_identity_before_signal
+    r = ocinject.inject(10, "light", "hang", "inj-1", "SIMULATED", out, self.p, pidfd=ops)
+TypeError: inject() got an unexpected keyword argument 'pidfd'
+
+======================================================================
+ERROR: test_root_identity_checked (tests.test_ocmon.Injector.test_root_identity_checked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/eval/tests/test_ocmon.py", line 197, in test_root_identity_checked
+    r = ocinject.inject(10, "light", "crash", "inj-6", "SIMULATED", io.StringIO(), self.p, pidfd=ops,
+                        root_starttime=4242)                 # the fake root has starttime 1000
+TypeError: inject() got an unexpected keyword argument 'pidfd'
+
+----------------------------------------------------------------------
+Ran 54 tests in 0.016s
+
+FAILED (errors=6)
+make: *** [Makefile:195: test-evaltools] Error 1

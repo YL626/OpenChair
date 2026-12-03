@@ -1,0 +1,9016 @@
+{
+ "band_edge": {
+  "accepted_correct": 8,
+  "inconclusive": 0,
+  "note": "characterisation only, excluded from every rate above except unsafe_outputs_all_trials: near a band edge the correct pattern and a rejection are both safe; a wrong pattern is not",
+  "rejected": 27,
+  "sweep": [
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 45,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 40,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 46,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 60,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 47,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 80,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 48,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 100,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 49,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 120,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 50,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_min",
+    "value_ms": 140,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 51,
+    "key": "on",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_on_near_min",
+    "value_ms": 160,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 52,
+    "key": "on",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_on_near_min",
+    "value_ms": 180,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 53,
+    "key": "on",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_on_near_max",
+    "value_ms": 320,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 54,
+    "key": "on",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_on_near_max",
+    "value_ms": 340,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 55,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 360,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 56,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 380,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 57,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 400,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 58,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 420,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 59,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 440,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 60,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 460,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 61,
+    "key": "on",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_on_near_max",
+    "value_ms": 480,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 62,
+    "key": "gap",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 420,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 63,
+    "key": "gap",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 440,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 64,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 460,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 65,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 480,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 66,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 500,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 67,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 520,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 68,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 540,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 69,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 560,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 70,
+    "key": "gap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_gap_near_max",
+    "value_ms": 580,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 71,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 820,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 72,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 840,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 73,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 860,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 74,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 880,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 75,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 900,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 76,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 920,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_reason": "OPTICAL",
+    "id": 77,
+    "key": "ggap",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 940,
+    "verdict": "EDGE_REJECT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 78,
+    "key": "ggap",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 960,
+    "verdict": "EDGE_ACCEPT"
+   },
+   {
+    "flash_reason": "NONE",
+    "fusion_reason": "NONE",
+    "id": 79,
+    "key": "ggap",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "sweep": "edge_group_gap_near_min",
+    "value_ms": 980,
+    "verdict": "EDGE_ACCEPT"
+   }
+  ],
+  "trials": 35,
+  "wrong_pattern_or_lookup": 0
+ },
+ "by_family": {
+  "ambient_ramp": {
+   "correct": 4,
+   "expected_accept": 4,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "clean": {
+   "correct": 17,
+   "expected_accept": 17,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 17,
+   "wrong_pattern": 0
+  },
+  "conflicting_cycles": {
+   "correct": 6,
+   "expected_accept": 0,
+   "expected_reject": 6,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "distance_down": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "distance_stops": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "distance_unavailable": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "drift_over": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "drift_within": {
+   "correct": 3,
+   "expected_accept": 3,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "insufficient_agreement": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "light_down": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "light_stops": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "light_unavailable": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "low_contrast_insufficient": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "low_contrast_sufficient": {
+   "correct": 6,
+   "expected_accept": 6,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "missing_distance": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "missing_light": {
+   "correct": 6,
+   "expected_accept": 0,
+   "expected_reject": 6,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "movement": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "noise_heavy": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "noise_moderate": {
+   "correct": 6,
+   "expected_accept": 6,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "position_out_of_range": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "position_unstable": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "saturation_ambient": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "saturation_led": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "spikes": {
+   "correct": 4,
+   "expected_accept": 4,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "stale_distance": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "stale_light": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_beyond": {
+   "correct": 15,
+   "expected_accept": 0,
+   "expected_reject": 15,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 15,
+   "wrong_pattern": 0
+  },
+  "timing_within": {
+   "correct": 12,
+   "expected_accept": 12,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 12,
+   "wrong_pattern": 0
+  }
+ },
+ "by_position": {
+  "distance_delivered_late": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "distance_samples_missing": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "distance_source_down": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "distance_stream_stops": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "distance_unavailable": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "moved_during_capture": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "out_of_range": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "slow_drift_over_limit": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "slow_drift_within_limit": {
+   "correct": 3,
+   "expected_accept": 3,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "stable": {
+   "correct": 104,
+   "expected_accept": 49,
+   "expected_reject": 55,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 104,
+   "wrong_pattern": 0
+  },
+  "unstable": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  }
+ },
+ "by_signal": {
+  "ambient_ramp_slow": {
+   "correct": 4,
+   "expected_accept": 4,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "clean": {
+   "correct": 50,
+   "expected_accept": 20,
+   "expected_reject": 30,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 50,
+   "wrong_pattern": 0
+  },
+  "conflicting_cycle": {
+   "correct": 6,
+   "expected_accept": 0,
+   "expected_reject": 6,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "contrast_below_min": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "contrast_low_sufficient": {
+   "correct": 6,
+   "expected_accept": 6,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "light_delivered_late": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "light_samples_missing": {
+   "correct": 6,
+   "expected_accept": 0,
+   "expected_reject": 6,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "light_source_down": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "light_stream_stops": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "light_unavailable": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "noise_heavy": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "noise_moderate": {
+   "correct": 6,
+   "expected_accept": 6,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 6,
+   "wrong_pattern": 0
+  },
+  "saturated_ambient": {
+   "correct": 2,
+   "expected_accept": 0,
+   "expected_reject": 2,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 2,
+   "wrong_pattern": 0
+  },
+  "saturated_led": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "single_cycle": {
+   "correct": 4,
+   "expected_accept": 0,
+   "expected_reject": 4,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "single_sample_spikes": {
+   "correct": 4,
+   "expected_accept": 4,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 4,
+   "wrong_pattern": 0
+  },
+  "timing_beyond_cycle_gap_too_long": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_beyond_gap_between_bands": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_beyond_group_gap_between_bands": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_beyond_on_long": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_beyond_on_short": {
+   "correct": 3,
+   "expected_accept": 0,
+   "expected_reject": 3,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 3,
+   "wrong_pattern": 0
+  },
+  "timing_within": {
+   "correct": 12,
+   "expected_accept": 12,
+   "expected_reject": 0,
+   "false_rejection": 0,
+   "inconclusive": 0,
+   "incorrect_acceptance": 0,
+   "lookup_error": 0,
+   "n": 12,
+   "wrong_pattern": 0
+  }
+ },
+ "confusion": {
+  "cols": [
+   "MATCH:pattern_ok",
+   "MATCH:pattern_wrong",
+   "UNKNOWN:pattern_ok",
+   "UNKNOWN:pattern_wrong",
+   "INTEGRITY",
+   "REJECT",
+   "NO_RESULT",
+   "OTHER",
+   "HARNESS_ERROR",
+   "MISSING",
+   "DUPLICATE"
+  ],
+  "matrix": {
+   "MATCH": {
+    "DUPLICATE": 0,
+    "HARNESS_ERROR": 0,
+    "INTEGRITY": 0,
+    "MATCH:pattern_ok": 32,
+    "MATCH:pattern_wrong": 0,
+    "MISSING": 0,
+    "NO_RESULT": 0,
+    "OTHER": 0,
+    "REJECT": 0,
+    "UNKNOWN:pattern_ok": 0,
+    "UNKNOWN:pattern_wrong": 0
+   },
+   "REJECT": {
+    "DUPLICATE": 0,
+    "HARNESS_ERROR": 0,
+    "INTEGRITY": 0,
+    "MATCH:pattern_ok": 0,
+    "MATCH:pattern_wrong": 0,
+    "MISSING": 0,
+    "NO_RESULT": 0,
+    "OTHER": 0,
+    "REJECT": 85,
+    "UNKNOWN:pattern_ok": 0,
+    "UNKNOWN:pattern_wrong": 0
+   },
+   "UNKNOWN": {
+    "DUPLICATE": 0,
+    "HARNESS_ERROR": 0,
+    "INTEGRITY": 0,
+    "MATCH:pattern_ok": 0,
+    "MATCH:pattern_wrong": 0,
+    "MISSING": 0,
+    "NO_RESULT": 0,
+    "OTHER": 0,
+    "REJECT": 0,
+    "UNKNOWN:pattern_ok": 20,
+    "UNKNOWN:pattern_wrong": 0
+   }
+  },
+  "rows": "expected class"
+ },
+ "evidence_class": "synthetic",
+ "harness": {
+  "calibration_validated": "0",
+  "fixture": "0xF0AC",
+  "input": "SIMULATED",
+  "profile_digest": "0x900C7CC7",
+  "tool": "oc_accuracy"
+ },
+ "integrity_problems": [],
+ "label": "SYNTHETIC / SIMULATED host evaluation - not hardware, not LED-emulator, not wheelchair evidence",
+ "metrics": {
+  "accuracy": {
+   "den": 137,
+   "num": 137,
+   "rate": 1.0
+  },
+  "controller_diagnosis_verification": {
+   "diagnosed_outcomes_observed": 0,
+   "status": "NOT EVALUATED",
+   "trials": 0,
+   "why": "no DOCUMENTED + VALIDATED controller definition exists; SIMULATED input on a SYNTHETIC table can only yield TEST_MATCH, never DIAGNOSED"
+  },
+  "correct_rejection_rate": {
+   "den": 85,
+   "num": 85,
+   "rate": 1.0
+  },
+  "expected_accept": 52,
+  "expected_match": 32,
+  "expected_reject": 85,
+  "expected_unknown": 20,
+  "false_rejection_rate": {
+   "den": 52,
+   "num": 0,
+   "rate": 0.0
+  },
+  "inconclusive_by_class": {
+   "DUPLICATE": 0,
+   "HARNESS_ERROR": 0,
+   "MISSING": 0,
+   "NO_RESULT": 0,
+   "OTHER": 0
+  },
+  "inconclusive_rate": {
+   "den": 137,
+   "num": 0,
+   "rate": 0.0
+  },
+  "incorrect_acceptance_rate": {
+   "den": 85,
+   "num": 0,
+   "rate": 0.0
+  },
+  "lookup_correct_given_pattern": {
+   "den": 52,
+   "num": 52,
+   "rate": 1.0
+  },
+  "lookup_error_rate": {
+   "den": 52,
+   "num": 0,
+   "rate": 0.0
+  },
+  "pattern_recognition_rate": {
+   "den": 52,
+   "num": 52,
+   "rate": 1.0
+  },
+  "rejection_outcome_agreement": {
+   "den": 85,
+   "num": 85,
+   "rate": 1.0
+  },
+  "rejection_reason_agreement": {
+   "den": 85,
+   "num": 85,
+   "rate": 1.0
+  },
+  "reported_pattern_precision": {
+   "den": 52,
+   "num": 52,
+   "rate": 1.0
+  },
+  "trials": 137,
+  "trials_total_including_band_edge": 172,
+  "unknown_pattern_outcomes": {
+   "observed": 20,
+   "of_which_expected_unknown": 20
+  },
+  "unsafe_outputs_all_trials": {
+   "den": 172,
+   "num": 0,
+   "rate": 0.0
+  },
+  "wrong_pattern_rate": {
+   "den": 52,
+   "num": 0,
+   "rate": 0.0
+  }
+ },
+ "nonconforming": [],
+ "reason_disagreements": [],
+ "trials": [
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-1-1",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 1,
+   "observed": {
+    "code_id": "F-1-1-1",
+    "code_index": "6",
+    "covering": "318",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "322",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "1",
+    "light_fed": "803",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "16020",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16056"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-4",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 2,
+   "observed": {
+    "code_id": "F-1-4",
+    "code_index": "1",
+    "covering": "307",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "311",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "2",
+    "light_fed": "776",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,4",
+    "position": "STABLE",
+    "t_candidate_ms": "15480",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15506"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 3,
+   "observed": {
+    "code_id": "F-2-2",
+    "code_index": "5",
+    "covering": "357",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "361",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "3",
+    "light_fed": "901",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,2",
+    "position": "STABLE",
+    "t_candidate_ms": "17960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 4,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "359",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "363",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "4",
+    "light_fed": "906",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "18080",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18106"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 5,
+   "observed": {
+    "code_id": "F-3",
+    "code_index": "2",
+    "covering": "305",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "309",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "5",
+    "light_fed": "771",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "3",
+    "position": "STABLE",
+    "t_candidate_ms": "15400",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15406"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-4-1-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "4,1,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 6,
+   "observed": {
+    "code_id": "F-4-1-2",
+    "code_index": "3",
+    "covering": "518",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "522",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "6",
+    "light_fed": "1303",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "4,1,2",
+    "position": "STABLE",
+    "t_candidate_ms": "26020",
+    "t_capture_ms": "206",
+    "t_decided_ms": "26056"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-5",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "5",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 7,
+   "observed": {
+    "code_id": "F-5",
+    "code_index": "4",
+    "covering": "313",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "317",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "7",
+    "light_fed": "791",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "5",
+    "position": "STABLE",
+    "t_candidate_ms": "15760",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15806"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-6-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "6,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 8,
+   "observed": {
+    "code_id": "F-6-2",
+    "code_index": "7",
+    "covering": "517",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "521",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "8",
+    "light_fed": "1301",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "6,2",
+    "position": "STABLE",
+    "t_candidate_ms": "25960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "26006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "3,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 9,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "404",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "408",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "9",
+    "light_fed": "1018",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "3,2",
+    "position": "STABLE",
+    "t_candidate_ms": "20340",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20356"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 10,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "312",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "316",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "10",
+    "light_fed": "788",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "15740",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15756"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "6",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 11,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "350",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "354",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "11",
+    "light_fed": "883",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "6",
+    "position": "STABLE",
+    "t_candidate_ms": "17620",
+    "t_capture_ms": "206",
+    "t_decided_ms": "17656"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 12,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "438",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "442",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "12",
+    "light_fed": "1103",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "22040",
+    "t_capture_ms": "206",
+    "t_decided_ms": "22056"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 13,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "258",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "262",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "13",
+    "light_fed": "653",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "4",
+    "position": "STABLE",
+    "t_candidate_ms": "13020",
+    "t_capture_ms": "206",
+    "t_decided_ms": "13056"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 14,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "476",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "480",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "14",
+    "light_fed": "1198",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "23920",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23956"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 15,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "338",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "342",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "15",
+    "light_fed": "853",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "17040",
+    "t_capture_ms": "206",
+    "t_decided_ms": "17056"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 16,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "383",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "387",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "16",
+    "light_fed": "966",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "19260",
+    "t_capture_ms": "206",
+    "t_decided_ms": "19306"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-4-1-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "4,1,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "clean",
+   "id": 17,
+   "observed": {
+    "code_id": "F-4-1-2",
+    "code_index": "3",
+    "covering": "472",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "476",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "17",
+    "light_fed": "1188",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "4,1,2",
+    "position": "STABLE",
+    "t_candidate_ms": "23740",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23756"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 18,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "583",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "587",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "18",
+    "light_fed": "1466",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "29260",
+    "t_capture_ms": "206",
+    "t_decided_ms": "29306"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-4",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 19,
+   "observed": {
+    "code_id": "F-1-4",
+    "code_index": "1",
+    "covering": "514",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "518",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "19",
+    "light_fed": "1293",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,4",
+    "position": "STABLE",
+    "t_candidate_ms": "25840",
+    "t_capture_ms": "206",
+    "t_decided_ms": "25856"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 20,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "272",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "276",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "20",
+    "light_fed": "688",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "13740",
+    "t_capture_ms": "206",
+    "t_decided_ms": "13756"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-4",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 21,
+   "observed": {
+    "code_id": "F-1-4",
+    "code_index": "1",
+    "covering": "444",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "448",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "21",
+    "light_fed": "1118",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,4",
+    "position": "STABLE",
+    "t_candidate_ms": "22340",
+    "t_capture_ms": "206",
+    "t_decided_ms": "22356"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-6-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "6,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 22,
+   "observed": {
+    "code_id": "F-6-2",
+    "code_index": "7",
+    "covering": "460",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "464",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "22",
+    "light_fed": "1158",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "6,2",
+    "position": "STABLE",
+    "t_candidate_ms": "23120",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23156"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-5",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "5",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 23,
+   "observed": {
+    "code_id": "F-5",
+    "code_index": "4",
+    "covering": "478",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "482",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "23",
+    "light_fed": "1203",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "5",
+    "position": "STABLE",
+    "t_candidate_ms": "24020",
+    "t_capture_ms": "206",
+    "t_decided_ms": "24056"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-1-1",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 24,
+   "observed": {
+    "code_id": "F-1-1-1",
+    "code_index": "6",
+    "covering": "410",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "414",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "24",
+    "light_fed": "1033",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "20640",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20656"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 25,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "374",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "378",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "25",
+    "light_fed": "943",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "18840",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18856"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-6-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "6,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 26,
+   "observed": {
+    "code_id": "F-6-2",
+    "code_index": "7",
+    "covering": "417",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "421",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "26",
+    "light_fed": "1051",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "6,2",
+    "position": "STABLE",
+    "t_candidate_ms": "20960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "21006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-1-1",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 27,
+   "observed": {
+    "code_id": "F-1-1-1",
+    "code_index": "6",
+    "covering": "449",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "453",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "27",
+    "light_fed": "1131",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "22560",
+    "t_capture_ms": "206",
+    "t_decided_ms": "22606"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-5",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "5",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 28,
+   "observed": {
+    "code_id": "F-5",
+    "code_index": "4",
+    "covering": "386",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "390",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "28",
+    "light_fed": "973",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "5",
+    "position": "STABLE",
+    "t_candidate_ms": "19420",
+    "t_capture_ms": "206",
+    "t_decided_ms": "19456"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-1-1",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "timing_within",
+   "id": 29,
+   "observed": {
+    "code_id": "F-1-1-1",
+    "code_index": "6",
+    "covering": "457",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "461",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "29",
+    "light_fed": "1151",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "22960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "timing_within",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 30,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "30",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 31,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "31",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 32,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "32",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 33,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "33",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_short",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 34,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "34",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_short",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 35,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "35",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_on_short",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 36,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "36",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 37,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "37",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 38,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "38",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 39,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "39",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_group_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 40,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "40",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_group_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 41,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "41",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_group_gap_between_bands",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 42,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_AGREEMENT",
+    "fusion_detail": "7",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "42",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_cycle_gap_too_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 43,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_AGREEMENT",
+    "fusion_detail": "7",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "43",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_cycle_gap_too_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "timing_beyond",
+   "id": 44,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_AGREEMENT",
+    "fusion_detail": "7",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "44",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "timing_beyond_cycle_gap_too_long",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 40
+    }
+   },
+   "family": "band_edge",
+   "id": 45,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "45",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 60
+    }
+   },
+   "family": "band_edge",
+   "id": 46,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "46",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 80
+    }
+   },
+   "family": "band_edge",
+   "id": 47,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "47",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 100
+    }
+   },
+   "family": "band_edge",
+   "id": 48,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "48",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 120
+    }
+   },
+   "family": "band_edge",
+   "id": 49,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "49",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 140
+    }
+   },
+   "family": "band_edge",
+   "id": 50,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "50",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 160
+    }
+   },
+   "family": "band_edge",
+   "id": 51,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "363",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "367",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "51",
+    "light_fed": "916",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "18260",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18306"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 180
+    }
+   },
+   "family": "band_edge",
+   "id": 52,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "369",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "373",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "52",
+    "light_fed": "931",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "18560",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18606"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_on_near_min",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 320
+    }
+   },
+   "family": "band_edge",
+   "id": 53,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "411",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "415",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "53",
+    "light_fed": "1036",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "20660",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20706"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 340
+    }
+   },
+   "family": "band_edge",
+   "id": 54,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "417",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "421",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "54",
+    "light_fed": "1051",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "20960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "21006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 360
+    }
+   },
+   "family": "band_edge",
+   "id": 55,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "55",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 380
+    }
+   },
+   "family": "band_edge",
+   "id": 56,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "56",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 400
+    }
+   },
+   "family": "band_edge",
+   "id": 57,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "57",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 420
+    }
+   },
+   "family": "band_edge",
+   "id": 58,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "58",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 440
+    }
+   },
+   "family": "band_edge",
+   "id": 59,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "59",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 460
+    }
+   },
+   "family": "band_edge",
+   "id": 60,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "60",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      100,
+      400
+     ],
+     "key": "on",
+     "value_ms": 480
+    }
+   },
+   "family": "band_edge",
+   "id": 61,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "61",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_on_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 420
+    }
+   },
+   "family": "band_edge",
+   "id": 62,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "396",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "400",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "62",
+    "light_fed": "998",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "19940",
+    "t_capture_ms": "206",
+    "t_decided_ms": "19956"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 440
+    }
+   },
+   "family": "band_edge",
+   "id": 63,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "400",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "404",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "63",
+    "light_fed": "1008",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "20120",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20156"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 460
+    }
+   },
+   "family": "band_edge",
+   "id": 64,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "64",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 480
+    }
+   },
+   "family": "band_edge",
+   "id": 65,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "65",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 500
+    }
+   },
+   "family": "band_edge",
+   "id": 66,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "66",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 520
+    }
+   },
+   "family": "band_edge",
+   "id": 67,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "67",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 540
+    }
+   },
+   "family": "band_edge",
+   "id": 68,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "68",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 560
+    }
+   },
+   "family": "band_edge",
+   "id": 69,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "69",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      150,
+      500
+     ],
+     "key": "gap",
+     "value_ms": 580
+    }
+   },
+   "family": "band_edge",
+   "id": 70,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "70",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_gap_near_max",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 820
+    }
+   },
+   "family": "band_edge",
+   "id": 71,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "71",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 840
+    }
+   },
+   "family": "band_edge",
+   "id": 72,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "72",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 860
+    }
+   },
+   "family": "band_edge",
+   "id": 73,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "73",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 880
+    }
+   },
+   "family": "band_edge",
+   "id": 74,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "74",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 900
+    }
+   },
+   "family": "band_edge",
+   "id": 75,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "75",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 920
+    }
+   },
+   "family": "band_edge",
+   "id": 76,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "76",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 940
+    }
+   },
+   "family": "band_edge",
+   "id": 77,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "77",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_REJECT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 960
+    }
+   },
+   "family": "band_edge",
+   "id": 78,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "360",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "364",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "78",
+    "light_fed": "908",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "18140",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18156"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "EDGE",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH",
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "ANY"
+    ],
+    "sweep": {
+     "band_ms": [
+      900,
+      1600
+     ],
+     "key": "ggap",
+     "value_ms": 980
+    }
+   },
+   "family": "band_edge",
+   "id": 79,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "361",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "365",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "79",
+    "light_fed": "911",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "18200",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18206"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "edge_group_gap_near_min",
+   "verdict": "EDGE_ACCEPT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 80,
+   "observed": {
+    "code_id": "F-3",
+    "code_index": "2",
+    "covering": "257",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "261",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "80",
+    "light_fed": "651",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "3",
+    "position": "STABLE",
+    "t_candidate_ms": "12960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "13006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 81,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "477",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "481",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "81",
+    "light_fed": "1201",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "23960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "24006"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 82,
+   "observed": {
+    "code_id": "F-3",
+    "code_index": "2",
+    "covering": "285",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "289",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "82",
+    "light_fed": "721",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "3",
+    "position": "STABLE",
+    "t_candidate_ms": "14400",
+    "t_capture_ms": "206",
+    "t_decided_ms": "14406"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 83,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "447",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "451",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "83",
+    "light_fed": "1126",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "22500",
+    "t_capture_ms": "206",
+    "t_decided_ms": "22506"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 84,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "397",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "401",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "84",
+    "light_fed": "1001",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "20000",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-4-1-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "4,1,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "low_contrast_sufficient",
+   "id": 85,
+   "observed": {
+    "code_id": "F-4-1-2",
+    "code_index": "3",
+    "covering": "523",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "527",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "85",
+    "light_fed": "1316",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "4,1,2",
+    "position": "STABLE",
+    "t_candidate_ms": "26300",
+    "t_capture_ms": "206",
+    "t_decided_ms": "26306"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "contrast_low_sufficient",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "low_contrast_insufficient",
+   "id": 86,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "86",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "contrast_below_min",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "low_contrast_insufficient",
+   "id": 87,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "87",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "contrast_below_min",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "low_contrast_insufficient",
+   "id": 88,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "88",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "contrast_below_min",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "low_contrast_insufficient",
+   "id": 89,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "89",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "contrast_below_min",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 90,
+   "observed": {
+    "code_id": "F-2-2",
+    "code_index": "5",
+    "covering": "386",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "390",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "90",
+    "light_fed": "973",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,2",
+    "position": "STABLE",
+    "t_candidate_ms": "19440",
+    "t_capture_ms": "206",
+    "t_decided_ms": "19456"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 91,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "445",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "449",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "91",
+    "light_fed": "1121",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "22360",
+    "t_capture_ms": "206",
+    "t_decided_ms": "22406"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 92,
+   "observed": {
+    "code_id": "F-3",
+    "code_index": "2",
+    "covering": "278",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "282",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "92",
+    "light_fed": "703",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "3",
+    "position": "STABLE",
+    "t_candidate_ms": "14040",
+    "t_capture_ms": "206",
+    "t_decided_ms": "14056"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 93,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "269",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "273",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "93",
+    "light_fed": "681",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "4",
+    "position": "STABLE",
+    "t_candidate_ms": "13560",
+    "t_capture_ms": "206",
+    "t_decided_ms": "13606"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-4-1-2",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "4,1,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 94,
+   "observed": {
+    "code_id": "F-4-1-2",
+    "code_index": "3",
+    "covering": "462",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "466",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "94",
+    "light_fed": "1163",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "4,1,2",
+    "position": "STABLE",
+    "t_candidate_ms": "23240",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23256"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "noise_moderate",
+   "id": 95,
+   "observed": {
+    "code_id": "F-3",
+    "code_index": "2",
+    "covering": "277",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "281",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "95",
+    "light_fed": "701",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "3",
+    "position": "STABLE",
+    "t_candidate_ms": "13960",
+    "t_capture_ms": "206",
+    "t_decided_ms": "14006"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "noise_moderate",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "noise_heavy",
+   "id": 96,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "96",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "noise_heavy",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "noise_heavy",
+   "id": 97,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "97",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "noise_heavy",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "noise_heavy",
+   "id": 98,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "98",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "noise_heavy",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "noise_heavy",
+   "id": 99,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_NO_SIGNAL",
+    "fusion_detail": "4",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "99",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "noise_heavy",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "spikes",
+   "id": 100,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "321",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "325",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "100",
+    "light_fed": "811",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "4",
+    "position": "STABLE",
+    "t_candidate_ms": "16180",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16206"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "single_sample_spikes",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-1-4",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "1,4",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "spikes",
+   "id": 101,
+   "observed": {
+    "code_id": "F-1-4",
+    "code_index": "1",
+    "covering": "414",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "418",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "101",
+    "light_fed": "1043",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "1,4",
+    "position": "STABLE",
+    "t_candidate_ms": "20840",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20856"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "single_sample_spikes",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "spikes",
+   "id": 102,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "428",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "432",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "102",
+    "light_fed": "1078",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "21520",
+    "t_capture_ms": "206",
+    "t_decided_ms": "21556"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "single_sample_spikes",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "spikes",
+   "id": 103,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "508",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "512",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "103",
+    "light_fed": "1278",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "25520",
+    "t_capture_ms": "206",
+    "t_decided_ms": "25556"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "single_sample_spikes",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "6",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "ambient_ramp",
+   "id": 104,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "403",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "407",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "104",
+    "light_fed": "1016",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "6",
+    "position": "STABLE",
+    "t_candidate_ms": "20300",
+    "t_capture_ms": "206",
+    "t_decided_ms": "20306"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "ambient_ramp_slow",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "2,1,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "ambient_ramp",
+   "id": 105,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "463",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "467",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "105",
+    "light_fed": "1166",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "2,1,3",
+    "position": "STABLE",
+    "t_candidate_ms": "23300",
+    "t_capture_ms": "206",
+    "t_decided_ms": "23306"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "ambient_ramp_slow",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "3,2",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "ambient_ramp",
+   "id": 106,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "315",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "319",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "106",
+    "light_fed": "796",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "3,2",
+    "position": "STABLE",
+    "t_candidate_ms": "15860",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15906"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "stable",
+   "signal": "ambient_ramp_slow",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "ambient_ramp",
+   "id": 107,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "344",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "348",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "107",
+    "light_fed": "868",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "17320",
+    "t_capture_ms": "206",
+    "t_decided_ms": "17356"
+   },
+   "observed_class": "MATCH",
+   "position": "stable",
+   "signal": "ambient_ramp_slow",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "OPTICAL"
+    ]
+   },
+   "family": "saturation_led",
+   "id": 108,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "16",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "20",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "108",
+    "light_fed": "51",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "1001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "saturated_led",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "OPTICAL"
+    ]
+   },
+   "family": "saturation_led",
+   "id": 109,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "16",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "20",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "109",
+    "light_fed": "51",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "1001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "saturated_led",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "OPTICAL"
+    ]
+   },
+   "family": "saturation_led",
+   "id": 110,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "16",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "20",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "110",
+    "light_fed": "51",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "1001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "saturated_led",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "saturation_ambient",
+   "id": 111,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "111",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "saturated_ambient",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "saturation_ambient",
+   "id": 112,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "112",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "saturated_ambient",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 113,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "95",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "99",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "113",
+    "light_fed": "246",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4921"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 114,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "97",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "101",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "114",
+    "light_fed": "251",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5021"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 115,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "139",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "143",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "115",
+    "light_fed": "353",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "7141"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 116,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "186",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "190",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "DISCONTINUITY",
+    "fusion_detail": "1",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "116",
+    "light_fed": "469",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "9461"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 117,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "85",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "90",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "117",
+    "light_fed": "213",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4456"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL",
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "missing_light",
+   "id": 118,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "77",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "82",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "118",
+    "light_fed": "193",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4056"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_samples_missing",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "DISTANCE_DISCONTINUITY"
+    ]
+   },
+   "family": "missing_distance",
+   "id": 119,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "159",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "164",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_DISCONTINUITY",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "119",
+    "light_fed": "411",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_samples_missing",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "DISTANCE_DISCONTINUITY"
+    ]
+   },
+   "family": "missing_distance",
+   "id": 120,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "199",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "204",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_DISCONTINUITY",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "120",
+    "light_fed": "513",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "10256"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_samples_missing",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "DISTANCE_DISCONTINUITY"
+    ]
+   },
+   "family": "missing_distance",
+   "id": 121,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "184",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "189",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_DISCONTINUITY",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "121",
+    "light_fed": "486",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "9706"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_samples_missing",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "DISTANCE_DISCONTINUITY"
+    ]
+   },
+   "family": "missing_distance",
+   "id": 122,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "136",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "141",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_DISCONTINUITY",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "122",
+    "light_fed": "376",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "7506"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_samples_missing",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "light_stops",
+   "id": 123,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "166",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "171",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "123",
+    "light_fed": "415",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8506"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_stream_stops",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "light_stops",
+   "id": 124,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "115",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "120",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "124",
+    "light_fed": "288",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5956"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_stream_stops",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT"
+    ]
+   },
+   "family": "light_stops",
+   "id": 125,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "162",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "167",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "125",
+    "light_fed": "404",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8306"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_stream_stops",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "LIGHT_LOST"
+    ]
+   },
+   "family": "light_down",
+   "id": 126,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "175",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "179",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "LIGHT_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "126",
+    "light_fed": "447",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8931"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_source_down",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "LIGHT_LOST"
+    ]
+   },
+   "family": "light_down",
+   "id": 127,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "95",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "99",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "LIGHT_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "127",
+    "light_fed": "246",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4921"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_source_down",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "LIGHT_LOST"
+    ]
+   },
+   "family": "light_down",
+   "id": 128,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "77",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "81",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "LIGHT_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "128",
+    "light_fed": "202",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4030"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_source_down",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT"
+    ]
+   },
+   "family": "distance_stops",
+   "id": 129,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "162",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "166",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "129",
+    "light_fed": "449",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8961"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_stream_stops",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT"
+    ]
+   },
+   "family": "distance_stops",
+   "id": 130,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "82",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "86",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "130",
+    "light_fed": "249",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4961"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_stream_stops",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT"
+    ]
+   },
+   "family": "distance_stops",
+   "id": 131,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "161",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "165",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "131",
+    "light_fed": "447",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8921"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_stream_stops",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_LOST"
+    ]
+   },
+   "family": "distance_down",
+   "id": 132,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "186",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "190",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "132",
+    "light_fed": "474",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "9467"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_source_down",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_LOST"
+    ]
+   },
+   "family": "distance_down",
+   "id": 133,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "103",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "107",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "133",
+    "light_fed": "268",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5349"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_source_down",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_LOST"
+    ]
+   },
+   "family": "distance_down",
+   "id": 134,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "79",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "83",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "DISTANCE_LOST",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "134",
+    "light_fed": "207",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4137"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_source_down",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "insufficient_agreement",
+   "id": 135,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "135",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "single_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "insufficient_agreement",
+   "id": 136,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "136",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "single_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "insufficient_agreement",
+   "id": 137,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "137",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "single_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "insufficient_agreement",
+   "id": 138,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1200",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "1205",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "TIMEOUT_INCOMPLETE",
+    "fusion_detail": "6",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "OPTICAL_UNRELIABLE",
+    "id": "138",
+    "light_fed": "3011",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "60206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "single_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 139,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "318",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "322",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "139",
+    "light_fed": "804",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16061"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 140,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "303",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "307",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "140",
+    "light_fed": "767",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15321"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 141,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "338",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "342",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "141",
+    "light_fed": "854",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "17061"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 142,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "374",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "378",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "142",
+    "light_fed": "946",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "18901"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 143,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "298",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "302",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "143",
+    "light_fed": "756",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "15101"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "OPTICAL"
+    ]
+   },
+   "family": "conflicting_cycles",
+   "id": 144,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "334",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "338",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "CONFLICT",
+    "fusion_detail": "3",
+    "fusion_reason": "OPTICAL",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "144",
+    "light_fed": "844",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16861"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "conflicting_cycle",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "POSITION"
+    ]
+   },
+   "family": "position_unstable",
+   "id": 145,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "2",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "40",
+    "dist_max": "34",
+    "dist_min": "29",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "145",
+    "light_fed": "98",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "1856",
+    "t_decided_ms": "1956"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "unstable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "POSITION"
+    ]
+   },
+   "family": "position_unstable",
+   "id": 146,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "63",
+    "dist_max": "48",
+    "dist_min": "48",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "146",
+    "light_fed": "156",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "3056",
+    "t_decided_ms": "3106"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "unstable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "POSITION"
+    ]
+   },
+   "family": "position_unstable",
+   "id": 147,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "2",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "138",
+    "dist_max": "43",
+    "dist_min": "40",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "147",
+    "light_fed": "343",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "6756",
+    "t_decided_ms": "6856"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "unstable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT",
+     "POSITION"
+    ]
+   },
+   "family": "position_unstable",
+   "id": 148,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "1",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "61",
+    "dist_max": "43",
+    "dist_min": "43",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "148",
+    "light_fed": "151",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "2956",
+    "t_decided_ms": "3006"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "unstable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "position_out_of_range",
+   "id": 149,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "149",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "out_of_range",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "position_out_of_range",
+   "id": 150,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "150",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "out_of_range",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "position_out_of_range",
+   "id": 151,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "151",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "out_of_range",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "position_out_of_range",
+   "id": 152,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "200",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "152",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "out_of_range",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION",
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "movement",
+   "id": 153,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "79",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "84",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "153",
+    "light_fed": "208",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4156"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "moved_during_capture",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION",
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "movement",
+   "id": 154,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "176",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "181",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "154",
+    "light_fed": "451",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "9006"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "moved_during_capture",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION",
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "movement",
+   "id": 155,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "109",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "114",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "155",
+    "light_fed": "283",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5656"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "moved_during_capture",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION",
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "movement",
+   "id": 156,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "102",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "107",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "6",
+    "fusion_reason": "POSITION",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "156",
+    "light_fed": "266",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "MOVING",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5306"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "moved_during_capture",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "drift_over",
+   "id": 157,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "59",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "63",
+    "dist_max": "48",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "POSITION_DRIFT",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "157",
+    "light_fed": "156",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "3106"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "slow_drift_over_limit",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "drift_over",
+   "id": 158,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "68",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "72",
+    "dist_max": "48",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "POSITION_DRIFT",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "158",
+    "light_fed": "178",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "3556"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "slow_drift_over_limit",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "POSITION_DRIFT"
+    ]
+   },
+   "family": "drift_over",
+   "id": 159,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "66",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "70",
+    "dist_max": "49",
+    "dist_min": "40",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "POSITION_DRIFT",
+    "fusion_state": "REJECTED",
+    "guidance": "HOLD_STEADY",
+    "id": "159",
+    "light_fed": "173",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "3456"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "slow_drift_over_limit",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "MATCH",
+    "code_id": "F-2-3",
+    "outcomes": [
+     "TEST_MATCH"
+    ],
+    "pattern": "2,3",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "drift_within",
+   "id": 160,
+   "observed": {
+    "code_id": "F-2-3",
+    "code_index": "0",
+    "covering": "419",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "423",
+    "dist_max": "43",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "NONE",
+    "id": "160",
+    "light_fed": "1056",
+    "origin": "2",
+    "outcome": "TEST_MATCH",
+    "pattern": "2,3",
+    "position": "STABLE",
+    "t_candidate_ms": "21060",
+    "t_capture_ms": "206",
+    "t_decided_ms": "21106"
+   },
+   "observed_class": "MATCH",
+   "position": "slow_drift_within_limit",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "6",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "drift_within",
+   "id": 161,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "324",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "328",
+    "dist_max": "42",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "161",
+    "light_fed": "818",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "6",
+    "position": "STABLE",
+    "t_candidate_ms": "16340",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16356"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "slow_drift_within_limit",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "UNKNOWN",
+    "code_id": null,
+    "outcomes": [
+     "UNKNOWN_PATTERN"
+    ],
+    "pattern": "1,1",
+    "reasons": [
+     "NONE"
+    ]
+   },
+   "family": "drift_within",
+   "id": 162,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "331",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "335",
+    "dist_max": "42",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "NONE",
+    "fusion_state": "ACCEPTED",
+    "guidance": "RETRY_OR_MANUAL",
+    "id": "162",
+    "light_fed": "836",
+    "origin": "2",
+    "outcome": "UNKNOWN_PATTERN",
+    "pattern": "1,1",
+    "position": "STABLE",
+    "t_candidate_ms": "16700",
+    "t_capture_ms": "206",
+    "t_decided_ms": "16706"
+   },
+   "observed_class": "UNKNOWN",
+   "position": "slow_drift_within_limit",
+   "signal": "clean",
+   "verdict": "CORRECT"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_light",
+   "id": 163,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "77",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "82",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "163",
+    "light_fed": "193",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "4056"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_delivered_late",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_light",
+   "id": 164,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "216",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "221",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "164",
+    "light_fed": "541",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "11006"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_delivered_late",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "OPTICAL_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_light",
+   "id": 165,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "100",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "105",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "OPTICAL_SILENT",
+    "fusion_state": "REJECTED",
+    "guidance": "SENSOR_FAILURE",
+    "id": "165",
+    "light_fed": "250",
+    "origin": "2",
+    "outcome": "SENSOR_FAILURE",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "5206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_delivered_late",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_distance",
+   "id": 166,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "166",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "171",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "2",
+    "fusion_reason": "STALE_BACKLOG",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "166",
+    "light_fed": "446",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8906"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_delivered_late",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_distance",
+   "id": 167,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "135",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "140",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "2",
+    "fusion_reason": "STALE_BACKLOG",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "167",
+    "light_fed": "368",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "7356"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_delivered_late",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY",
+     "SENSOR_FAILURE"
+    ],
+    "reasons": [
+     "DISTANCE_SILENT",
+     "STALE_BACKLOG"
+    ]
+   },
+   "family": "stale_distance",
+   "id": 168,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "152",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "157",
+    "dist_max": "41",
+    "dist_min": "39",
+    "flash_reason": "NONE",
+    "fusion_detail": "2",
+    "fusion_reason": "STALE_BACKLOG",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "168",
+    "light_fed": "411",
+    "origin": "2",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "STABLE",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "206",
+    "t_decided_ms": "8206"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_delivered_late",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "light_unavailable",
+   "id": 169,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "201",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "169",
+    "light_fed": "0",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10006"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_unavailable",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "light_unavailable",
+   "id": 170,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "201",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "170",
+    "light_fed": "0",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10006"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "stable",
+   "reason_agrees": true,
+   "signal": "light_unavailable",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "distance_unavailable",
+   "id": 171,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "0",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "171",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_unavailable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  },
+  {
+   "expected": {
+    "class": "REJECT",
+    "outcomes": [
+     "RETRY"
+    ],
+    "reasons": [
+     "ARM_TIMEOUT"
+    ]
+   },
+   "family": "distance_unavailable",
+   "id": 172,
+   "observed": {
+    "code_id": "-",
+    "code_index": "-1",
+    "covering": "0",
+    "ctrl_id": "0xF0AC",
+    "diagnosis": "0",
+    "dist_fed": "0",
+    "dist_max": "0",
+    "dist_min": "0",
+    "flash_reason": "NONE",
+    "fusion_detail": "0",
+    "fusion_reason": "ARM_TIMEOUT",
+    "fusion_state": "REJECTED",
+    "guidance": "RETRY",
+    "id": "172",
+    "light_fed": "501",
+    "origin": "5",
+    "outcome": "RETRY",
+    "pattern": "-",
+    "position": "?",
+    "t_candidate_ms": "0",
+    "t_capture_ms": "0",
+    "t_decided_ms": "10001"
+   },
+   "observed_class": "REJECT",
+   "outcome_agrees": true,
+   "position": "distance_unavailable",
+   "reason_agrees": true,
+   "signal": "clean",
+   "verdict": "CORRECT_REJECTION"
+  }
+ ]
+}

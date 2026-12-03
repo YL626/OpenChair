@@ -1,0 +1,43 @@
+# OpenChair ordinary deployment (S10.4, #45). NOT used for the graded soak
+# (tools/soak/ocsoak.py launches the supervisor itself, with the same
+# launcher and configuration).
+#
+# Division of labour: our C supervisor starts, monitors, restarts and stops
+# the hub and readers; systemd only starts the supervisor at boot, restarts
+# the supervisor itself if it dies, and asks it to stop. KillMode=mixed
+# sends SIGTERM to the supervisor alone, which then stops its children in
+# order; anything left after TimeoutStopSec gets SIGKILL.
+#
+# No network dependency: the device must work offline.
+#
+# NOT INSTALLED OR TESTED ON THE PI YET. Hardware group membership is
+# deliberately left open until the devices have been verified on the Pi.
+
+[Unit]
+Description=OpenChair wheelchair diagnostic reader (supervisor)
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=openchair
+Group=openchair
+# [VERIFY ON PI] device access, e.g. the group owning /dev/i2c-1; PiTFT/GPIO
+# access only after hardware verification.
+#SupplementaryGroups=
+StateDirectory=openchair
+StateDirectoryMode=0700
+LogsDirectory=openchair
+LogsDirectoryMode=0700
+ExecStart=/opt/openchair/deploy/openchair-run.sh /etc/openchair/openchair.env
+KillMode=mixed
+KillSignal=SIGTERM
+# Supervisor teardown is 3 s per phase by default; leave ample margin.
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+# Launcher exit 75 = another instance (e.g. a soak) holds the lock: do not loop.
+RestartPreventExitStatus=75 2
+
+[Install]
+WantedBy=multi-user.target

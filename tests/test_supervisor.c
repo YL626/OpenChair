@@ -83,6 +83,8 @@ static void nap(int ms)
 
 struct run {
     char dir[128], rt[160], log[160], cap[160], out[160], err[160], flog[200];
+    char store[160], keys[200], screen[200];   /* S10.1: @STORE, @KEYS, @SCREEN */
+    int keys_fd, scr_fd;                 /* S10.1: test ends of the UI FIFOs, -1 none */
     pid_t pid;
     bool reaped;
     int status;
@@ -245,9 +247,39 @@ static bool group_drained(pid_t pgid, int ms)
     }
 }
 
+static int g_sup_stdin = -1;             /* S10.1: the supervisor's stdin (a pipe), -1 = inherited */
+
+static bool has_arg(const char *const *extra, const char *a)
+{
+    for (int i = 0; extra != NULL && extra[i] != NULL; i++)
+        if (strcmp(extra[i], a) == 0)
+            return true;
+    return false;
+}
+
+/* S10.1: the UI FIFOs. The screen reader is opened before the supervisor
+ * starts (unless @SCREEN_NOREADER), so the hub's nonblocking open for writing
+ * finds a reader; the keys FIFO is held O_RDWR, so it never reports EOF and
+ * bytes written while no hub is running stay queued in it. */
+static bool ui_fifos(struct run *r, const char *const *extra)
+{
+    const bool k = has_arg(extra, "@KEYS"), sc = has_arg(extra, "@SCREEN"),
+               nr = has_arg(extra, "@SCREEN_NOREADER");
+    if (k && mkfifo(r->keys, 0600) != 0)
+        return false;
+    if ((sc || nr) && mkfifo(r->screen, 0600) != 0)
+        return false;
+    if (k && (r->keys_fd = open(r->keys, O_RDWR | O_NONBLOCK | O_CLOEXEC)) < 0)
+        return false;
+    if (sc && (r->scr_fd = open(r->screen, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
+        return false;
+    return true;
+}
+
 static bool start(struct run *r, const char *fake_mode, const char *const *extra)
 {
     memset(r, 0, sizeof *r);
+    r->keys_fd = r->scr_fd = -1;
     snprintf(r->dir, sizeof r->dir, "%s/run%d", g_root, ++g_run_no);
     snprintf(r->rt, sizeof r->rt, "%s/rt", r->dir);
     snprintf(r->log, sizeof r->log, "%s/log", r->dir);
@@ -255,9 +287,12 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
     snprintf(r->out, sizeof r->out, "%s/out.txt", r->dir);
     snprintf(r->err, sizeof r->err, "%s/err.txt", r->dir);
     snprintf(r->flog, sizeof r->flog, "%s/fallback.log", r->log);
+    snprintf(r->store, sizeof r->store, "%s/store", r->dir);
+    snprintf(r->keys, sizeof r->keys, "%s/ui-keys", r->dir);
+    snprintf(r->screen, sizeof r->screen, "%s/ui-screen", r->dir);
     if (mkdir(r->dir, 0700) != 0 || mkdir(r->rt, 0700) != 0 || mkdir(r->log, 0700) != 0 ||
-        mkdir(r->cap, 0700) != 0) {
-        perror("mkdir");
+        mkdir(r->cap, 0700) != 0 || mkdir(r->store, 0700) != 0 || !ui_fifos(r, extra)) {
+        perror("mkdir/mkfifo");
         failures++;
         return false;
     }
@@ -273,7 +308,11 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
         av[n++] = g_abs_fake;
     }
     for (int i = 0; extra != NULL && extra[i] != NULL && n < 46; i++)
-        av[n++] = strcmp(extra[i], "@CAP") == 0 ? r->cap : extra[i];
+        av[n++] = strcmp(extra[i], "@CAP") == 0       ? r->cap
+                  : strcmp(extra[i], "@STORE") == 0   ? r->store
+                  : strcmp(extra[i], "@KEYS") == 0    ? r->keys
+                  : strcmp(extra[i], "@SCREEN") == 0 || strcmp(extra[i], "@SCREEN_NOREADER") == 0 ? r->screen
+                                                      : extra[i];
     av[n] = NULL;
     const pid_t parent = getpid();
     r->pid = fork();
@@ -285,6 +324,8 @@ static bool start(struct run *r, const char *fake_mode, const char *const *extra
         int o = open(r->out, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         int e = open(r->err, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         if (o < 0 || e < 0 || dup2(o, 1) != 1 || dup2(e, 2) != 2)
+            _exit(126);
+        if (g_sup_stdin >= 0 && dup2(g_sup_stdin, 0) != 0)
             _exit(126);
         if (fake_mode != NULL) {
             setenv("OC_FAKE_MODE", fake_mode, 1);
@@ -321,6 +362,11 @@ static void stop_and_reap(struct run *r, int ms)
         (void)kill(-r->pid, SIGKILL);              /* nothing of this run survives the test */
         live_del(r->pid);
     }
+    if (r->keys_fd >= 0)
+        close(r->keys_fd);
+    if (r->scr_fd >= 0)
+        close(r->scr_fd);
+    r->keys_fd = r->scr_fd = -1;
 }
 
 static bool exited_with(const struct run *r, int code)
@@ -2206,6 +2252,323 @@ static void e_heartbeats_queued_during_slow_spawn(void)
     }
 }
 
+/* ---- S10.1 (#42): supervised UI and result store ---- */
+
+/* The test's view of the hub's SCREEN output (FIFO). Every complete line must
+ * be a well-formed SCREEN or SCREEN_END line; anything else (e.g. a torn
+ * line) is counted in `bad`. */
+static struct {
+    char acc[1 << 16];
+    size_t len;
+    char rows[16][64];
+    unsigned lines, bad;
+} g_scr;
+
+static void scr_reset(void)
+{
+    memset(&g_scr, 0, sizeof g_scr);
+}
+
+static void scr_pump(struct run *r)
+{
+    if (r->scr_fd < 0)
+        return;
+    for (;;) {
+        ssize_t n = read(r->scr_fd, g_scr.acc + g_scr.len, sizeof g_scr.acc - 1 - g_scr.len);
+        if (n <= 0)
+            break;                           /* EAGAIN, or 0 = no writer right now */
+        g_scr.len += (size_t)n;
+        if (g_scr.len >= sizeof g_scr.acc - 1)
+            break;
+    }
+    g_scr.acc[g_scr.len] = '\0';
+    char *p = g_scr.acc, *nl;
+    while ((nl = strchr(p, '\n')) != NULL) {
+        *nl = '\0';
+        unsigned f, row;
+        char *bar = strchr(p, '|'), *end = bar != NULL ? strchr(bar + 1, '|') : NULL;
+        if (sscanf(p, "SCREEN f=%u r=%u ", &f, &row) == 2 && row < 16 && bar != NULL && end != NULL &&
+            end[1] == ' ' && strlen(end + 2) == (size_t)(end - bar - 1)) {
+            size_t k = (size_t)(end - bar - 1) < 63 ? (size_t)(end - bar - 1) : 63;
+            memcpy(g_scr.rows[row], bar + 1, k);
+            g_scr.rows[row][k] = '\0';
+            g_scr.lines++;
+        } else if (sscanf(p, "SCREEN_END f=%u", &f) == 1) {
+            g_scr.lines++;
+        } else {
+            g_scr.bad++;
+            fprintf(stderr, "  malformed SCREEN line: \"%s\"\n", p);
+        }
+        p = nl + 1;
+    }
+    g_scr.len = strlen(p);
+    memmove(g_scr.acc, p, g_scr.len);
+}
+
+static bool scr_has(const char *s)
+{
+    for (unsigned i = 0; i < 16; i++)
+        if (strstr(g_scr.rows[i], s) != NULL)
+            return true;
+    return false;
+}
+
+static bool ui_key(struct run *r, char k, const char *expect, int ms)
+{
+    if (write(r->keys_fd, &k, 1) != 1)
+        return false;
+    WAIT_FOR((scr_pump(r), scr_has(expect)), ms);
+    return scr_has(expect);
+}
+
+/* fdinfo "flags:" (octal; includes O_CLOEXEC), or -1. */
+static long fd_flags(pid_t pid, int fd)
+{
+    char path[64], t[512];
+    snprintf(path, sizeof path, "/proc/%d/fdinfo/%d", (int)pid, fd);
+    int f = open(path, O_RDONLY);
+    if (f < 0)
+        return -1;
+    ssize_t n = read(f, t, sizeof t - 1);
+    close(f);
+    if (n <= 0)
+        return -1;
+    t[n] = '\0';
+    const char *p = strstr(t, "flags:");
+    return p != NULL ? strtol(p + 6, NULL, 8) : -1;
+}
+
+/* The descriptor of `pid` that refers to `path`, or -1. */
+static int find_fd(pid_t pid, const char *path)
+{
+    char d[64];
+    snprintf(d, sizeof d, "/proc/%d/fd", (int)pid);
+    DIR *dir = opendir(d);
+    if (dir == NULL)
+        return -1;
+    int found = -1;
+    struct dirent *e;
+    while (found < 0 && (e = readdir(dir)) != NULL) {
+        if (e->d_name[0] == '.')
+            continue;
+        char lp[384], tgt[512];
+        snprintf(lp, sizeof lp, "%s/%s", d, e->d_name);
+        ssize_t n = readlink(lp, tgt, sizeof tgt - 1);
+        if (n > 0) {
+            tgt[n] = '\0';
+            if (strcmp(tgt, path) == 0)
+                found = atoi(e->d_name);
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
+/* Numeric value of `key` on the LAST stdout line containing a and b, or -1. */
+static long long out_last(struct run *r, const char *a, const char *b, const char *key)
+{
+    char *t = slurp(r->out);
+    long off = -1, at = line_with(t, a, b);
+    while (at >= 0) {
+        off = at;
+        at = line_from(t, at + 1, a, b);
+    }
+    long long v = -1;
+    if (off >= 0) {
+        const char *e = strchr(t + off, '\n');
+        const char *k = strstr(t + off, key);
+        if (k != NULL && (e == NULL || k < e))
+            v = atoll(k + strlen(key));
+    }
+    free(t);
+    return v;
+}
+
+static int out_count(struct run *r, const char *a, const char *b)
+{
+    char *t = slurp(r->out);
+    int n = count_lines(t, a, b);
+    free(t);
+    return n;
+}
+
+/* The supervised application: the supervisor forwards --store-dir and the UI
+ * configuration to every hub instance. A result is saved through the UI; the
+ * hub is SIGKILLed; keys typed while it is down are discarded by the
+ * replacement, which starts idle, recovers the same store only after the old
+ * hub was reaped, and shows the saved result in History. The UI descriptors
+ * are the hub's own (nonblocking, close-on-exec, held by no other process);
+ * the supervisor's stdin (inherited by every child) never becomes
+ * nonblocking. */
+static void e_sui_store_ui_recovery(void)
+{
+    struct run r;
+    int in[2];
+    CHECK(pipe2(in, O_CLOEXEC) == 0);
+    g_sup_stdin = in[0];
+    const char *ex[] = {"--restart-backoff-ms", "1500", "--store-dir", "@STORE", "--ui", "cli3",
+                        "--ui-in", "@KEYS", "--ui-out", "@SCREEN", NULL};
+    bool ok = start(&r, NULL, ex);
+    g_sup_stdin = -1;
+    close(in[0]);
+    if (!ok) {
+        close(in[1]);
+        return;
+    }
+    scr_reset();
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR((scr_pump(&r), scr_has("> Diagnose")), 10000);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_START", "store=1 ui=cli3"));
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(cmdline_has(hub, "--store-dir") && cmdline_has(hub, "--ui cli3") && cmdline_has(hub, "--ui-in") &&
+          cmdline_has(hub, "--ui-out"));
+    CHECK(!cmdline_has(lt, "--ui") && !cmdline_has(ds, "--store-dir"));          /* hub only */
+    CHECK(out_has(&r, "UI_START mode=cli3", "stale=0"));
+    /* descriptor isolation */
+    const long sin = fd_flags(r.pid, 0), hin = fd_flags(hub, 0);
+    CHECK(sin >= 0 && (sin & O_NONBLOCK) == 0 && hin >= 0 && (hin & O_NONBLOCK) == 0);
+    const int kfd = find_fd(hub, r.keys), sfd = find_fd(hub, r.screen);
+    CHECK(kfd > 3 && sfd > 3);
+    const long kf = fd_flags(hub, kfd), sf = fd_flags(hub, sfd);
+    CHECK(kf >= 0 && (kf & O_ACCMODE) == O_RDONLY && (kf & O_NONBLOCK) && (kf & O_CLOEXEC));
+    CHECK(sf >= 0 && (sf & O_ACCMODE) == O_WRONLY && (sf & O_NONBLOCK) && (sf & O_CLOEXEC));
+    CHECK(find_fd(r.pid, r.keys) < 0 && find_fd(r.pid, r.screen) < 0);          /* only the hub holds them */
+    CHECK(find_fd(lt, r.keys) < 0 && find_fd(ds, r.screen) < 0);
+    /* a manual result (SHARK is PROPOSED: no meaning), saved */
+    CHECK(ui_key(&r, 'e', "unavailable", 5000) && ui_key(&r, 'e', "Code 1", 5000) &&
+          ui_key(&r, 'e', "[SAVED #", 5000));
+    WAIT_FOR(out_has(&r, "DIAGRESULT", "saved=1"), 5000);
+    const long long seq = out_last(&r, "DIAGRESULT", "saved=1", "store_seq=");
+    CHECK(seq >= 0);                                       /* the first record of a new store is seq 0 */
+    /* the hub dies; keys arrive while no hub runs */
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT comp=hub", NULL), 5000);
+    CHECK(!flog_has(&r, "ev=RESTART_HUB", NULL));                               /* still in backoff */
+    CHECK(write(r.keys_fd, "ueee", 4) == 4);
+    memset(g_scr.rows, 0, sizeof g_scr.rows);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    {
+        /* order: old hub reaped -> replacement spawned -> replacement opened the store */
+        char *f = slurp(r.flog);
+        long ce = line_with(f, "ev=CHILD_EXIT comp=hub", NULL);
+        long rh = line_from(f, ce, "ev=RESTART_HUB", "inst=4");
+        long sp = line_from(f, rh, "ev=SPAWN ", "inst=4");
+        long sr = line_with(f, "ev=STORE_RECOVER comp=hub", "inst=4");
+        CHECK(ce >= 0 && rh > ce && sp > rh && sr > sp);
+        free(f);
+    }
+    WAIT_FOR(out_count(&r, "UI_START", NULL) == 2, 5000);
+    CHECK(out_last(&r, "UI_START", NULL, "stale=") == 4);                       /* discarded, not keys */
+    CHECK(out_count(&r, "STORE_RECOVER dir=", NULL) == 2);
+    CHECK(out_last(&r, "STORE_RECOVER dir=", NULL, "ev_kept=") >= 1);
+    CHECK(out_last(&r, "DIAGHIST rc=0", NULL, "valid=") >= 1);                 /* the saved result */
+    WAIT_FOR((scr_pump(&r), scr_has("> Diagnose")), 5000);
+    nap(500);
+    scr_pump(&r);
+    CHECK(scr_has("> Diagnose") && !scr_has("Code 1") && !scr_has("unavailable"));   /* idle, main menu */
+    CHECK(out_count(&r, "DIAGRESULT", NULL) == 1);                             /* nothing new was produced */
+    CHECK(out_count(&r, "ev=FUSION_BEGIN", NULL) == 0);                        /* no capture, ever */
+    char hist[32];
+    snprintf(hist, sizeof hist, "#%lld ", seq);
+    CHECK(ui_key(&r, 'd', "> Manual", 5000) && ui_key(&r, 'd', "> History", 5000) && ui_key(&r, 'e', hist, 5000));
+    finish(&r);
+    CHECK(out_last(&r, "UIINPUT tag=FINAL", NULL, "keys=") == 3);              /* d, d, e only */
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP", "restarts_hub=1 restarts_light=0 restarts_distance=0"));
+    CHECK(g_scr.bad == 0);
+    close(in[1]);
+}
+
+/* Single store owner: a hub that cannot be confirmed dead (KILL_PENDING) is
+ * never replaced, so no second process opens the store; the replacement opens
+ * it only after the reap. */
+static void e_sui_store_kill_pending(void)
+{
+    struct run r;
+    g_sup_bin = g_abs_seam;
+    const char *ex[] = {"--restart-backoff-ms", "200", "--test-child-exe", g_abs_bin, "--store-dir", "@STORE", NULL};
+    setenv("OC_SEAM_SWALLOW_KILL_ROLE", "hub", 1);
+    bool ok = start(&r, NULL, ex);
+    unsetenv("OC_SEAM_SWALLOW_KILL_ROLE");
+    g_sup_bin = NULL;
+    if (!ok)
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    CHECK(out_count(&r, "STORE_RECOVER dir=", NULL) == 1);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(hub, SIGSTOP) == 0);
+    WAIT_FOR(flog_has(&r, "ev=KILL_PENDING", "comp=hub"), 6000);
+    nap(2000);
+    CHECK(!gone(hub) && !flog_has(&r, "ev=RESTART_HUB", NULL));
+    CHECK(out_count(&r, "STORE_RECOVER dir=", NULL) == 1);                     /* no second opener */
+    CHECK(kill(hub, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_EXIT comp=hub", "was KILL_PENDING"), 5000);
+    expect_hub_replaced(&r, hub, 4, lt, ds);
+    WAIT_FOR(out_count(&r, "STORE_RECOVER dir=", NULL) == 2, 5000);
+    char *f = slurp(r.flog);
+    long ce = line_with(f, "ev=CHILD_EXIT comp=hub", "was KILL_PENDING");
+    long sr = line_with(f, "ev=STORE_RECOVER comp=hub", "inst=4");
+    CHECK(ce >= 0 && sr > ce);
+    free(f);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);
+    finish(&r);
+}
+
+/* A UI endpoint that cannot be opened (a screen FIFO without a reader:
+ * ENXIO) is a UI failure, not a hub failure: the hub runs headless, the
+ * system starts, and nothing is restarted. */
+static void e_sui_endpoint_missing(void)
+{
+    struct run r;
+    const char *ex[] = {"--ui", "cli", "--ui-in", "@KEYS", "--ui-out", "@SCREEN_NOREADER", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    CHECK(out_has(&r, "UI_FAIL reason=open", "errno=6"));                      /* ENXIO */
+    CHECK(!out_has(&r, "UI_START", NULL));
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    CHECK(find_fd(hub, r.keys) < 0 && find_fd(hub, r.screen) < 0);              /* nothing left open */
+    nap(1000);
+    CHECK(!gone(hub) && flog_count(&r, "ev=SPAWN ", "comp=hub") == 1 && !flog_has(&r, "ev=CHILD_EXIT", NULL));
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY"), 5000);
+    finish(&r);
+}
+
+/* Display backpressure and disconnection under the supervisor: with the
+ * screen FIFO full, lines are dropped whole (never torn); when the consumer
+ * goes away the hub gets EPIPE (SIGPIPE is blocked in the hub), goes headless
+ * with UI_FAIL and keeps running; the supervisor sees no failure. */
+static void e_sui_display_full_then_gone(void)
+{
+    struct run r;
+    const char *ex[] = {"--ui", "cli", "--ui-in", "@KEYS", "--ui-out", "@SCREEN", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    scr_reset();
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR((scr_pump(&r), scr_has("> Diagnose")), 10000);
+    pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
+    CHECK(fcntl(r.scr_fd, F_SETPIPE_SZ, 4096) >= 0);
+    for (int i = 0; i < 60; i++) {                     /* redraws while nobody reads */
+        CHECK(write(r.keys_fd, i % 2 ? "u" : "d", 1) == 1);
+        nap(20);
+    }
+    nap(300);
+    scr_pump(&r);                                      /* everything that was written */
+    CHECK(g_scr.bad == 0 && g_scr.lines > 0);          /* whole lines only */
+    WAIT_FOR((scr_pump(&r), scr_has("Diagnose")), 5000);     /* resynced after the drops */
+    close(r.scr_fd);
+    r.scr_fd = -1;
+    CHECK(write(r.keys_fd, "d", 1) == 1);              /* forces a write to the closed FIFO */
+    WAIT_FOR(out_has(&r, "UI_FAIL reason=display", NULL), 5000);
+    nap(1000);
+    CHECK(!gone(hub) && !flog_has(&r, "ev=CHILD_EXIT", NULL) && !flog_has(&r, "ev=DEGRADED", NULL));
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY"), 5000);
+    finish(&r);
+    CHECK(out_last(&r, "UISTAT tag=FINAL", NULL, "screen_dropped=") > 0);
+}
+
 static void e_parse(void)
 {
     struct oc_sup_opts o;
@@ -2244,6 +2607,24 @@ static void e_parse(void)
           o.restart_ready_ms == 900);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b");
     CHECK(rc == 0 && o.restart_backoff_ms == 0 && o.restart_grace_ms == 0);   /* 0 = policy default */
+    /* S10.3 (#39): --child-stat-ms forwards --stat-ms to every child; default 0 (unchanged) */
+    CHECK(o.child_stat_ms == 0);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "250");
+    CHECK(rc == 0 && o.child_stat_ms == 250);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "60001");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "x");
+    CHECK(rc == -EINVAL);
+    /* C2 (S10.1-S10.3 review R3): 1..99 ms rejected (1 kHz report lines would flood the
+     * inherited stdout); 0 stays the normal reporting-disabled value; 100 is the floor. */
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "1");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "99");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "100");
+    CHECK(rc == 0 && o.child_stat_ms == 100);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "0");
+    CHECK(rc == 0 && o.child_stat_ms == 0);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "2000",
        "--restart-backoff-cap-ms", "1000");
     CHECK(rc == -EINVAL);                                   /* cap below the initial backoff */
@@ -2251,6 +2632,40 @@ static void e_parse(void)
     CHECK(rc == -EINVAL);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-grace-ms", "99");
     CHECK(rc == -EINVAL);
+    /* S10.1 (#42): result store and UI forwarding */
+#define S1(...) SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", __VA_ARGS__)
+    S1("--store-dir", "/tmp/st", "--ui", "cli", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == 0 && o.store_dir != NULL && strcmp(o.store_dir, "/tmp/st") == 0 && o.ui == OC_UI_CLI &&
+          strcmp(o.ui_in, "/tmp/u/k") == 0 && strcmp(o.ui_out, "/tmp/u/s") == 0);
+    S1("--ui", "cli3", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == 0 && o.ui == OC_UI_CLI3 && o.store_dir == NULL);
+    S1("--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.ui == OC_UI_OFF);
+    S1("--store-dir", "st");
+    CHECK(rc == -EINVAL);                                   /* absolute */
+    S1("--store-dir", "/tmp/a/st");
+    CHECK(rc == -EINVAL);                                   /* inside the runtime dir */
+    S1("--store-dir", "/tmp/b");
+    CHECK(rc == -EINVAL);                                   /* the fallback log directory */
+    S1("--store-dir", "/tmp/st", "--capture-dir", "/tmp/c");
+    CHECK(rc == -EINVAL);                                   /* one store per hub */
+    S1("--ui", "cli");
+    CHECK(rc == -EINVAL);                                   /* never the inherited stdio */
+    S1("--ui", "cli", "--ui-in", "/tmp/u/k");
+    CHECK(rc == -EINVAL);
+    S1("--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);                                   /* endpoints need --ui */
+    S1("--ui", "tft", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);
+    S1("--ui", "cli", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/k");
+    CHECK(rc == -EINVAL);
+    S1("--ui", "cli", "--ui-in", "u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);
+    S1("--ui", "cli", "--ui-in", "/tmp/a/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);                                   /* runtime dir */
+    S1("--ui", "cli", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s", "--capture-dir", "/tmp/c");
+    CHECK(rc == -EINVAL);                                   /* the UI owns the capture session */
+#undef S1
 #undef SP
 }
 
@@ -2307,6 +2722,10 @@ int main(void)
     RUN(e_hub_sigstop_hang_recovers);
     RUN(e_hub_control_eof_recovers);
     RUN(e_hub_storage_recovers);
+    RUN(e_sui_store_ui_recovery);
+    RUN(e_sui_store_kill_pending);
+    RUN(e_sui_endpoint_missing);
+    RUN(e_sui_display_full_then_gone);
     RUN(e_hub_replacement_startup_failure);
     RUN(e_hub_kill_pending);
     RUN(e_hub_reauth_reconnect_and_stale_ack);

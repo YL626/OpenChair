@@ -1,0 +1,3 @@
+test-fusion-mp exit=0 secs=109 | PASS F4a lig | test_multiproc_fusion: 7/7 scenarios passed, 0 failed check(s) [SIMULATED]
+asan-fusion-mp exit=0 secs=110 | PASS F4a lig | test_multiproc_fusion: 7/7 scenarios passed, 0 failed check(s) [SIMULATED]
+memcheck-fusion-mp exit=0 secs=114 | PASS F4a lig | memcheck-fusion-mp: no errors; logs in build/valgrind-fusmp-*.log

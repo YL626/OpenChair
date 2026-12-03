@@ -1,0 +1,59 @@
+Mechanism E evaluation summary  origin=SIMULATED  host=YLSTATION
+HOST-GENERATED unless origin=LIVE on the Pi; never Pi evidence by itself.
+
+Fallback log: {"events": 349, "duplicates": 0, "malformed": 0, "no_mono": 0, "seq_gaps": 0, "conflicts": 0}
+
+Faults (ms after injection; nearest-rank over RECOVERED trials, detect also over NOT_RECOVERED):
+  crash/hub: trials=1 status={'RECOVERED': 1} isolation={'isolated': 1, 'repeated': 0, 'unclassified': 0}
+    detect_ms              n=  1 min=1.1 p50=1.1 p95=1.1 p99=1.1 max=1.1
+    spawn_ms               n=  1 min=1006.7 p50=1006.7 p95=1006.7 p99=1006.7 max=1006.7
+    ready_ms               n=  1 min=1015.1 p50=1015.1 p95=1015.1 p99=1015.1 max=1015.1
+    first_sample_ms        n=  1 min=1515.7 p50=1515.7 p95=1515.7 p99=1515.7 max=1515.7
+    valid_ms               n=  1 min=1543.2 p50=1543.2 p95=1543.2 p99=1543.2 max=1543.2
+    policy_backoff_ms      n=  1 min=1000.0 p50=1000.0 p95=1000.0 p99=1000.0 max=1000.0
+    valid_minus_backoff_ms n=  1 min=543.2 p50=543.2 p95=543.2 p99=543.2 max=543.2
+  crash/reader: trials=2 status={'RECOVERED': 2} isolation={'isolated': 2, 'repeated': 0, 'unclassified': 0}
+    detect_ms              n=  2 min=0.2 p50=0.2 p95=0.3 p99=0.3 max=0.3
+    spawn_ms               n=  2 min=1009.8 p50=1009.8 p95=1010.9 p99=1010.9 max=1010.9
+    ready_ms               n=  2 min=1015.2 p50=1015.2 p95=1016.3 p99=1016.3 max=1016.3
+    first_sample_ms        n=  2 min=1031.5 p50=1031.5 p95=1060.4 p99=1060.4 max=1060.4
+    valid_ms               n=  2 min=1033.8 p50=1033.8 p95=1062.6 p99=1062.6 max=1062.6
+    policy_backoff_ms      n=  2 min=1000.0 p50=1000.0 p95=1000.0 p99=1000.0 max=1000.0
+    valid_minus_backoff_ms n=  2 min=33.8 p50=33.8 p95=62.6 p99=62.6 max=62.6
+  hang/reader: trials=1 status={'RECOVERED': 1} isolation={'isolated': 1, 'repeated': 0, 'unclassified': 0}
+    detect_ms              n=  1 min=2606.8 p50=2606.8 p95=2606.8 p99=2606.8 max=2606.8
+    spawn_ms               n=  1 min=3621.0 p50=3621.0 p95=3621.0 p99=3621.0 max=3621.0
+    ready_ms               n=  1 min=3625.5 p50=3625.5 p95=3625.5 p99=3625.5 max=3625.5
+    first_sample_ms        n=  1 min=3642.6 p50=3642.6 p95=3642.6 p99=3642.6 max=3642.6
+    valid_ms               n=  1 min=3644.8 p50=3644.8 p95=3644.8 p99=3644.8 max=3644.8
+    policy_backoff_ms      n=  1 min=1000.0 p50=1000.0 p95=1000.0 p99=1000.0 max=1000.0
+    valid_minus_backoff_ms n=  1 min=2644.8 p50=2644.8 p95=2644.8 p99=2644.8 max=2644.8
+
+Sample-to-hub latency (us; bucket upper bounds, never below the exact value):
+  [all] light: n=179576 p50=43 p95=55 p99=71 max=5524 over=0 neg=0 intervals=62 excluded_incomplete=0
+  [all] distance: n=71902 p50=43 p95=51 p99=71 max=2400 over=0 neg=0 intervals=61 excluded_incomplete=0
+  collection: intervals=123 incomplete=0 iv_gaps=0 duplicates=0 orphan_parts=0 percentile_mismatch=0
+
+Sample accounting (per reader instance; reader counters as of its last STAT/SUMMARY):
+  [3736663d1ed51b89] distance inst=2 (STAT): attempted=30000 sent=30000 drop_disconnected=0 drop_backpressure=0 drop_send_fail=0 delivered=30000 hub_seq_lost=0 unaccounted=0
+  [3736663d1ed51b89] distance inst=5 (SUMMARY): attempted=41957 sent=41927 drop_disconnected=30 drop_backpressure=0 drop_send_fail=0 delivered=41876 hub_seq_lost=0 unaccounted=51
+  [3736663d1ed51b89] light inst=1 (STAT): attempted=30000 sent=30000 drop_disconnected=0 drop_backpressure=0 drop_send_fail=0 delivered=29999 hub_seq_lost=0 unaccounted=1
+  [3736663d1ed51b89] light inst=4 (STAT): attempted=90001 sent=90001 drop_disconnected=0 drop_backpressure=0 drop_send_fail=0 delivered=89916 hub_seq_lost=0 unaccounted=85
+  [3736663d1ed51b89] light inst=6 (SUMMARY): attempted=59725 sent=59650 drop_disconnected=75 drop_backpressure=0 drop_send_fail=0 delivered=59524 hub_seq_lost=0 unaccounted=126
+  totals={'attempted': 251683, 'sent': 251578, 'drop_disconnected': 105, 'drop_backpressure': 0, 'drop_send_fail': 0, 'delivered_at_hubs': 251315, 'hub_seq_lost': 0, 'unaccounted': 263}
+
+Resources (external /proc monitor):
+  supervisor: processes=1 rss_kib_max=2340 cpu_pct_max=0.01 fds_max_by_process=[10] constant=True
+  hub: processes=2 rss_kib_max=2468 cpu_pct_max=0.16 fds_max_by_process=[14, 14] constant=True
+  light: processes=3 rss_kib_max=2392 cpu_pct_max=0.18 fds_max_by_process=[7, 7, 7] constant=True
+  distance: processes=2 rss_kib_max=2368 cpu_pct_max=0.07 fds_max_by_process=[7, 7] constant=True
+  supervisor (steady window, 360 samples): fds={'first': 10, 'last': 10, 'min': 10, 'max': 10} fd_growth=0 rss_kib={'first': 2340, 'last': 2340, 'max': 2340} rss_growth_kib=0
+
+Targets (DESIGN.md section 6, [TARGET]):
+  crash_detect_p99_ms (reader) [isolated] trials=2 excluded={} unclassified=0: value=0.296138 limit=100.0 met=True (within_limit) n=2
+  crash_first_valid_p95_ms (reader) [isolated] trials=2 excluded={} unclassified=0: value=1062.635629 limit=5000.0 met=True (within_limit) n=2
+  hang_detect_max_ms (reader) [isolated] trials=1 excluded={} unclassified=0: value=2606.780427 limit=3500.0 met=True (within_limit) n=1
+  latency_idle_p99_us (distance): value=None limit=5000 met=False (no_data) n=None
+  latency_idle_p99_us (light): value=None limit=5000 met=False (no_data) n=None
+  latency_loaded_p99_us (distance): value=None limit=20000 met=False (no_data) n=None
+  latency_loaded_p99_us (light): value=None limit=20000 met=False (no_data) n=None

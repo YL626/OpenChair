@@ -1,0 +1,15 @@
+..........F......
+======================================================================
+FAIL: test_duplicate_results_cannot_hide_an_unsafe_output (test_accuracy.Scoring.test_duplicate_results_cannot_hide_an_unsafe_output)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-rauld-projects-OpenChair/f248c867-b6bc-4ae4-83b6-dd5905453441/scratchpad/ff/acc/test_accuracy.py", line 204, in test_duplicate_results_cannot_hide_an_unsafe_output
+    self.assertEqual(s["metrics"]["unsafe_outputs_all_trials"]["num"], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.013s
+
+FAILED (failures=1)
+exit=1

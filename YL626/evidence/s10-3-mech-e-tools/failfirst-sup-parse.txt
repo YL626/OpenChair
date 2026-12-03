@@ -1,0 +1,2 @@
+FAIL tests/test_supervisor.c:2613: rc == 0 && o.child_stat_ms == 250
+test_supervisor: 1 check(s) failed; artifacts kept in /tmp/oc-sup-qqw1nJ

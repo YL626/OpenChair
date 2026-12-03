@@ -1148,7 +1148,7 @@ It is the distance-side half of "a capture is accepted only while the distance s
 
 ## 10. Open low-level review items
 
-**Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
+**Data-plane regression items found during S4 slice 3 (confirmed; FIXED in S10.2, section 25 — the descriptions below are kept as the original finding).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
 
 - **DP-1: POLLHUP is taken as EOF while datagrams are still queued.**
   - *Affected:* `oc_ipc_recv` (`src/oc_ipc.c`, the `n == 0` branch), which returns `-EPIPE` when `poll` shows `POLLHUP`/`POLLERR`. `service_slot` (`src/oc_hub.c`) then calls `end_conn(..., OC_HUB_CLOSE_EOF)`.
@@ -1168,7 +1168,7 @@ It is the distance-side half of "a capture is accepted only while the distance s
   - *When it happens in practice:* whenever a reader dies (crash, `SIGKILL`) with hub data unread, for example a BYE.
   - *Remedy:* on `-ECONNRESET`, record the reset and keep reading until EOF as defined in DP-1.
 
-The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`.
+The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`. (Done in S10.2: `test_dp1_*` / `test_dp2_*` in both files, section 25.)
 
 `oc_sample` byte layout, enum values and envelope; `SOCK_SEQPACKET` and single-executable launch; reconnect backoff values; restart bounds and the supervisor's own restarter; fallback-log rotation; API signatures and `tick` cadence; batching parameters; on-disk layout and segment sizes; evidence and trace caps; build integration (test registration, POSIX feature macros).
 
@@ -1754,3 +1754,692 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - DP-1/DP-2 and the other documented integration defects above.
 
 **Transcripts.** Session `cbd70a98-911a-4769-aa4b-27f3c32c9654` (S8-S9) is committed as evidence at this stop point; the original in `~/.claude/projects/` stays authoritative, and the closing turn after that snapshot exists only there until copied again. Session `01f71c22-...` (S6/S7) is committed complete.
+
+## 24. S10.1: supervised application and result store (#42, host-tested, SIMULATED)
+
+**Scope.** The minimum integration change agreed for #42: the supervisor forwards the result store and the UI to every hub instance. Branch `YL626-S10-integration`, stacked on `YL626-S9-app` (`e362d71`). Changed: `src/oc_role_supervisor.c` / `include/oc_role_supervisor.h` (options, validation, forwarding, storage claim, `SUPERVISOR_START store= ui=`), `src/oc_role.c` / `include/oc_role.h` (`--ui-in`, `--ui-out`; `--ui` allowed under `--supervised` only with both), `src/oc_role_hub.c` (opens and owns the endpoints, `UI_START keys= screen= stale= stale_capped=`, `UIINPUT ... stale_input= discarding=`), `src/oc_hub_ui.c` / `include/oc_hub_ui.h` (bounded discard of stale input). Tests: `tests/test_role_args.c`, `tests/test_hub_ui.c`, `tests/test_supervisor.c` (`e_parse` + four `e_sui_*` scenarios), `tests/test_ctl_child.c` (`s_hub_ui_live_disabled`). Not changed: `oc_store`, `oc_dsess`, `oc_fusion`, `oc_diag*`, `oc_app`, the control-channel protocol, IPC, the recovery policy. No new process, message or storage format.
+
+**Design.**
+- **Forwarding.** `--store-dir DIR` and `--ui cli|cli3 --ui-in P --ui-out P` are supervisor options appended to the hub's argv in `spawn_child`, which builds the argv for every spawn, so replacements get the same configuration. The supervisor checks the hub's rules itself (absolute paths; store excludes capture; store outside runtime and log dirs; UI endpoints distinct and outside the runtime dir; `--ui` excludes `--capture-dir`) so a bad configuration fails at start instead of as a hub restart loop. With a store the storage claim starts `unknown` (it was `n/a` unless `--capture-dir`), and only a `STORE_RECOVER` from the current hub instance makes it `ok` (S4.5C rule, unchanged).
+- **Why not the inherited stdio.** Children inherit the supervisor's fds 0-2, i.e. the same open file descriptions. On a terminal those are usually one description: the CLI UI's `O_NONBLOCK` on stdin/stderr would also make the supervisor's and the readers' stdio nonblocking (and stay so after a SIGKILL), and keys typed while the hub is down would sit in the shared input for the replacement. Under the supervisor `--ui` therefore requires `--ui-in`/`--ui-out`, which the hub opens itself: `O_NONBLOCK | O_CLOEXEC | O_NOCTTY`, its own description, owned by the hub and closed at exit (the kernel closes them on SIGKILL). The unsupervised `--ui` on stdin/stderr is unchanged.
+- **FIFOs only, for now.** `fstat` must show a FIFO. SCREEN lines are below `PIPE_BUF`, so a nonblocking FIFO write is whole or `EAGAIN`, never torn. Terminals (whose settings and input queue a separate `open` does not isolate), the PiTFT framebuffer and GPIO devices are deliberately not accepted: they are later backends chosen on the hardware. A screen FIFO without a reader fails the open with `ENXIO`.
+- **Failure isolation.** Endpoint open failure: `UI_FAIL reason=open endpoint=in|out errno=N`, both endpoints closed, hub headless and READY. Display consumer gone: `EPIPE` (SIGPIPE is blocked in the hub by `oc_signalfd_open`), `UI_FAIL reason=display`, headless, sensing continues; no hub exit, so the supervisor records no failure. Input writer gone: EOF, `UI_FAIL reason=input` (S9.2 rule).
+- **Stale input.** `oc_hub_ui_init` reads and discards input already pending, at most `OC_HUB_UI_DISCARD_MAX` (4096) bytes. If more remains, `discarding` stays set and each later pass discards at most `OC_HUB_UI_DISCARD_PASS` (256) bytes, reading even without a readiness hint, until a read returns `EAGAIN`; keys are accepted only after that. Continuous input can therefore delay navigation but never init, READY or a loop pass. EOF or a read error ends the discard and is handled by the normal read. This applies to every UI start (unsupervised too: input typed before the first screen was pressed against no screen).
+- **Replacement hub.** It starts with a fresh `oc_dsess`, the app at the main menu, no pending command or confirmation and no capture; the only automatic command is the existing default controller selection (SHARK, refused as PROPOSED).
+- **Single store owner.** `oc_recovery` returns SPAWN only from BACKOFF, entered only after the owned pid was reaped; a child that cannot be confirmed dead stays KILL_PENDING and is never replaced (S4.5A/5C). The new scenarios check this with the store: the replacement's `STORE_RECOVER` follows the old hub's `CHILD_EXIT`, and while the old hub is KILL_PENDING no second `STORE_RECOVER` appears. There is still no store lock (that would be an `oc_store` change; Kacper's area).
+
+**Tests and verification on the final code** (raw output: `YL626/evidence/s10-1-integration/`):
+- Fail-first (header stubs, no behaviour): `test_role_args` 4 failed checks, `test_hub_ui` 10, supervisor `e_parse` 3, `e_sui_*` 72 (that run was cut off by a session interruption before its last scenario; recorded in the file), `test_ctl_child` `s_hub_ui_live_disabled` 9.
+- New tests: `test_role_args` `test_ui_endpoints`; `test_hub_ui` `test_stale_input_discarded` / `_bounded` / `_then_eof`; supervisor `e_parse` (store/UI cases), `e_sui_store_ui_recovery` (forwarding to hub only, fd flags and ownership via `/proc/<pid>/fdinfo`, the supervisor's stdin stays blocking, saved MANUAL result, hub SIGKILL, keys written during the downtime discarded (`stale=4`), reap -> RESTART_HUB -> SPAWN -> STORE_RECOVER order, store records kept, `DIAGHIST valid=1`, replacement idle with no FUSION_BEGIN and no new result, History shows the saved seq, only 3 keys accepted afterwards), `e_sui_store_kill_pending` (no second store opener while KILL_PENDING), `e_sui_endpoint_missing` (`ENXIO` -> `UI_FAIL reason=open`, nothing left open, no restart), `e_sui_display_full_then_gone` (4 KiB screen FIFO full: only whole lines, drops counted, resync; reader closed -> `EPIPE` -> `UI_FAIL reason=display`, hub alive, no DEGRADED); `test_ctl_child` `s_hub_ui_live_disabled` (supervised `--input live` hub: `[LIVE]`, no `[TEST]` controller, Diagnose "unavailable", no bind, no FUSION_BEGIN).
+- Passed (exit 0): `make test-supervisor` (all 60 scenarios, 155 s), `test-ctl-child`, `test-roles`, `test-ui`, `test-ui-mp` (7/7), `asan-supervisor` (60), `asan-ctl-child`, `asan-roles`, `asan-ui`, `asan-ui-mp`, `memcheck-ui`, `memcheck-ui-mp`, `memcheck-supervisor` restricted to `OC_TEST_ONLY=e_sui` (4 scenarios, no Valgrind errors; timing-dependent assertions are relaxed under Valgrind as before). After the final comment-only header edits: rebuilt, `test-roles`, `test_hub_ui`, `e_sui_*`, `e_parse`, `test_ctl_child` rerun and passed. The four changed sources compile clean at `-O2 -Werror`.
+- Not run, by agreement: `make test` / `make asan` / `make memcheck` as a whole, the full `memcheck-supervisor` (over an hour; batched at the integration milestone), mutation campaign, fresh-context review (one is due for the S10 slice group).
+
+**Limitations.**
+- Host-only, SIMULATED (one LIVE-configured hub without readers). Nothing hardware-verified; no PiTFT or GPIO backend.
+- Endpoints are FIFOs only. A keys writer that closes ends input for that hub's lifetime (`UI_FAIL reason=input`, S9.2 rule); a test or front end must keep its writer open (e.g. `exec 3<>fifo`). A screen consumer must exist before the hub opens the FIFO, else `ENXIO` and the hub runs headless until its next restart (no reopen).
+- `UI_FAIL` is on the hub's stdout (the supervisor's stdout under supervision), not in the fallback log: the control protocol was not extended.
+- No store lock: single ownership rests on the supervisor's reap-before-replace rule, which the tests check.
+- Under continuous input the UI never leaves `discarding` (navigation disabled, counted in `UIINPUT discarding=1`); there is no time bound by design.
+- The start-up history scan still runs before READY and counts against the ready timeout; Pi SD-card timing is [MEASURE] (`--restart-ready-ms` / `--startup-timeout-ms` can be raised without code changes).
+
+**Learning notes.**
+- Separate `open()` calls separate *file status flags*, not terminal state: that distinction is why the endpoints are FIFOs now and terminals wait for a hardware decision.
+- The first supervised run failed on `store_seq > 0`; seq 0 is the first record of a new store. The product was right and the assumption was wrong, the same pattern as the S9.2 key-timing scripts.
+- A conservative `static_assert` on the child argv bound fired because it summed mutually exclusive option groups; the bound is now stated from the exclusions.
+
+**Status (2026-12-02).** Approved by the team on the report; committed as `ab6627f` on `YL626-S10-integration`, pushed, draft PR #57 (https://github.com/YL626/OpenChair/pull/57) targeting `YL626-S9-app`, reviewer kacperm37, references #42 without closing it. Carried forward: FIFO-only endpoints; PiTFT and GPIO backends outstanding; `UI_FAIL` on the hub's stdout rather than the fallback log, so soak tooling must capture and preserve the supervisor's stdout; start-up history scan and forced-sync latency need Pi measurements; single store ownership relies on the verified reap-before-replace behaviour.
+
+## 25. S10.2: data-plane end-of-stream fixes DP-1, DP-2 and the -O2 `now` warning (host-tested, SIMULATED)
+
+**Scope.** Only the three corrections approved for S10.2, on `YL626-S10-integration` (uncommitted for review, base `26a5ca5`). Changed: `src/oc_ipc.c`, `include/oc_ipc.h`, `src/oc_hub.c` (one line in `service_slot`), `include/oc_hub.h` (comment). Tests: `tests/test_ipc.c`, `tests/test_hub.c`. Not changed: the wire format, the control channel, the readers, `oc_fusion`, capture, recovery, the supervisor, the Makefile and the default optimization level. No new message, process or option.
+
+**Design.**
+- **DP-1 (section 10).** `oc_ipc_recv` reads 0 bytes both for EOF and for a zero-length datagram. It used to call that EOF whenever `poll` showed `POLLHUP`/`POLLERR`, which on a peer that had already exited discarded every datagram queued behind the zero-length one. Now it is EOF only if the peer hung up **and** `ioctl(SIOCINQ)` reports 0 queued bytes; on `SOCK_SEQPACKET` SIOCINQ counts all queued bytes, not only the next datagram. That is the same rule `oc_ctl_msg` uses (section 9f). Otherwise the zero-length datagram is consumed and counted as malformed (`-EBADMSG`, one protocol strike in the hub as before), and the next call reads the queued data. If SIOCINQ fails on a hung-up socket the result is EOF, the previous behaviour. A zero-length datagram that is the very last item before the hangup cannot be told apart from EOF and reads as EOF; nothing valid is behind it.
+- **DP-2 (section 10).** When the peer exits with our data unread (in practice, a reader killed with the hub's ACK or BYE unread), the first `recvmsg` fails with `ECONNRESET` although the peer's own datagrams are still queued. That error is reported once and cleared, which is why a second call delivered the data. `oc_ipc_recv` now records the reset (`conn.reset`, `st.rx_resets`) and retries once within the same call. The queue is then read normally and the connection ends with `-EPIPE` after it. `-ECONNRESET` is returned only if a second reset is reported in the same call; the hub's existing `-ECONNRESET` branch stays. `reset` is per connection (cleared by `adopt`); `rx_resets` is per object, like the other counters. In `service_slot` an `-EPIPE` on a connection that saw a reset ends with `OC_HUB_CLOSE_RESET`, so `SOURCE_DOWN reason=RESET` is reported as before, only now after the queued samples.
+- **Bounded draining and loss attribution.** Draining still goes through the per-slot batch budget in `service_slot`, so a dying reader's queue is read over several steps and never stalls other slots (the hub test asserts at most `batch` deliveries per step). Samples queued behind the reset are now delivered, so `seq.lost` no longer counts them as lost. Real gaps in a reader's numbering are still reported as `gap`/`lost` as before. Endings the hub causes by design (SUPERSEDED, SHUTDOWN, ABUSE, data behind a BYE) still discard what is unread, as `oc_hub.h` documents; the loss counters do not mix the two cases.
+- **Identity across replacement.** Samples are attributed to the connection that read them. A dead instance's queue is drained on its own slot and its SOURCE_DOWN precedes any sample of the replacement (`oc_hub_authorize`/HELLO path unchanged). While the incumbent is still draining, a replacement HELLO for the same source gets the existing retryable `DUPLICATE_SOURCE` (not in `permanent_reject`), so the longer drain cannot turn into a permanent reader failure.
+- **Fusion and capture.** The section 14 argument (acceptance uses only delivered samples up to the closing one; per-source order, contiguous seq and non-decreasing time; a SOURCE_DOWN during a capture rejects) is unchanged. S10.2 only adds samples the reader really sent before dying, in order and still before the SOURCE_DOWN. So a capture interrupted by a reader's death is still rejected (F2/F4b), and no rejection rule was changed.
+- **-O2 `maybe-uninitialized`.** With `-O2` GCC reported `now` possibly uninitialized at `oc_ipc.c` lines 41 and 62 (callers of `mono_now`). The cause was real: `mono_now` returned `-errno`, and if `clock_gettime` failed with `errno == 0` it returned 0 (success) without setting `*out`. It now returns `-EIO` in that case, so the success value is returned only with `*out` set. There is no suppression pragma, no dummy initializer and no change to the default `-O0`/`-g` build.
+
+**Tests and verification on the final code** (raw output: `YL626/evidence/s10-2-dataplane/`):
+- **Fail-first.** Run against the new header fields only, with no behaviour change:
+  - `test_ipc`: 12 failed checks. DP-1 returned `-EPIPE` (-32) where `-EBADMSG` was expected; DP-2 returned `-ECONNRESET` (-104) where a sample was expected.
+  - `test_hub`: 7 failed checks. DP-2 delivered 0 of 43 queued samples; DP-1 delivered 0 of 10.
+  - The committed `oc_ipc.c` at `-O2 -Werror`: 3 `maybe-uninitialized` errors, exit 1.
+  - The object-reuse check in `test_dp2_reset_keeps_queued_data` (flag cleared on the next connection) was added together with its `adopt()` fix, so it was not fail-first.
+- **New tests in `test_ipc`.**
+  - `test_dp1_zero_length_before_queued_data` covers three cases: zero-length + sample + close; two zero-length + two samples; zero-length last → EOF. EOF stays EOF.
+  - `test_dp2_reset_keeps_queued_data` covers: unread hub datagram, then seq 7–9 all delivered in order, `reset` set, `rx_resets == 1`, then sticky EOF; a reset with nothing queued → EOF, still recorded; reuse of the object clears the flag but keeps the counter.
+- **New tests in `test_hub`.**
+  - `test_dp2_reader_killed_with_queued_samples` (batch 4, 43 samples queued behind an unread ACK, close): all delivered with seq 0..42 and instance 1, `lost == 0`, at most 4 per step, `SOURCE_DOWN reason=RESET` after the last sample. Replacement instance 2 then delivers 5 samples with instance 2, generation 2, `first_of_instance` only on the first, and `lost` still 0.
+  - `test_dp1_zero_length_then_queued_samples`: all 10 samples delivered, malformed 1, `reason=EOF` after the last sample.
+- **Passed (exit 0), one sequential script.** Plain: `test-ipc`, `test-hub`, `test-multiproc` (8/8), `test-stress` (2/2), `test-live` (6/6), `test-m3a` (5/5), `test-capture`, `test-fusion`, `test-fusion-mp` (7/7), `test-ctl-child`. ASan/UBSan: `asan-ipc`, `asan-hub`, `asan-multiproc`, `asan-fusion-mp` (7/7), `asan-m3a`, `asan-live`, `asan-ctl-child`. Valgrind: `memcheck-ipc`, `memcheck-hub`, `memcheck-multiproc`, `memcheck-m3a`.
+- **Failed once: `memcheck-fusion-mp`** (exit 2; 6/7 scenarios, 1 failed check; no Valgrind errors, 20 of 20 process summaries `0 errors`).
+  - The failed check is F4a `FUSSTAT state == REJECTED` (`tests/test_multiproc_fusion.c:246`). The decision itself was correct (`FUSRESULT verdict=REJECTED reason=LIGHT_LOST`); the FUSSTAT line the test held was still `state=CAPTURING`.
+  - Mechanism, from code reading: `emit_periodic` prints the `SRC` lines before `FUSSTAT` in each `stat_ms` tick. The test waits for `reconn >= 1 && ready == 1`, and a pre-rejection FUSSTAT also has `ready=1`. If the rejection and the reconnect fall in the same tick, the wait can be satisfied between the two lines. This check is not guarded by `g_valgrind`, unlike F4a's other timing-dependent check, and the race exists in the committed test.
+  - Follow-up, `f4a-valgrind-head-vs-s10-2.txt`: three alternating Valgrind runs each of committed HEAD and the S10.2 code, all 7/7 and all F4a `state=REJECTED`, with 0 Valgrind errors.
+  - The failure did not reproduce, so the race explanation is from code reading, not a deterministic reproduction. The test was not changed; making it robust (wait for a FUSSTAT emitted after the FUSRESULT) is a separate test fix for review.
+- **Strict optimized compile.** Every `src/*.c` and `src/ui/*.c` compiles clean at `-std=c23 -Wall -Wextra -Werror -pedantic -O2` (48 files; `o2-all-sources.txt` has 49 `ok` lines because the extra `-O3` line for `oc_ipc.c` is counted too; corrected in S10.3, earlier reports and the `11c413d` commit message said 49), and `oc_ipc.c` also at `-O3`. The default build (`make`) is clean and unchanged.
+- **Not run, by agreement.** `make test` / `make asan` / `make memcheck` as a whole, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (no supervisor or control-channel code changed; the supervisor sees DP changes only as later SOURCE_DOWN timing inside the hub), mutation campaign, fresh-context review (still due once for the S10 slice group).
+
+**Addendum (after approval): F4a fresh-status test correction (test-only).** Source inspection established the race. In each tick `emit_periodic` prints the `SRC` lines before `FUSSTAT`. F1, F2 and F4b already require a FUSSTAT counted after the FUSRESULT (`fus_stat_n > n0`); F4a alone waited on `reconn >= 1 && ready == 1`, which a pre-rejection `state=CAPTURING ready=1` line also satisfies. F4a now records `n0 = fus_stat_n` after the FUSRESULT and also requires `fus_stat_n > n0`. The hub prints FUSRESULT before any later FUSSTAT and the harness reads lines in order, so that line reflects the terminal state. The expected behaviour (`state=REJECTED`, readiness back, reader alive) is unchanged; no product code changed. After the change, once each: `test-fusion-mp`, `asan-fusion-mp` and `memcheck-fusion-mp` 7/7, exit 0, no Valgrind errors (`f4a-fix-*.txt`). The original race was intermittent, so this correction has no deterministic fail-first run; the original failing output and the six comparison runs are kept unchanged.
+
+**Limitations.**
+- Host-only (WSL2, Linux 6.18) and SIMULATED. The SIOCINQ-on-SEQPACKET and once-reported ECONNRESET behaviour were observed on this kernel; they need re-checking on the Pi's kernel (the existing tests will do that when run there).
+- A misbehaving reader's trailing zero-length datagram reads as EOF (not counted as malformed).
+- The retry is once per call; a second reset report within one call still returns `-ECONNRESET` and ends the connection (not expected from AF_UNIX).
+- A longer drain delays a replacement reader's acceptance (retryable `DUPLICATE_SOURCE`) by at most the steps needed to drain one socket buffer; this was not measured on the Pi.
+- The F4a status-line race is corrected test-side (addendum); its effectiveness rests on the ordering argument, since the original failure could not be reproduced on demand.
+
+**Learning notes.**
+- On `SOCK_SEQPACKET`, "0 bytes" and `ECONNRESET` are both *reports*, not states. A zero-length datagram and EOF look the same, and a reset is reported once and then cleared. A correct end-of-stream test asks the kernel what is still queued instead of trusting the first signal. The control channel already did this; the data plane now matches it.
+- The `-O2` warning was a real bug: `-errno` is not guaranteed nonzero, so an error path could return success with the output unset. Fixing the error contract removed the warning; initializing `now` would only have hidden it.
+- One intermittent failure, a status line read too early, was investigated with an A/B run against the committed code before deciding what it was, and is reported as a failure rather than rerun until it passed.
+
+**Status and dependency update (2026-12-03).**
+- S10.2 was approved on the report, committed as `11c413d`, with the F4a test-only correction in `35bc65d`. It was pushed to `YL626-S10-integration` (draft PR #57). F4a under Valgrind stays a final-integration re-check.
+- Kacper's PR #32 (VL6180X reader, `oc_position`) was merged into `main` by Alan: merge commit `b01ebb57a0b4d0c14cb2062bc032bdc0902d10ce`, PR head `2eff020bcea2c4d659005e5800e5b23e6e379643`, previous main `16afc6b`.
+  - The head is four commits ahead of the old dependency `c9bf978`, on which `local/s6-base` (`1072a5c`) and the S6–S10 stack were built and verified. `c9bf978` is kept as the reproducibility reference for that stack.
+  - The four commits: FACTORY offset provenance and SET-to-FACTORY behaviour; the `oc_position` input domain, arithmetic and invalid-window handling; `m3_demo.sh` exit-status propagation, CAPRESULT checks and cleanup; PROMPTLOG.
+  - The three software review findings are resolved, and the revised `oc_position` interface is approved and compatible with S6. It is still not wired into the hub.
+  - Physical VL6180X verification on the Pi remains mandatory before feature freeze.
+- The S6–S10 stack is **not** replayed or rebased. That waits until #50 and #52 are approved and merged; then S6..S10 are replayed onto the new `main` in order, followed by a full integrated regression.
+
+## 26. S10.3: Mechanism E instrumentation and evaluation tools (#39, host-tested, SIMULATED)
+
+**Scope.** This slice adds the minimum tooling needed to measure the Mechanism E rows of DESIGN.md §6. It is uncommitted for review, on `YL626-S10-integration` after `266f316`.
+- C changes:
+  - `include/oc_lathist.h`, `src/oc_lathist.c`: a new bounded latency histogram.
+  - `src/oc_role_hub.c`: per-source latency intervals, SAMPLAT/SAMPLATB lines, and `hub_inst=` on SRC.
+  - `src/oc_role_supervisor.c`, `include/oc_role_supervisor.h`: `--child-stat-ms`, which replaces the fixed `--stat-ms 0` in the child argv. No new argv slot.
+- Tests:
+  - `tests/test_lathist.c`;
+  - `tests/mp_harness.h` (SAMPLAT consistency counters);
+  - `tests/test_multiproc.c` (T9 latency checks);
+  - `tests/test_supervisor.c` (`e_parse`).
+- Makefile: `test-lathist`, `asan-lathist` and `memcheck-lathist` (also in `test`/`asan`/`memcheck`), plus `test-evaltools`.
+- Tools: `tools/eval/` (Python standard library; `oclog`, `ocmon`, `ocinject`, `mech_e`, `mech_e_demo`, tests and README).
+- Not changed: control protocol, IPC, recovery policy, store, readers, fusion. No new process, message or storage format.
+- The course PDF could not be read on this host (no PDF tools). Scope follows DESIGN.md §6 and issue #39, which cite the spec.
+
+**Design.**
+- **One clock.** Every timestamp is CLOCK_MONOTONIC: the reader's `t_mono_ns`, the hub's per-sample `hub_rx_ns`, the fallback log's `mono`, and the Python tools' `clock_gettime_ns`. Comparisons are therefore valid only on one host and boot.
+- **Latency in the hub.**
+  - Every delivered sample adds `hub_rx_ns - t_mono_ns` to a fixed 200-bucket histogram for its source. An interval holds one (instance, generation).
+  - An interval is reported and reset at the periodic tick, on an identity change, and at orderly exit, as one summary line plus sparse bucket lines. Nothing is written per sample.
+  - Resolution, overflow, negative values and the nearest-rank upper-bound percentile are documented in `include/oc_lathist.h` and `tools/eval/README.md`. The result is never below the exact value and at most 12.5 % above it.
+  - `iv` and `parts` make dropped routine lines detectable. `hub_inst` keys intervals and SRC counters per hub process, because counters restart in a replacement hub.
+- **Supervisor.** `--child-stat-ms N` (default 0, unchanged behaviour) lets supervised children print their periodic lines. This was needed because under supervision children got `--stat-ms 0`, so the hub reported nothing during a run.
+- **External tools.** The trial timeline is built from existing fallback-log events:
+  - detect: `CONTROL_EOF`, `CHILD_EXIT` or `RECOVERY_STATE` reason CRASH/HANG;
+  - then `SPAWN`, `CHILD_READY`, `PIPELINE_UP`, `SENSOR_VALID`.
+  - Only `SENSOR_VALID` counts as recovery. For a hub fault, both readers must report `SENSOR_VALID` after the new hub's SPAWN.
+  - Injections record id, kind, target PID and starttime, the instance from argv, and CLOCK_MONOTONIC immediately before the signal. The target must be the only live child with that role.
+  - The `/proc` monitor keys processes by (pid, starttime). Missing, duplicate and inconsistent events produce explicit statuses or counts; nothing is filled in.
+  - Policy backoff (`next_delay_ms`, `fails_in_window`) is recorded per trial, so recovery time can be split into policy delay and mechanism overhead.
+- **Line lengths.** SAMPLAT is at most 433 bytes and SAMPLATB at most 466 (`static_assert` on the payload), both under `OC_RUNLOG_MAX` 480. SRC with `hub_inst` is 415 bytes with 10-digit counters.
+  - Pre-existing, unchanged risk: with 20-digit counters SRC could reach 583 bytes (563 before this slice). That needs about 10^19 samples, so it is not a practical risk.
+
+**Tests and verification on the final code** (raw output: `YL626/evidence/s10-3-mech-e-tools/`):
+- **Fail-first:**
+  - Supervisor `e_parse` (`--child-stat-ms` unknown): 1 failed check.
+  - `test_multiproc` T9 against a build of `266f316` (no SAMPLAT): 6 failed checks, other scenarios passed.
+  - `oc_lathist` is a new module. Its tests were written with it, and 4 targeted mutants were run: off-by-one bucket bound, no clamp to the maximum, floor instead of ceiling rank, negative values binned. All 4 were killed (`lathist-mutants.txt`).
+- **Python:** `make test-evaltools`, 41 tests. They cover parsing, duplicate/conflict/gap handling, percentiles, histogram layout parity with C, interval validation, trial classification, the hub both-readers rule, windowing, policy backoff, loss classes, `/proc` parsing, PID reuse, steady-window growth, injector target choice and failed signals. 5 targeted mutants were run (spawn counted as recovery, any-reader hub recovery, no de-duplication, PID reuse merged, no C/Python percentile cross-check); all were killed (`evaltools-mutants.txt`).
+- **First T9 run:** a check I wrote expected `why=final` on the last interval. Both sources were already idle by then, so their last intervals ended at a periodic tick. I replaced it with the correct check (known `why` value plus identity). The property that matters, that interval totals equal `cb_samples` exactly with complete parts and no gaps, held throughout.
+- **Passed (exit 0), one sequential script:**
+  - Plain: `test-lathist`, `test-evaltools`, `test-hub`, `test-roles`, `test-multiproc` 8/8, `test-stress` 2/2, `test-live` 6/6, `test-m3a` 5/5, `test-fusion-mp` 7/7, `test-ui-mp` 7/7, `test-ctl-child`, `test-supervisor` (full; justified because the argv of every child changed).
+  - ASan: `asan-lathist`, `asan-roles`, `asan-multiproc`, `asan-ctl-child`, `asan-fusion-mp`, `asan-supervisor`.
+  - Valgrind: `memcheck-lathist`, `memcheck-multiproc`.
+  - Strict compile: all 49 sources at `-O2 -Werror` (48 earlier + `oc_lathist.c`; default build unchanged).
+- **Host demonstration** (`demo/`; raw artifacts in `demo/raw/`, summary regenerated from raw by the final analyzer; `demo-console.txt` keeps the first analysis as printed). One run with 3 crashes per reader, 1 hang per reader, 1 hub crash, a 10 s idle window and a 10 s window under 12 busy-loop processes. All 9 trials RECOVERED.
+
+  | Trial group | Detect (ms) | Valid service (ms) | Policy backoff (ms) | Valid − backoff (ms) |
+  |---|---|---|---|---|
+  | Reader crash (n=6) | p50 0.3, max 2.6 | 1033–4063 | 1000/2000/4000 | 32–65 |
+  | Reader hang (n=2) | 2136, 2573 | 10204, 10609 | 8000 (4th failure in window) | 2204, 2609 (includes detection) |
+  | Hub crash (n=1) | 0.3 | 1542 | 1000 | 542 |
+
+  - Latency in µs, upper bounds. Idle: light p50 43, p99 55 (n=450); distance p50 43, p99 74 (n=180). Loaded: light p50 13, p99 175, max 246; distance p50 21, p99 1279, max 1924.
+  - 125 intervals: 0 incomplete, 0 gaps, 0 C/Python percentile mismatches.
+  - Fallback log: 295 events, 0 duplicates, 0 gaps.
+  - Supervisor steady window: fd growth 0, RSS growth 0. Child fds constant across replacements: hub 9, readers 7.
+  - Monitor: 155 rounds, 0 processes vanished mid-read.
+  - Sample accounting: 105 drops while readers were disconnected (the hub outage), 0 backpressure drops, 0 hub sequence loss. `unaccounted` was −21 to +18 per instance (kill-boundary resolution, as documented).
+  - The DESIGN targets that could be evaluated were met at these small n. That is a HOST-GENERATED SIMULATED demonstration only, with n far below the ≥30 trials and 100 restarts the plan requires.
+- **Not run, by agreement:** `make test` / `asan` / `memcheck` as a whole, `memcheck-supervisor`, the restart campaign, the final benchmark campaign, a fresh-context review (still due for the S10 slice group) and a full mutation campaign.
+
+**Findings worth carrying into the evaluation.**
+- Time to valid service after a crash is dominated by the restart policy's backoff, which doubles within the 10-minute window. Successive faults on one child are not independent, so the campaign must either space trials beyond the policy window or report `valid_minus_backoff_ms` alongside raw recovery. Otherwise the "first valid sample p95 ≤ 5 s" target is a property of the backoff values, not of the mechanism. Example: the 4th failure gets an 8 s backoff, and the hang trials' 10.2–10.6 s recovery would miss the target if it applied to hangs.
+- Hang detection was 2.1–2.6 s, not 3 s. Liveness counts from the last heartbeat received, so the phase of `SIGSTOP` relative to the 1 Hz heartbeat matters. The campaign needs ≥30 trials for a distribution.
+- Under CPU saturation the median latency fell (43 → 13–21 µs) while the tail grew (p99 up to 1.3 ms). Plausibly the busy cores no longer enter deep idle states. This is host behaviour; the Pi must be measured.
+
+**Limitations.**
+- Host-only, SIMULATED; nothing is Pi evidence. CLOCK_MONOTONIC comparisons hold only on one host and boot.
+- Latency covers reader-read-return to hub-receive, not the sensor's conversion time.
+- A killed hub loses its open interval (≤ one `--child-stat-ms` tick). Reader and hub counters are as of each process's last line, so sample accounting at kill boundaries has that resolution.
+- The fd counts are those of the running children (hub 9, readers 7). DESIGN's "post-exec set exactly {0,1,2,3}" is a different instant: right after exec, before the role opens its sockets. The existing spawn/supervisor tests check that; this monitor samples at 0.5 s and cannot.
+- CPU resolution is `SC_CLK_TCK` (10 ms) over each process's sampled life. Short-lived processes give coarse percentages.
+- `UI_FAIL` and the hub's report lines are on the supervisor's stdout, so soak tooling must keep stdout (carried from S10.1).
+- No single-process baseline, no campaign, no loaded-CPU hang/crash runs, and no Mechanism D evaluation (Kacper's).
+
+**Learning notes.**
+- A spawned process is not a recovered service. The event log already separated SPAWN, READY, PIPELINE_UP and SENSOR_VALID; the tooling's job was to refuse to collapse them.
+- Measuring exposed the policy, not just the mechanism: the backoff schedule, not process restart, sets the recovery numbers.
+- Re-checking my own evidence found the "49 sources" error in the S10.2 report (the count included an extra `-O3` line). It is corrected in section 25, CLAUDE.md and the PR #57 description. The pushed `11c413d` commit message still says 49, and that cannot be changed without a force-push.
+
+## 27. Resume point (2026-12-03): S10.1-S10.3 complete host-side
+
+**Status.** Application stages S1-S9 and the integration and evaluation slices S10.1 (supervised UI and result store), S10.2 (DP-1/DP-2, `-O2`) and S10.3 (Mechanism E instrumentation and tools) are implemented, verified and approved, all host-side on SIMULATED input. Nothing is hardware-verified. S10.4 has not started.
+
+**Branches, commits and PRs.**
+- `YL626-S10-integration` (draft PR #57 → `YL626-S9-app`, reviewer kacperm37):
+  - S10.1 `ab6627f`, docs `b982683`, transcripts `26a5ca5`;
+  - S10.2 `11c413d`, F4a test fix `35bc65d`, docs `5d2845c`, transcript `266f316`;
+  - S10.3 `a94c42a`;
+  - followed by this resume commit and a transcript commit.
+- Below it: #56 S9 → #55 S8 → #54 S7 → #53 S6 → `main`.
+- `local/s6-base` `1072a5c` (local only, preserved) is old main `16afc6b` + #50 + #52 + #32@`c9bf978`. The S6–S10 stack was built and verified on it.
+
+**Dependencies.**
+- **#32** (Kacper: VL6180X reader, `oc_position`) was merged into `main` at `b01ebb5` (PR head `2eff020`). `c9bf978`, the head the stack was verified against, is kept for reproducibility. The revised `oc_position` interface is approved but not yet used by the hub. Physical VL6180X verification is mandatory before feature freeze.
+- **#50** (S4 supervisor, `48a89ae`) and **#52** (S5 optical, `6e9a19e`) remain integration dependencies. On 2026-12-03 both were OPEN with no review decision. Re-check their GitHub status before acting.
+- No replay, rebase, merge or force-push until #50 and #52 are approved and merged. Then replay S6..S10 onto `main` in order, run the full integrated regression and retarget the drafts.
+
+**Corrections kept on record.**
+- **Source count:** S10.2 compiled **48** C sources at `-O2 -Werror`; S10.3 compiles **49** (`oc_lathist.c` added). The `11c413d` commit message says 49. That is wrong and is deliberately not rewritten; it would need a force-push.
+- **F4a:** the stale-FUSSTAT test race was corrected test-only (`35bc65d`, section 25 addendum). The original failing run (`memcheck-fusion-mp.txt`) and the six A/B Valgrind runs (`f4a-valgrind-head-vs-s10-2.txt`) are preserved in `YL626/evidence/s10-2-dataplane/`. F4a under Valgrind is to be re-checked at final integration.
+
+**S10.3 verification and host limitations.** See section 26:
+- All 20 targeted targets passed on the final code, including the full `test-supervisor` and `asan-supervisor`.
+- The host demonstration recovered 9 of 9 trials.
+- Limitations: host-only and SIMULATED; latency excludes sensor conversion; a killed hub loses its open interval; kill-boundary accounting has one-tick resolution; CPU resolution is 10 ms ticks; the monitor cannot see the post-exec fd set.
+
+**Evaluation rules to preserve (from S10.3).**
+1. **Backoff.** Restart backoff dominates recovery latency during repeated failures (1, 2, 4, 8 s within the 10-minute policy window; the demo's hang trials took 10.2–10.6 s because of an 8 s backoff).
+2. **Trial design.** Evaluate isolated failures (spaced beyond the policy window, or with a fresh supervisor) and repeated failures separately.
+3. **Reporting.** Report detection time, policy backoff and total time to valid service as separate quantities, each a distribution.
+4. **No subtraction.** Never claim a recovery target is met by subtracting policy-imposed delays. `valid_minus_backoff_ms` is diagnostic only; targets are judged on total recovery time under the stated trial design.
+5. **Latency at kills.** The last histogram interval can be lost when a hub is terminated abruptly (≤ one `--child-stat-ms` tick).
+6. **Accounting at kills.** Sample accounting across abrupt termination is not yet exact (per-instance `unaccounted` was −21 to +18 in the demo).
+7. **Uncertainty.** Keep uncertainty and missing observations visible. Never report "zero unexplained loss" when the method cannot show it.
+8. **Latency scope.** Latency runs from the reader's read return to hub receipt; it excludes sensor conversion time.
+9. **Evidence class.** Host results are not final Pi evidence. Final numbers come from the Pi on the integrated build.
+
+**Remaining work.**
+- S10.4: deployment, soak automation and verdict tooling (#43).
+- S10.5: minimal single-process comparison baseline (#39).
+- S10.6: ground-truth accuracy harness (#41).
+- One focused fresh-context review of S10.1–S10.3 (outstanding).
+- Final clean integration after the upstream merges (#42): replay, full `make test` / `asan` / `memcheck` including `memcheck-supervisor`, and the F4a Valgrind re-check.
+- Physical display (PiTFT) and GPIO button adapters.
+- Sensor calibration and physical validation: ALS-PT19/ADS1115, VL6180X (mandatory before freeze), SHARK timing, LED emulator path labelled as such.
+- Final mechanism evaluations on the Pi: Mechanism E (#39, campaign of ≥ 30 trials per fault, 100 restarts, idle/loaded) and Mechanism D (#40, Kacper's).
+- The mandatory 48-hour unattended soak on the final approved build (#43).
+- Documentation and individual deliverables (#44–#49): EVALUATION.md, README deployment, PROMPTLOG/REFLECTION per partner, transcripts, submission and defense.
+
+**Final integration acceptance gate.**
+- **Status: RECORDED 2026-12-02 (local time), NOT YET SATISFIED.** The gate text was supplied by the user in the S10 session and replaces the earlier MISSING TEXT marker (that marker recorded a search of transcripts `fe3c255c`, `cbd70a98`, `01f71c22`, `29dcb133`, `37bfde3f` that found no copy). The text below is recorded verbatim. It is a mandatory future gate, **not authorization to integrate now**: the authorized development workflow continues until integration is explicitly approved.
+- One earlier condition not spelled out in the gate is kept: issues stay open, without closing keywords, while their hardware acceptance criteria remain outstanding.
+
+> **Mandatory Final Integration Acceptance Gate**
+>
+> This gate must be satisfied before final integration approval and feature freeze.
+>
+> **A. Git integration**
+>
+> After #50 and #52 are approved and merged:
+> - Verify the latest main, including the merged #32 changes.
+> - Preserve all original published branches and commit history.
+> - Create a clean integration branch from updated main.
+> - Inspect upstream changes since the original local/s6-base at 1072a5c.
+> - Replay S6–S10 in dependency order.
+> - Resolve conflicts semantically, not by blindly accepting either side.
+> - Preserve both partners' functionality and meaningful development history.
+> - Compare the integrated implementation against the original stacked development branch to identify accidentally omitted functionality.
+>
+> **B. Compatibility review**
+>
+> Explicitly verify:
+> - Updated VL6180X driver and offset provenance.
+> - Revised oc_position input validation and error contract.
+> - Sensor fusion and capture rejection behavior.
+> - Shared sample and control-message contracts.
+> - Storage formats and existing result compatibility.
+> - Supervisor recovery and single store ownership.
+> - UI failure isolation and stale-input protection.
+> - DP-1/DP-2 corrections.
+> - Build rules, deployment options and measurement tooling.
+>
+> **C. Integrated software verification**
+>
+> Run and preserve evidence for:
+> - make test
+> - make asan
+> - make memcheck
+> - Full memcheck-supervisor
+> - Strict optimized compilation
+> - End-to-end diagnostic application tests
+> - Reader and hub crash/hang recovery
+> - Storage failure and recovery
+> - F4a regression verification
+>
+> Perform a focused independent review of the consolidated implementation.
+>
+> Do not conceal intermittent failures, incomplete evidence or unresolved defects.
+>
+> **D. Physical device acceptance**
+>
+> Before feature freeze, verify:
+> - Actual VL6180X register readback and distance behavior.
+> - ADS1115 optical acquisition.
+> - Shared I2C operation.
+> - PiTFT display and physical buttons.
+> - Supervised application and persistent result storage on the Pi.
+> - Physical positioning and optical calibration.
+> - Startup history scan and SD-card persistence latency.
+> - Actual recovery behavior.
+> - Controller documentation and timing validation.
+>
+> Automatic LIVE diagnosis must remain disabled unless the required controller timing and calibration evidence supports enabling it.
+>
+> An LED emulator does not establish real wheelchair compatibility.
+>
+> **E. Release approval**
+>
+> - Resolve release-blocking findings.
+> - Document remaining limitations.
+> - Identify the exact final build and configuration.
+> - Do not merge the final integration branch without approval.
+> - Do not begin the graded 48-hour soak until the final integrated build has passed acceptance review.
+> - Preserve all raw verification evidence and transcripts.
+>
+> This is a mandatory future acceptance gate, not authorization to perform the integration now. Continue the currently authorized development workflow until integration is explicitly approved.
+
+
+## 28. Fresh-context review of S10.1-S10.3 and corrections C1-C5 (host-tested)
+
+**Review.** One focused fresh-context review (slice-reviewer, read-only, diff `e362d71..HEAD` at 1055f8f; no builds) of descriptor ownership, stale input, store ownership, DP-1/DP-2, `oc_lathist`, recovery measurement, evidence and instrumentation interference. No blocker. Findings and dispositions:
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| R1 | major (confirmed) | `mech_e.check_targets` read only pooled summaries: NOT_DETECTED / INCONSISTENT / INJECTION_FAILED trials were excluded, so a target could be "met" with failed trials; isolated and repeated failures were pooled | C1 |
+| R2 | minor | UI FIFO endpoints are not reopened after EOF / ENXIO / EPIPE; isolation is correct, recovery needs a hub restart | C5 (documented; reopen deferred to the PiTFT/GPIO adapter design) |
+| R3 | minor | `--child-stat-ms 1` accepted (1 kHz report lines) | C2 |
+| R4 | minor | with `--child-stat-ms 0` a SIGKILLed hub loses its whole latency interval (unbounded, not "one tick") | C2 (evaluation and soak require nonzero) |
+| R5 | minor | parser keys used hub instance without supervisor session | C3 |
+| R6 | nit | injector chose a PID and signalled it by number | C4 |
+| R7 | nit | `oc_store` has no lock; single ownership holds only in the supervisor's code paths | C5 (documented; launcher lock in S10.4; oc_store unchanged, Kacper's area) |
+| R8 | nit | S10.3 evidence lacks `asan-ui`, `asan-ui-mp`, `memcheck-supervisor-sui` although `oc_role_hub.c` changed | C5 (recorded as deferred below) |
+
+No issue was found in descriptor ownership and UI isolation, bounded stale-input discard, store forwarding and KILL_PENDING, DP-1/DP-2 draining and EOF ordering, `oc_lathist` buckets/ranks/merging, recovery identity and clock domains, or per-sample instrumentation cost. `sha256sum -c` passed for the s10-1, s10-2 and s10-3 evidence.
+
+**C1 (`tools/eval/mech_e.py`).** `check_targets` works on the trials, not the summary. Each target row is per isolation class: *isolated* (`fails_in_window == 1` on the old instance's `RECOVERY_STATE to=BACKOFF`) and *repeated* (escalated backoff, not independent); a trial whose class is unknown (no BACKOFF observed, e.g. NOT_DETECTED, INCONSISTENT, INJECTION_FAILED) counts against both rows. A row is `met` only if it has at least one trial, every trial reached the stage the metric needs (detection targets: RECOVERED or NOT_RECOVERED with a detect time; recovery target: RECOVERED), none is unclassified, and the statistic is within the limit. Rows carry `trials`, `n` (eligible), `excluded` (by status), `unclassified` and `reason` (`no_trials`, `excluded_trials`, `no_data`, `over_limit`, `within_limit`); the value over eligible trials is still shown but never makes a row met. An empty isolated group is always emitted and never met; a latency window without data is never met. Summaries keep the pooled descriptive group and add `by_isolation`. Detection and recovery remain separate rows.
+
+**C2 (`src/oc_role_supervisor.c`, `include/oc_role_supervisor.h`).** `--child-stat-ms` accepts 0 (normal: no periodic reports) or 100..60000 (`OC_SUP_CHILD_STAT_MIN_MS`). Evaluation and soak runs must use a nonzero value: `mech_e_demo.py` refuses < 100; the soak runner sets 60000.
+
+**C3 (`tools/eval/oclog.py`, `mech_e.py`).** Child report lines carry no session, but every READY line does and all processes of one supervisor run share it; a line belongs to the session of the latest READY before it ("-" before any). Latency interval keys are `(session, hub_inst, src, iv)`, `iv_gaps` entries `[session, hub_inst, src, from, to]`, and loss-accounting keys include the session (rows gain `session`).
+
+**C4 (`tools/eval/ocinject.py`).** Signals go through `pidfd_open` + `pidfd_send_signal`. After opening the pidfd, the target's starttime, parent, state and role are re-read; a pidfd names the process that held the PID at open time, so a match proves the signal reaches the chosen process. A mismatch, a changed root (`--root-starttime`), or a host without pidfd support fails closed (nothing signalled; the record says why). Supported on this WSL2 host (real-kernel test passed); **support on the Pi must still be checked** (Linux >= 5.3, Python >= 3.9; Raspberry Pi OS bookworm is expected to qualify, unverified).
+
+**C5 (docs).** README: FIFO lifetime requirements (the hub opens endpoints once; the key writer must hold the FIFO open; a screen consumer must be attached before the hub starts; only a hub restart reopens) and the store-ownership limit. This section records the deferred checks.
+
+**Verification run on the final C1-C5 code** (raw output in `YL626/evidence/s10-review-corrections/`):
+- fail-first: `failfirst-c1.txt` (8 errors before the fix), `failfirst-c3.txt` (2 failures + the key-shape update), `failfirst-c4.txt` (6 errors), `failfirst-c2.txt` (2 failed checks: 1 and 99 accepted);
+- `make test-evaltools`, `OC_TEST_ONLY=e_parse` of `test_supervisor` (plain and ASan/UBSan).
+- one short SIMULATED `mech_e_demo.py` run (1 crash + 1 hang per reader, 1 hub crash; `c1c4-demo/`): all five injections `via=pidfd ok=true`, session-tagged accounting rows, and the new target rows. The demo's hangs follow a crash on the same reader within the policy window, so they are classified *repeated*, and the empty *isolated* hang row is reported `met=False (no_trials)`, as intended. HOST-GENERATED, SIMULATED; not Pi evidence.
+- Existing tests changed only where the interface changed (C1 `test_target_rows` builds trials instead of summaries, same assertions; C3 key index and gap entry gain the session; C4 injector tests use a fake pidfd instead of `kill=`).
+
+**Deferred (recorded, not run).** `asan-ui`, `asan-ui-mp`, `memcheck-supervisor-sui` for the S10.3 hub changes (R8), and the full `memcheck-supervisor`: batched to the integration milestone (acceptance gate C). No mutation campaign for C1-C5 (targeted fail-first tests only).
+
+
+## 29. S10.4: deployment, soak runner and verdict (#43, #45; host-tested, SIMULATED)
+
+**Scope.** Tooling and deployment files only; no application code changed. Decisions (approved 2026-12-02): the soak runner launches the supervisor directly; systemd is for ordinary deployment only; the graded schedule includes a hub SIGKILL; external `/proc` monitoring is sufficient for supervisor RSS (no new C logging); host rehearsals may run headless, the graded soak uses the integrated physical UI unless a deviation is approved and documented.
+
+**Files.** `deploy/openchair-run.sh` (single launcher: validation, directories, instance `flock` inherited by the exec'd supervisor, no `--lifetime-ms`), `deploy/openchair.env.example`, `deploy/openchair.service` (minimal; `KillMode=mixed`, `Restart=on-failure`, exit 75/2 not restarted, no network dependency, hardware groups left to verification), `tools/soak/ocsoak.py`, `tools/soak/soak_verdict.py`, `tools/soak/buildinfo.sh`, `tools/soak/smoke.py`, `tools/soak/tests/`, `tools/soak/README.md` (procedure, evidence layout, criteria), Makefile targets `release`, `test-soaktools`, `soak-smoke`, `soakcheck RUN=` (replaces the NOT AVAILABLE placeholder), README deployment section (draft, not performed on the Pi), DESIGN.md section 4 correction (the fallback log rotates 4 x 4 MiB; the runner, not the log, keeps everything).
+
+**Key rules** (full text in `tools/soak/README.md`):
+- Graded duration = fallback-log `STARTUP_COMPLETE` -> `SUPERVISOR_STOPPING` on CLOCK_MONOTONIC of one boot; planned stop 48 h 30 min after `STARTUP_COMPLETE`; pass needs >= 48 h. The supervisor's 24 h `--lifetime-ms` maximum is never used.
+- Faults (graded): 8 h light SIGKILL, 20 h distance SIGKILL, 32 h light SIGSTOP, 40 h hub SIGKILL; pidfd with verified identity; `ATTEMPT` fsynced before each injection, never repeated; postponement (system not complete or settling) and skipping recorded.
+- Evidence: stdout/stderr appended directly to files by the supervisor; fallback-log inodes hard-linked every 5 s (same filesystem checked; one link per inode; link-by-name cannot attach a wrong file); a missed rotation is detected as a sequence gap (INCOMPLETE), not prevented; `SHA256SUMS` written once at finalization; derived output only in `derived/`.
+- Resume: same boot ID and supervisor PID + starttime only; never relaunches; one runner per run (`runner.lock`); a recorded STOP is never re-sent; the exit status after a resume is recorded as unavailable and the verdict is INCOMPLETE.
+- Concurrency: the launcher's instance lock (`OC_LOCK`) refuses a second instance (systemd or soak) on the same store with exit 75.
+- Build identity: `make release` builds from scratch into `build/release/` and writes `BUILDINFO` (commit, dirty flag from the tree state before and after the build including untracked sources, compiler, flags, binary SHA-256); a graded run refuses a missing, dirty, stale (hash mismatch) or other-commit build.
+- Disk guard: start needs `reserve + 2 x measured rate x duration`; every 60 s run-dir + store consumption, hourly growth and free space; warnings for projection shortfall and 10x rate spikes; below the reserve an orderly stop (FAIL). Mitigation, not a guarantee against ENOSPC.
+- Verdict classes: course (3.4/12), project (ours), performance (warnings only); FAIL > INCOMPLETE > REVIEW > PASS; heartbeat and monitor coverage include both ends; rehearsals and non-LIVE runs are `REHEARSAL-...` only.
+
+**Defects found while building it (fixed before the final runs).**
+- Unit tests: `plan()` validated `OC_INPUT` as a path; `write_once` could replace an existing file through `rename` (now `link`, which fails with EEXIST).
+- First smoke run (`smoke-1`, preserved): `cumulative_counts` FAILED on a real log because the hub's heartbeat `c4` is a status-bit level (include/oc_ctl_msg.h), not a count; the verdict now exempts it (test `test_hub_status_bits_may_drop`). The same run showed a smoke-script bug (collector records carry no `boot_id`).
+- The storage rate was 0 for short runs (disk records only every 5 min); a `DISK_FINAL` record at finalization now gives the measured rate.
+
+**Verification on the final code** (raw output in `YL626/evidence/s10-4-soak/`): `make test-soaktools`, `make test-evaltools`, `make soak-smoke` (final run `smoke-3`), `make release` (BUILDINFO, `dirty=1` correctly reported for the uncommitted tree), `sh -n` of the shell scripts. No C code changed in S10.4, so no C suites were run for it.
+
+**Not done / hardware-dependent.** No one-hour rehearsal (needs approval of this report). Nothing installed or run on the Pi: pidfd support, `flock`, `systemd-run`, the service user's device permissions, SD-card write rate and latency, the LIVE storage rate, network-down operation and the physical UI configuration are unverified. The graded soak waits for acceptance gate E.
+
+## 30. S10.4 fresh-context review and corrections (2026-12-02; host-only)
+
+One focused independent review of S10.4 and C1-C5 (commits fe5a3b2, 94e3dbb). **No false-PASS path was found.** Areas reported sound: descriptor inheritance (the launcher's lock fd 9 reaches the supervisor by design and is closed in every hub/reader child by `oc_spawn.c` `close_from_4_except`, so the S4 "no orphaned fds across restart" guarantee holds; `runner.lock` is O_CLOEXEC and never reaches the launcher); log isolation (fresh `app-log` per run, more than one session FAILs); ATTEMPT-before-signal and never repeated; pidfd with starttime re-check for every signal; resume identity; exit-status handling; verdict aggregation; C1-C4.
+
+| # | Severity | Finding | Action |
+|---|---|---|---|
+| R1 | major (reliability) | The runner loop had no exception handling: one OSError (e.g. ENOSPC on `runner.jsonl`, a failing `statvfs` or rename) ended the runner while the supervisor ran on, with no planned stop, no further collection and no finalization | Fixed: each loop step (collect, faults, monitor, disk, heartbeat, stop) is guarded separately; a failure is recorded as `RUNNER_ERROR` (best effort, at most 100 per generation, then counted) and the loop goes on, so the planned stop still happens. A disk measurement that fails is recorded and retried at the next check (no stop). The verdict lists runner errors (REVIEW) |
+| R2 | minor | A planned STOP whose SIGTERM was not delivered (pidfd failure) was treated as sent; the runner then never finalized. No pidfd preflight | Fixed: STOP is recorded once and SIGTERM is retried every 5 s until delivered (`result=ok`); only a delivered signal starts the stop timeout. A resumed runner re-sends a recorded but undelivered STOP (`STOP_NOT_DELIVERED`), never a delivered one. `plan()` refuses any run on a host without pidfd |
+| R3 | minor (plausible) | A runner killed between `link` and `rename` left `.tmp-<name>`; on resume it was unlinked, possibly the last link to a rotated inode (seq gap, INCOMPLETE) | Fixed: leftover tmp links are adopted under their final name at start-up, never unlinked blindly |
+| R4 | minor | Build identity did not cover tracked files changed after `make release` at the same commit (launcher, runner, verdict) | Fixed: `build_problems` reports modified tracked files (graded runs refuse). `launcher_sha256` remains recorded |
+| R5 | minor | `mech_e.check_targets` dropped latency rows for an absent window or reader | Fixed: idle and loaded rows always exist for light and distance; absent means `no_data`, not met |
+| R6 | nit | Duration is CLOCK_MONOTONIC only (excludes suspend) | Kept and documented: Pi OS does not suspend; the wall field stays in the raw log |
+| R7 | nit | `OPERATOR_STOP` was not visible in the verdict | Fixed: REVIEW in `runner_continuity_and_disk` |
+| R8 | nit | Heartbeat lead and tail may each approach 1 h | Kept: meets "at least hourly" literally; the 2x-interval regularity check warns |
+| R9 | nit | 60 s start-up timeout vs an unmeasured Pi history scan | Kept (fails closed as `STARTUP_MISSING`); re-check after the Pi measurement |
+| R10 | nit | No SIGKILL escalation for a hung supervisor | Kept: the run stays INCOMPLETE (never PASS); a hung supervisor is a finding to investigate, not to mask |
+| R11 | minor (found by the one-hour rehearsal, section 31) | Periodic DISK records were written only when a disk check fell in the same 0.2 s tick as the runner heartbeat: the rehearsal recorded only the start record and `DISK_FINAL` in one hour (verdict unaffected; the disk trace of a graded run would have been missing) | Fixed after the rehearsal: a DISK record on every decision change and at least every 5 min (`disk_record_due`, unit-tested fail-first). Not yet exercised in a process-level run |
+
+**Fail-first.** `tools/soak/tests/test_review_fixes.py` (7 tests: 6 failures and 1 error before the fixes) and `test_mech_e.Targets.test_missing_latency_window_or_source_is_an_unmet_row` (failed before). `BuildIdentity` tests now use a private temporary git checkout, because the new check correctly flagged this working tree's own uncommitted edits.
+
+**Verification on the corrected code** (`YL626/evidence/s10-4-review/`): `make test-soaktools` 66 OK, `make test-evaltools` 55 OK, `make soak-smoke`. No C code changed; no C suites run.
+
+## 31. One-hour SIMULATED rehearsal (2026-12-02; host-only, REHEARSAL)
+
+Authorized after the section 30 corrections. Raw evidence and full measurements: `YL626/evidence/s10-4-rehearsal/` (README). Never graded soak evidence; nothing ran on the Pi.
+
+- **Build and configuration.** Clean committed tree at `5af8486`; `make release` BUILDINFO `dirty=0`, binary SHA-256 `15639aa7...111dcb`, `build_problems: []`, binary unchanged at the end. Isolated run directory, store, runtime directory and instance lock; independent of the systemd unit. `OC_INPUT=sim`, headless, `OC_HB_LOG_MS=60000`, `OC_CHILD_STAT_MS=60000`. Scaled schedule: light SIGKILL 600 s, distance SIGKILL 1500 s, light SIGSTOP 2400 s, hub SIGKILL 3000 s; stop 3600 s after `STARTUP_COMPLETE`.
+- **Result: REHEARSAL-PASS**, every course and project check PASS, performance PASS, run `SHA256SUMS` verified (10 files, also after copying).
+  - Duration 3600.145 s.
+  - Heartbeats: 60 per component, maximum gap 60 s.
+  - Faults: all four delivered once through a pidfd and recovered with visible degradation.
+
+    | Fault | Detect | Valid service |
+    |---|---|---|
+    | Reader crash | 0.2–0.3 ms | 1.03–1.06 s |
+    | Light hang | 2.6 s | 3.6 s |
+    | Hub crash | 1.1 ms | 1.5 s, with store recovery |
+
+    These times include the 1 s policy backoff.
+  - Resources: RSS 2.3–2.5 MiB per process; mean CPU ≤ 0.18 % per process; supervisor descriptors constant at 10 with no RSS growth.
+  - Sample-to-hub latency p99 71 µs.
+  - Sample accounting: 0.10 % unaccounted, attributed to the abrupt kills and the final shutdown.
+  - Orderly end: waitpid exit status 0.
+- **Storage.** 514 kB/h measured, of which the monitor is 60 %, the stdout stream 22 % and the fallback log 16 %. That projects to about 25 MB for 48.5 h. This is preliminary host evidence under SIMULATED rates: not a Pi write rate or an SD-card requirement. The graded rate must come from a LIVE rehearsal on the Pi.
+- **Finding R11 (section 30).** The run had only two DISK records. Fixed afterwards in `dec2f7d` (unit-tested); not yet exercised in a process-level run.
+- **Limitations.**
+  - Host x86_64 WSL2 with SIMULATED input and no UI.
+  - The release uses the plain `-O0 -g` flags.
+  - The latency windows (idle and loaded) were not defined, so the `mech_e` latency targets read `no_data`. This is by design: this was not an evaluation run.
+  - One run, not a distribution.
+
+## 32. S10.5: Mechanism E threaded comparison baseline (#39; host-only, SIMULATED)
+
+**Carry-forward check first.** A 12-minute SIMULATED rehearsal on the final S10.4 code (`679fd63`, release `dirty=0`, same binary hash as the one-hour rehearsal) recorded DISK records at 0.2, 300.4 and 600.7 s plus `DISK_FINAL`, at the configured 300 s interval. That confirms the `dec2f7d` fix. Verdict REHEARSAL-PASS; evidence `YL626/evidence/s10-4-diskcheck/` (committed `0d30b08`).
+
+**Carried forward from S10.4:**
+- 263 unaccounted samples in the one-hour rehearsal, across abrupt termination and shutdown, so zero overall loss must never be claimed;
+- occasional descriptor-count variation in single `/proc` samples;
+- the final release optimization configuration is undecided (all builds so far are `-O0 -g`);
+- the 25 MB storage projection is preliminary host evidence;
+- LIVE Pi write rates and storage requirements are unmeasured.
+
+**Scope.** Experiment tooling only, built outside `src/` (`bench/baseline/`), so the `openchair` executable is unchanged: plain build SHA-256 `15639aa7...111dcb`, identical to the accepted release. No production code was modified. Method, fault equivalence and exclusions: `tools/eval/BASELINE.md`.
+
+**Files:**
+- `bench/baseline/oc_bq.{h,c}`: a bounded per-source ring, mutex plus condvar, non-blocking drop-and-count producers.
+- `bench/baseline/oc_baseline.c`: worker threads on `oc_reader_backend` (SIM) with the reader's tick rule, a hub thread using `oc_sample_validate`, `oc_seq` and `oc_lathist`, and a watchdog driving `oc_recovery`, the supervisor's policy module.
+- `bench/baseline/test_bq.c` and `test_baseline_proc.py`.
+- `tools/eval/baseline_compare.py`, `tools/eval/tests/test_baseline_compare.py`, `tools/eval/BASELINE.md`.
+- Makefile targets `baseline`, `test-baseline`, `asan-baseline`, `tsan-baseline` (new `build/tsan` tree), `memcheck-baseline`, `baseline-compare`.
+
+**Design choices** (none deliberately crippling):
+- the same modules, rates, heartbeat, report interval, restart policy, build flags and line formats as MP;
+- hang recovery by abandonment and replacement, because a thread cannot be killed safely;
+- a contained thread exit restarts only that thread;
+- a process-fatal fault ends every thread, so recovery needs an external restarter (the harness, using the policy's backoff sequence).
+
+**Results (host demonstration; 5 isolated trials per kind, one repeated run per kind).** Full tables: `YL626/evidence/s10-5-baseline/README.md`.
+- *Steady state:* MP 0.41 % CPU in total against BL 0.33 %. **Corrected by review F1 (section 34):** the summed MP figure is uncertain by ±0.074 % (4 processes × 1 tick over 54 s) and BL by ±0.019 %, so the 0.074-point difference is NOT resolved. Summed RSS 9.3 MiB against 2.4 MiB, but private memory 488 KiB against 528 KiB. Descriptors 32 against 3. Sample-to-hub p99 latency 59–63 µs against 43–47 µs; BL maximum about 2 ms against MP 0.4 ms. Accounting exact on both sides.
+- *Process-fatal light fault:*
+  - MP: the reader restarted, valid again after 1.03 s; distance and the hub never interrupted.
+  - BL: everything died. The external restart made light valid after 1.02 s, but distance had a 1.05 s outage and the hub state and session were lost.
+- *Hang:* detection was equivalent (MP 2.1–2.9 s, BL 2.2–3.0 s; same heartbeat rule, random phase), and distance was never interrupted. BL leaves one abandoned thread per hang until it returns.
+- *Contained thread exit (BL only):* detected in 0.1 ms, valid after 1.02 s, distance unaffected.
+- *Repeated faults:* both followed the 2 s and 4 s backoff. BL crashes interrupted distance every time (outages 2.05 s and 4.05 s).
+
+**Benefits and overheads of process isolation, as measured.**
+- *Benefit:* fault containment for process-fatal faults. The unaffected sensor and hub state survive and no external restarter is needed.
+- *Cost:* no CPU difference resolved at this tick resolution (0.41 % ± 0.074 vs 0.33 % ± 0.019; the earlier "about 22 % more CPU" was withdrawn after review F1); more descriptors; higher, though still sub-0.1 ms, p99 latency from IPC; and RSS that looks 4x larger only because shared pages are counted per process (private memory is similar).
+- *Equivalent:* recovery from hangs and contained errors when the threaded design has a watchdog.
+
+**Verification** (`YL626/evidence/s10-5-baseline/`):
+- `make test-baseline`, `asan-baseline`, `tsan-baseline` and `memcheck-baseline` all pass (rc 0; the process tests require empty stderr);
+- `make test-evaltools` 60 OK;
+- the baseline sources compile at `-O2 -Werror`.
+
+The first harness run is preserved: it found fault times in phase with the BL heartbeat, which is now fixed with a seeded jitter shared by both architectures. No application or supervisor suites were rerun; no production code changed.
+
+**Limitations.**
+- Host x86_64, not the Pi 3B+.
+- Idle CPU only (no loaded condition).
+- Few trials.
+- Cooperative stall instead of a real uninterruptible hang.
+- The BL restarter is Python.
+- Hub faults are not compared.
+- Latency excludes sensor conversion.
+- Accounting across kills is inexact on both sides.
+
+## 33. S10.6: diagnostic-accuracy evaluation harness (#41; host-only, SYNTHETIC)
+
+**Status:** implemented host-side, uncommitted for review. It is the last planned hardware-independent implementation slice. No production code changed (`src/`, `include/` and `tests/` are untouched), and no threshold, controller family or definition was added to the registry.
+
+**What it is** (`bench/accuracy/`, outside `src/`; method in `bench/accuracy/ACCURACY.md`):
+- **`oc_accuracy.c`, the C driver.**
+  - It renders each scenario with `tests/optic_synth.h` plus a distance stream and hub events, and feeds them in receive order to a fresh production `oc_dsess` with default configuration. It prints one raw `RES` or `ERR` line per scenario.
+  - Its only fixture is the controller definition: the registry's SYNTHETIC_TEST rev 1 profile copied at run time, with an eight-code table so that varied patterns can be looked up. Its status is SYNTHETIC, so SIMULATED input only and never DIAGNOSED.
+  - `--list-codes` prints the fixture. `--schedules` prints the exact LED intervals per scenario, for an emulator.
+- **`accuracy.py`.**
+  - `generate` writes the scenarios and, separately, the ground truth from a seed. The ground truth is fixed by the documented contracts, never by the decoder.
+  - `report` scores the raw output and writes the summaries; raw files are never modified.
+  - `run` generates, runs, reports, and records `run.json` and `SHA256SUMS`.
+- **Ground truth.**
+  - 137 determinate trials: MATCH 32–35, UNKNOWN 17–20 (depending on the seed), REJECT 85. They span 27 families covering every requested category.
+  - 35 band-edge trials (EDGE): a deterministic sweep that is not scored for accuracy. Near a band edge, the correct pattern and a rejection are both safe; a wrong pattern is unsafe.
+  - "Within" and "beyond" tolerance keep a 60 ms margin (three light periods) from every band edge.
+- **Metrics.** Explicit numerator and denominator; failed, refused and no-result trials stay in the denominators; an empty denominator is undefined, not 0. The report gives:
+  - accuracy, incorrect acceptance, wrong pattern, lookup error, false rejection, correct rejection and inconclusive;
+  - pattern recognition separately from table lookup;
+  - rejection reason and outcome agreement;
+  - a confusion matrix;
+  - tables by signal condition, positioning condition and family;
+  - unsafe outputs over all trials.
+
+  Controller-specific diagnosis verification is reported as NOT EVALUATED, 0 trials.
+- **`LED_EMULATOR.md`.** The physical procedure, which is not run.
+  - It keeps three evidence classes apart: synthetic, led-emulator and wheelchair.
+  - Its candidate light source is an on-board Pi LED through the LED class; every property of it must be verified first.
+  - It records the analysis gap: there is no replay input yet, and a definition policy for recorded input must be decided. The `oc_dsess` refusal of synthetic definitions for LIVE/REPLAYED input is kept.
+
+**Results (seeds 370 and 371, `YL626/evidence/s10-6-accuracy/`).** These figures hold for these two seeds only. The 60-seed battery of review F2 (section 34) found 2 false rejections in 3120 expected accepts.
+- *Determinate trials:* 137/137 conform for both seeds.
+  - Incorrect acceptance 0/85; wrong pattern 0/52; false rejection 0/52; inconclusive 0/137.
+  - Rejection reason in the expected set 85/85.
+  - UNKNOWN_PATTERN observed 17 and 20, all expected.
+  - DIAGNOSED observed 0.
+- *Unsafe outputs:* 0/172 for each seed.
+- *Band edge* (the main finding). The effective acceptance window is narrower than the nominal profile bands. With no noise and no jitter:
+  - on time is accepted at 160–340 ms against a 100–400 ms band;
+  - flash gap is accepted at 420–440 ms and rejected at 460 ms and above, against a 500 ms band maximum;
+  - group gap is rejected at 940 ms and below and accepted at 960 ms, against a 900 ms band minimum.
+
+  Every edge trial was either accepted with the correct pattern (8) or rejected (27); none produced a wrong pattern. Real controller profiles will need band limits that account for this margin of about 40–60 ms (conservative interval envelopes at a 20 ms sample period). This is recorded, not changed.
+- *Decision time from request.* Accepts: p50 18.7 s and maximum 28.7 s (seed 370); p50 20.3 s and maximum 29.3 s (seed 371). Optical rejections that time out take the full 60 s capture. Per seed, 54 trials were decided at 60.2 s: 27 of the 85 expected rejections and all 27 edge rejections. That is a usability observation for the UI phase, not a defect.
+
+**Verification (final code).**
+- `make test-accuracy`, `asan-accuracy` (including the full 172-trial run under ASan/UBSan) and `memcheck-accuracy`: 23 tests OK, exit 0. The Valgrind run skips the end-to-end test.
+- A separate Valgrind run of the full scenario set was clean, and its output was byte-identical to the plain run. That separate run was on the binary before `--schedules` was added, whose scenario path is unchanged.
+- `-O2 -Werror` compile clean.
+- A rerun of seed 370 reproduced `scenarios.txt`, `expected.jsonl` and `raw_results.txt` byte for byte.
+- **Targeted mutants.**
+  - M1–M3 and M5–M7 (scoring, integrity, wrong-pattern detection, drift, alternate cycle, empty denominators) were killed.
+  - M4 (hub `gap` not reported) first survived: `oc_position` independently rejects the seq break, with reason POSITION or COVERAGE_GAP. The end-to-end test now also requires reason agreement, and M4 is killed on recheck.
+  - M1–M7 ran before `--schedules` and the reason assertion were added. Only M4 was rechecked afterwards.
+
+**Limitations.**
+- Synthetic signals only: a square-wave LED, uniform noise, an exact 20 ms period, an ideal distance stream. No ALS-PT19 response time, flicker, reflections or VL6180X behaviour.
+- The ground truth is the designer's reading of the contracts.
+- Few trials per family.
+- One timing profile; the fixture codes exercise lookup only.
+- The positioning thresholds are `[MEASURE]` placeholders.
+- Hub delivery is idealised, and the multiprocess path is not exercised.
+- The stale_light reason set was widened (to include OPTICAL_SILENT) after an exploratory development run. It follows the documented deadline order, and the expected class was unchanged; this is disclosed in ACCURACY.md.
+- `run.json` records a dirty tree (uncommitted S10.6 files).
+
+**Not done (out of scope).** Emulator tooling, replay input, physical runs, the full regression, new controller families and threshold changes.
+
+## 34. Fresh-context review of S10.5 and S10.6 and corrections (2026-12-03; host-only)
+
+One independent fresh-context review covered 49bb8c3 (S10.5) and 292f885 (S10.6). It found **no blocker**. `src/` and `include/` are untouched by both slices. Raw corrections evidence: `YL626/evidence/s10-6-review/`. The committed evidence directories of S10.5 and S10.6 are left unchanged.
+
+**Confirmed and corrected.**
+- **F1, important, S10.5: CPU claim.** "About 22 % more CPU" was not supported. Summed tick counts are uncertain by one tick per process: MP ±0.074 % (4 processes, 54 s), BL ±0.019 %, against a difference of 0.074 points. The claim is withdrawn in section 32 and BASELINE.md. `baseline_compare.py` now reports `cpu_total_uncertainty_pct`, with a fail-first test.
+- **F2, important, S10.6: false rejections beyond the two seeds.** The "0 false rejections" result holds for seeds 370 and 371 only.
+  - A 60-seed battery (100–159) gave 8218/8220 scored trials as specified, 2 false rejections in 3120 expected accepts (both `timing_within`, 2/720), 0 incorrect acceptances in 5100 expected rejections and 0 unsafe outputs in 10320 trials.
+  - Cause: the effective flash-gap minimum is about 220 ms (no-jitter sweep) against the nominal 150 ms, more than the generator's 60 ms "within tolerance" margin. Jittered dark gaps of 214–217 ms broke cycle agreement.
+  - The harness scored these correctly. The claims are now scoped to their seeds, and the ground truth was not retuned.
+  - The band-edge sweep does not cover the flash-gap minimum or the cycle-gap edges.
+- **F3, minor, S10.6: duplicates hid unsafe lines.** A duplicate result line replaced the first, which could hide an unsafe line (the integrity problem was still reported, with exit 3). Every duplicate is now kept, and an unsafe one counts as unsafe; fail-first test.
+
+**Documented.**
+- **F4:** headline accuracy counts any rejection of an expected rejection as correct; reason agreement is reported separately.
+- **F5:** "never interrupted" cannot see a gap inside one 1 s SAMPLAT interval.
+- **F6:** a detached abandoned worker (after 16) could race queue destruction; not reachable with the injected faults; commented.
+- **F7:** `rel_ms_x1000` renamed `rel_us`; no behaviour change.
+
+**Found sound by the review.**
+- *S10.5:*
+  - `oc_bq` condvar and close/drain ordering;
+  - worker ownership, join and free;
+  - retired-instance rejection;
+  - fault jitter shared between MP and BL;
+  - isolated and repeated trials separated;
+  - backoff never subtracted;
+  - every MP/BL functional difference documented;
+  - the S10.5 figures cross-checked against `summary.json` (latency, RSS/PSS/private, descriptors, recovery, accounting).
+- *S10.6:*
+  - ground truth independent of the decoder;
+  - reproducibility;
+  - denominators;
+  - MISSING, ERR, NO_RESULT, DUPLICATE and OTHER never score as correct;
+  - wrong pattern, lookup error and DIAGNOSED/UNVALIDATED always unsafe;
+  - EDGE trials excluded from the rates;
+  - SIMULATED provenance checked;
+  - the `oc_dsess` LIVE gate (synthetic definitions refused for LIVE/REPLAYED; DIAGNOSED never for synthetic) not weakened;
+  - C driver bounds and arithmetic.
+
+**Verification (final code, targeted).**
+- `test-accuracy` 24 OK; `asan-accuracy` 24 OK; `test-evaltools` 61 OK; `test-baseline` 7 OK.
+- Fail-first logs for F1 and F3 against the committed code.
+- The final binary reproduces seed 370 byte for byte, and the corrected scorer gives identical metrics.
+- No mutation campaign and no application regression were run (as instructed). `memcheck-accuracy` and `tsan/memcheck-baseline` were not rerun: the C changes are a rename and a comment.
+
+**Evaluation limitations recorded at S10 close.**
+- **Results:** 274/274 scored synthetic trials matched across two seeds; 0 incorrect acceptances in 170 expected rejections; 0 unsafe outputs across 344 synthetic trials (and the battery above).
+- **Constructed scenarios, not real-world accuracy:** these are software evaluation scenarios, not real-world diagnostic accuracy.
+- **Margins:** the timing margins are specific to the synthetic profile and this sampling configuration.
+- **Slow rejections:** some optical rejections take about 60 s.
+- **Emulator scoring:** not implemented.
+- **Definition policy:** synthetic controller definitions are not to be enabled for LIVE or REPLAYED production input to make evaluation easier.
+- **Physical provenance:** the physical evaluation path must keep actual acquisition provenance and keep emulator measurements apart from wheelchair-controller measurements.
+- **No controller-specific diagnosis has been validated.**
+
+## 35. S10 close and transition to physical integration and final delivery (2026-12-03)
+
+**Development phase closed.** Application stages S1–S9 and all six S10 integration-preparation slices are implemented host-side:
+- S10.1: supervised UI and store;
+- S10.2: data-plane end of stream;
+- S10.3: Mechanism E instrumentation;
+- S10.4: deployment and soak tooling;
+- S10.5: threaded baseline;
+- S10.6: accuracy harness.
+
+Everything is SIMULATED or SYNTHETIC; nothing is hardware-verified. There is **no further general-purpose hardware-independent development phase**. Future work is limited to:
+- physical hardware operation;
+- integration compatibility;
+- confirmed defects;
+- missing graded evaluation requirements;
+- final deployment and submission.
+
+None of these has started.
+
+**Final S10 commits** (branch `YL626-S10-integration`, pushed; the stack is never rebased or force-pushed):
+
+| Slice | Commits |
+|---|---|
+| S10.1 | ab6627f |
+| S10.2 | 11c413d, plus the F4a test fix 35bc65d |
+| S10.3 | a94c42a |
+| Review corrections C1–C5 | fe5a3b2 |
+| S10.4 | 94e3dbb, plus the review fixes 5af8486 and dec2f7d |
+| S10.5 | 49bb8c3 |
+| S10.6 | 292f885 |
+| S10.5/S10.6 review corrections | 5cf15f2 |
+
+Docs, evidence and transcript snapshots are committed separately.
+
+**PR status (2026-12-03).**
+- #57 (S10) is a draft, based on #56. Its title and body cover S10.1–S10.6 and reference #42, #39, #43, #45 and #41 without closing keywords.
+- Drafts #53–#56 (S6–S9) are open, with no reviews.
+- Upstream dependencies #50 (S4, 48a89ae) and #52 (S5, 6e9a19e) are **open, with no reviews submitted**.
+- #32 is merged (main b01ebb5).
+- Nothing was merged, rebased or force-pushed.
+
+**S10.5/S10.6 review.** Section 34: no blocker. F1 (CPU difference unresolved) and F2 (false rejections beyond the two seeds, caused by the effective flash-gap minimum) are corrected in the claims. F3 (duplicate scoring) is fixed in code. F4–F7 are documented.
+
+**Final integration acceptance gate.** Recorded 2026-12-02, verbatim in section 27, **unchanged and not satisfied**. It is a future gate, not an authorization to integrate:
+- A. Git replay after #50 and #52 merge.
+- B. Compatibility review.
+- C. Integrated verification with preserved evidence.
+- D. Physical acceptance before freeze.
+- E. Release; no graded 48 h soak before the integrated build passes acceptance review.
+
+**Remaining physical integration requirements (gate D).**
+- *Pi set-up and the sensor bus:*
+  - Pi OS set-up per README;
+  - I2C enabled;
+  - VL6180X register readback and distance (mandatory before freeze);
+  - ADS1115 and ALS-PT19 acquisition;
+  - the shared I2C bus.
+- *Display and buttons:* PiTFT display and button adapters. Overlays, GPIO mapping and permissions come only after hardware verification.
+- *The application on the Pi:*
+  - the supervised application and persistent store on the Pi;
+  - deployment through `deploy/` and the systemd unit, with group membership verified on the Pi;
+  - measured current draw before the battery is chosen.
+- *Calibration and measurements:*
+  - positioning and optical calibration (shroud geometry, gain, sampling rate);
+  - start-up history scan, SD forced-sync latency and p99 UI service latency;
+  - actual crash and hang recovery.
+- *Controller:* controller documentation and timing validation. SHARK stays PROPOSED, and automatic LIVE diagnosis stays disabled until timing and calibration evidence supports it.
+
+**Outstanding evaluation and submission requirements.**
+- *Integration and Mechanism D:*
+  - clean integration (gate A–C) after #50 and #52 merge;
+  - Mechanism D evaluation and comparison (Kacper).
+- *Mechanism E on the Pi:*
+  - latency distributions, idle and loaded;
+  - CPU and RSS/PSS;
+  - fault injection;
+  - the threaded-baseline comparison, with a resolved CPU difference.
+- *Domain metric:* LED-emulator accuracy needs the emulator tooling, a replay input and a definition-policy decision (`bench/accuracy/LED_EMULATOR.md`). Synthetic definitions stay refused for LIVE and REPLAYED input.
+- *Soak:* a LIVE rehearsal, then the graded 48 h soak.
+- *Documents:*
+  - EVALUATION.md;
+  - README clean-Pi instructions;
+  - each partner's PROMPTLOG.md and REFLECTION.md.
+- *Process:*
+  - Claude transcripts at every milestone;
+  - at least 40 meaningful commits with substantial authorship from both partners;
+  - partner reviews of the open PRs.
+
+**Carry forward.**
+- Section 34's evaluation limitations.
+- The S10.5 limitations (BASELINE.md).
+- The rehearsal limitations: 263 unaccounted samples, descriptor-count variation, undecided release optimisation flags, the preliminary 25 MB projection, unmeasured LIVE Pi write rates.
+- Awaiting Kacper: IO_ERR, the provisional result storage format, SHARK DOCUMENTED status, the optional BACK button, and review of the control-message byte layouts and restart-policy values.

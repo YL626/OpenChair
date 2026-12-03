@@ -1,0 +1,1 @@
+{"type": "injection", "id": "f1", "kind": "hang", "comp": "light", "origin": "SIMULATED", "root_pid": 545255, "via": "pidfd", "pid": 545259, "starttime": 11526668, "inst": 1, "signal": "SIGSTOP", "mono_ns": 115276758989004, "ok": true, "after_mono_ns": 115276759022808}

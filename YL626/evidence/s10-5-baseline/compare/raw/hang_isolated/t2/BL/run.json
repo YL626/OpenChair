@@ -1,0 +1,20 @@
+{
+ "arch": "BL",
+ "faults": [
+  [
+   10.279,
+   "light",
+   "hang"
+  ]
+ ],
+ "incarnations": [
+  {
+   "pid": 542582,
+   "launch_mono_ns": 115041021753281,
+   "exit_mono_ns": 115066115619667,
+   "returncode": 0
+  }
+ ],
+ "first_launch_mono_ns": 115041021753281,
+ "exit": 0
+}

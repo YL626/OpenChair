@@ -1,0 +1,15 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' tests/test_ctl_child.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o -o build/asan/test_ctl_child
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_ctl_child
+== s_reader_heartbeats_and_eof
+  reader exited 50 ms after control EOF
+== s_hub_authorize
+== s_pipeline_events
+openchair: hub: capture FAILED (SOURCE_LOST); SIMULATED, not M3 evidence either way data
+== s_reader_before_authorization
+== s_sensor_events
+== s_bad_input_and_fatal
+== s_fd3_not_a_control_socket
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+== s_hub_ui_live_disabled
+test_ctl_child: all passed [SIMULATED]

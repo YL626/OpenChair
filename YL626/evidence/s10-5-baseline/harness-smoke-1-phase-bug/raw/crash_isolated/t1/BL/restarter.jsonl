@@ -1,0 +1,5 @@
+{"type": "LAUNCH", "incarnation": 1, "pid": 535881, "mono_ns": 114461537035376, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "18000", "--stat-ms", "1000", "--fault", "light:crash:6000"]}
+{"type": "EXIT", "incarnation": 1, "pid": 535881, "mono_ns": 114467537947250, "returncode": -9}
+{"type": "BACKOFF", "mono_ns": 114467539006968, "delay_ms": 1000}
+{"type": "LAUNCH", "incarnation": 2, "pid": 535957, "mono_ns": 114468539480551, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "10997", "--stat-ms", "1000"]}
+{"type": "EXIT", "incarnation": 2, "pid": 535957, "mono_ns": 114479540681479, "returncode": 0}

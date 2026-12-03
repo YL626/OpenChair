@@ -1,0 +1,7 @@
+Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind-3.26.0
+GNU Make 4.4.1
+YL626-S10-integration
+e362d71c24919d69f46cde9a893703cdfdb4a1c5
+uncommitted S10.1 working tree; host WSL2, no Raspberry Pi, no hardware

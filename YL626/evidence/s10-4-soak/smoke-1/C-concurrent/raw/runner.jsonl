@@ -1,0 +1,2 @@
+{"boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "exit": 75, "gen": 0, "locked": true, "mono_ns": 107263564090309, "run_id": "013ddefb14df45a6b88c9edba612cbc7", "type": "LAUNCH_FAILED", "wall": 1796264887.806891}
+{"binary_sha256_end": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb", "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "flog_inodes": 0, "gen": 0, "mono_ns": 107263566252618, "run_id": "013ddefb14df45a6b88c9edba612cbc7", "type": "FINALIZED", "wall": 1796264887.809053}

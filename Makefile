@@ -46,7 +46,7 @@ VALGRIND_SCALE := 8
 ASAN_ENV := ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 \
 	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 
-.PHONY: all test asan memcheck run soakcheck clean test-store asan-store memcheck-store \
+.PHONY: all test asan memcheck run soakcheck release test-soaktools soak-smoke clean test-store asan-store memcheck-store \
 	test-roles asan-roles test-multiproc asan-multiproc memcheck-multiproc \
 	test-stress asan-stress test-live asan-live probe-light memcheck-live test-capture asan-capture memcheck-capture test-m3a asan-m3a memcheck-m3a
 .DEFAULT_GOAL := all
@@ -59,7 +59,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_position $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
 		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
-		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion test-diag test-ui
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion test-diag test-ui test-lathist
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -92,7 +92,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_position $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion asan-diag asan-ui
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion asan-diag asan-ui asan-lathist
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -123,7 +123,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 
 
 
-memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion memcheck-diag memcheck-ui
+memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion memcheck-diag memcheck-ui memcheck-lathist
 	@command -v valgrind >/dev/null || { echo "memcheck: valgrind not installed" >&2; exit 1; }
 	valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,possible \
 		--trace-children=yes --log-file=$(BUILD)/valgrind-%p.log ./$(PLAIN)/test_smoke
@@ -177,6 +177,122 @@ asan-fusion: $(ASAN)/test_fusion
 memcheck-fusion: $(PLAIN)/test_fusion
 	@command -v valgrind >/dev/null || { echo "memcheck-fusion: valgrind not installed" >&2; exit 1; }
 	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
+
+# S10.3 (#39) bounded latency histogram (pure logic). Also run by test, asan and memcheck.
+# The evaluation tools (tools/eval, Python, host-side only) have their own target.
+.PHONY: test-lathist asan-lathist memcheck-lathist test-evaltools
+test-lathist: $(PLAIN)/test_lathist
+	./$<
+
+asan-lathist: $(ASAN)/test_lathist
+	$(ASAN_ENV) ./$<
+
+memcheck-lathist: $(PLAIN)/test_lathist
+	@command -v valgrind >/dev/null || { echo "memcheck-lathist: valgrind not installed" >&2; exit 1; }
+	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$<
+
+test-evaltools:
+	python3 -I -m unittest discover -s tools/eval/tests -t tools/eval -v
+
+# S10.5 (#39): single-process THREADED comparison baseline for Mechanism E.
+# EXPERIMENT ONLY: bench/ is outside src/, so LIB_SRC never includes it and the
+# openchair executable is unchanged. Same compiler flags as the plain build
+# (CFLAGS_PLAIN, as `make release`). tools/eval/BASELINE.md has the method.
+.PHONY: baseline test-baseline asan-baseline tsan-baseline memcheck-baseline baseline-compare
+BASELINE_DIR := bench/baseline
+BASELINE_SRC := $(BASELINE_DIR)/oc_baseline.c $(BASELINE_DIR)/oc_bq.c
+TSAN := $(BUILD)/tsan
+CFLAGS_TSAN := $(CFLAGS_COMMON) -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+TSAN_LIB_OBJ := $(addprefix $(TSAN)/,$(LIB_NAMES))
+BASELINE_TEST := python3 -I -m unittest discover -s $(BASELINE_DIR) -p 'test_baseline*.py' -v
+
+baseline: $(PLAIN)/oc_baseline
+
+$(PLAIN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(BASELINE_DIR) $(BASELINE_SRC) $(PLAIN_LIB_OBJ) -pthread -o $@
+
+$(PLAIN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+$(ASAN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(BASELINE_DIR) $(BASELINE_SRC) $(ASAN_LIB_OBJ) -pthread -o $@
+
+$(ASAN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+$(TSAN):
+	mkdir -p $@
+
+$(TSAN)/%.o: $(SRC)/%.c | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -c $< -o $@
+
+$(TSAN)/%.o: $(SRC)/ui/%.c | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -c $< -o $@
+
+$(TSAN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(TSAN_LIB_OBJ) | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -fsanitize=thread -I$(BASELINE_DIR) $(BASELINE_SRC) $(TSAN_LIB_OBJ) -pthread -o $@
+
+$(TSAN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -fsanitize=thread -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+test-baseline: $(PLAIN)/test_bq $(PLAIN)/oc_baseline
+	./$(PLAIN)/test_bq
+	OC_BASELINE_BIN=$(abspath $(PLAIN)/oc_baseline) $(BASELINE_TEST)
+
+asan-baseline: $(ASAN)/test_bq $(ASAN)/oc_baseline
+	$(ASAN_ENV) ./$(ASAN)/test_bq
+	$(ASAN_ENV) OC_BASELINE_BIN=$(abspath $(ASAN)/oc_baseline) OC_BASELINE_SCALE=$(ASAN_SCALE) $(BASELINE_TEST)
+
+tsan-baseline: $(TSAN)/test_bq $(TSAN)/oc_baseline
+	TSAN_OPTIONS=halt_on_error=1:exitcode=66 ./$(TSAN)/test_bq
+	TSAN_OPTIONS=halt_on_error=1:exitcode=66 OC_BASELINE_BIN=$(abspath $(TSAN)/oc_baseline) \
+		OC_BASELINE_SCALE=$(ASAN_SCALE) $(BASELINE_TEST)
+
+memcheck-baseline: $(PLAIN)/test_bq $(PLAIN)/oc_baseline
+	@command -v valgrind >/dev/null || { echo "memcheck-baseline: valgrind not installed" >&2; exit 1; }
+	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$(PLAIN)/test_bq
+	OC_BASELINE_BIN=$(abspath $(PLAIN)/oc_baseline) OC_BASELINE_VALGRIND=1 OC_BASELINE_SCALE=$(VALGRIND_SCALE) \
+		$(BASELINE_TEST)
+
+# Short host comparison demonstration (SIMULATED; minutes, not the final campaign).
+baseline-compare: $(PLAIN)/oc_baseline $(PLAIN)/openchair
+	@test -n "$(OUT)" || { echo "usage: make baseline-compare OUT=<new dir>" >&2; exit 2; }
+	python3 tools/eval/baseline_compare.py --mp-exe $(abspath $(PLAIN)/openchair) \
+		--bl-exe $(abspath $(PLAIN)/oc_baseline) --out $(abspath $(OUT))
+
+# S10.6 (#41): diagnostic-accuracy evaluation harness. EVALUATION TOOLING ONLY:
+# bench/accuracy is outside src/, so openchair is unchanged. The C driver feeds
+# SIMULATED streams (tests/optic_synth.h) through the production oc_dsess with
+# default thresholds; ground truth comes from bench/accuracy/accuracy.py, never
+# from the decoder. Method: bench/accuracy/ACCURACY.md.
+.PHONY: accuracy test-accuracy asan-accuracy memcheck-accuracy accuracy-eval
+ACC_DIR := bench/accuracy
+ACC_TEST := python3 -I -m unittest discover -s $(ACC_DIR) -p 'test_accuracy*.py' -v
+ACC_SEED ?= 370
+
+accuracy: $(PLAIN)/oc_accuracy
+
+$(PLAIN)/oc_accuracy: $(ACC_DIR)/oc_accuracy.c $(TEST)/optic_synth.h $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(TEST) $(ACC_DIR)/oc_accuracy.c $(PLAIN_LIB_OBJ) -o $@
+
+$(ASAN)/oc_accuracy: $(ACC_DIR)/oc_accuracy.c $(TEST)/optic_synth.h $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(TEST) $(ACC_DIR)/oc_accuracy.c $(ASAN_LIB_OBJ) -o $@
+
+test-accuracy: $(PLAIN)/oc_accuracy
+	OC_ACCURACY_BIN=$(abspath $(PLAIN)/oc_accuracy) $(ACC_TEST)
+
+asan-accuracy: $(ASAN)/oc_accuracy
+	$(ASAN_ENV) OC_ACCURACY_BIN=$(abspath $(ASAN)/oc_accuracy) $(ACC_TEST)
+
+memcheck-accuracy: $(PLAIN)/oc_accuracy
+	@command -v valgrind >/dev/null || { echo "memcheck-accuracy: valgrind not installed" >&2; exit 1; }
+	OC_ACCURACY_BIN=$(abspath $(PLAIN)/oc_accuracy) OC_ACCURACY_VALGRIND=1 $(ACC_TEST)
+
+# Full seeded host evaluation into a NEW directory (seconds; SIMULATED only).
+accuracy-eval: $(PLAIN)/oc_accuracy
+	@test -n "$(OUT)" || { echo "usage: make accuracy-eval OUT=<new dir> [ACC_SEED=370]" >&2; exit 2; }
+	python3 -I $(ACC_DIR)/accuracy.py run --exe $(abspath $(PLAIN)/oc_accuracy) --seed $(ACC_SEED) \
+		--out $(abspath $(OUT))
 
 # S7 controller registry, diagnostic decision, result codec, result storage over a real
 # oc_store in a temporary directory, and the in-hub lifecycle (SYNTHETIC fixtures and the
@@ -594,8 +710,34 @@ $(PLAIN)/test_ctl_chan $(ASAN)/test_ctl_chan: LDWRAP := -Wl,--wrap=recvmsg,--wra
 run:
 	@echo "NOT AVAILABLE: no application exists yet (only a scaffold CLI)." >&2; exit 1
 
+# S10.4 (#43): offline soak verdict over a run directory written by tools/soak/ocsoak.py.
+# Reads RUN/meta and RUN/raw only; writes RUN/derived. A SIMULATED or rehearsal run can
+# never produce a graded pass.
 soakcheck:
-	@echo "NOT AVAILABLE: no soak test exists; requires live hardware and a real application." >&2; exit 1
+	@test -n "$(RUN)" || { echo "usage: make soakcheck RUN=<run directory>" >&2; exit 2; }
+	python3 tools/soak/soak_verdict.py "$(RUN)"
+
+# S10.4: reproducible deployed binary. Builds from scratch in its own tree
+# (build/release/plain/openchair, the tested CFLAGS_PLAIN configuration; the
+# development trees are untouched) and writes BUILDINFO next to it: commit, dirty
+# flag, compiler, flags, binary hash.
+RELEASE_TREE := $(BUILD)/release
+release:
+	@rm -rf $(RELEASE_TREE)
+	@before=$$(sh tools/soak/buildinfo.sh --state) && \
+	$(MAKE) --no-print-directory BUILD=$(RELEASE_TREE) all && \
+	sh tools/soak/buildinfo.sh $(RELEASE_TREE)/plain/openchair "$(CC)" "$(CFLAGS_PLAIN)" "$$before" \
+		> $(RELEASE_TREE)/plain/BUILDINFO.tmp && \
+	mv $(RELEASE_TREE)/plain/BUILDINFO.tmp $(RELEASE_TREE)/plain/BUILDINFO && \
+	cat $(RELEASE_TREE)/plain/BUILDINFO
+
+# S10.4 soak tooling: deterministic unit tests, and a short SIMULATED process-level
+# smoke test (about 3 minutes; runner kill and resume, concurrent-launch refusal).
+test-soaktools:
+	python3 -m unittest discover -s tools/soak/tests -t tools/soak -v
+
+soak-smoke: $(PLAIN)/openchair
+	python3 tools/soak/smoke.py --exe $(abspath $(PLAIN)/openchair)
 
 clean:
 	rm -rf $(BUILD)

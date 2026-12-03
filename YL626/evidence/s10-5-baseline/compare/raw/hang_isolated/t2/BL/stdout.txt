@@ -1,0 +1,280 @@
+READY role=baseline arch=thread origin=SIMULATED pid=542582 session=8110f99aa16b5c1b t_ns=115041022138079 queue_cap=256 stat_ms=1000 heartbeat_ms=1000
+BEV ev=REC src=light from=IDLE to=BACKOFF reason=STARTED counted=0 fails=0 delay_ms=0 t_ns=115041022138079
+BEV ev=SPAWN src=light inst=1 t_ns=115041022138079
+BEV ev=REC src=light from=BACKOFF to=STARTING reason=STARTED counted=0 fails=0 delay_ms=0 t_ns=115041022138079
+BEV ev=REC src=distance from=IDLE to=BACKOFF reason=STARTED counted=0 fails=0 delay_ms=0 t_ns=115041022138079
+BEV ev=SPAWN src=distance inst=2 t_ns=115041022138079
+BEV ev=REC src=distance from=BACKOFF to=STARTING reason=STARTED counted=0 fails=0 delay_ms=0 t_ns=115041022138079
+BEV ev=REC src=light from=STARTING to=UP reason=HEARTBEAT counted=0 fails=0 delay_ms=0 t_ns=115041022450180
+BEV ev=FIRST_SAMPLE src=light inst=1 t_ns=115041042469219
+BEV ev=SOURCE_VALID src=light inst=1 t_ns=115041042469219
+BEV ev=REC src=distance from=STARTING to=UP reason=HEARTBEAT counted=0 fails=0 delay_ms=0 t_ns=115041042530895
+BEV ev=FIRST_SAMPLE src=distance inst=2 t_ns=115041072553738
+BEV ev=SOURCE_VALID src=distance inst=2 t_ns=115041072553738
+SAMPLAT src=light inst=1 gen=1 iv=1 why=stat first_rx_us=115041042469 last_rx_us=115042002470 n=49 neg=0 over=0 min_us=28 p50_us=35 p95_us=39 p99_us=433 max_us=433 sum_us=1965 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=1 hub_inst=1 part=1/1 b=22:6,23:18,24:20,25:3,26:1,53:1
+SRC src=light inst=1 gen=1 accepted=49 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=49 st_other=0 cb_samples=49 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=1 why=stat first_rx_us=115041072553 last_rx_us=115041972559 n=19 neg=0 over=0 min_us=25 p50_us=29 p95_us=34 p99_us=34 max_us=34 sum_us=543 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=1 hub_inst=1 part=1/1 b=20:2,21:5,22:5,23:5,24:2
+SRC src=distance inst=2 gen=1 accepted=19 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=19 st_other=0 cb_samples=19 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=49 dropped=0 popped=49 len=0 high=1
+BQ ring=distance pushed=19 dropped=0 popped=19 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=50 sent=50 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=50 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=20 sent=20 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=20 arch=thread
+BEV ev=REC src=light from=UP to=READY reason=READY counted=0 fails=0 delay_ms=0 t_ns=115042026502685
+BEV ev=REC src=distance from=UP to=READY reason=READY counted=0 fails=0 delay_ms=0 t_ns=115042026502685
+SAMPLAT src=light inst=1 gen=1 iv=2 why=stat first_rx_us=115042022470 last_rx_us=115043002470 n=50 neg=0 over=0 min_us=28 p50_us=31 p95_us=35 p99_us=39 max_us=39 sum_us=1566 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=2 hub_inst=1 part=1/1 b=22:4,23:26,24:19,25:1
+SRC src=light inst=1 gen=1 accepted=99 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=99 st_other=0 cb_samples=99 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=2 why=stat first_rx_us=115042022551 last_rx_us=115042972567 n=20 neg=0 over=0 min_us=25 p50_us=31 p95_us=35 p99_us=37 max_us=37 sum_us=606 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=2 hub_inst=1 part=1/1 b=20:2,21:4,22:1,23:5,24:7,25:1
+SRC src=distance inst=2 gen=1 accepted=39 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=39 st_other=0 cb_samples=39 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=99 dropped=0 popped=99 len=0 high=1
+BQ ring=distance pushed=39 dropped=0 popped=39 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=100 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=40 sent=40 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=40 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=3 why=stat first_rx_us=115043022466 last_rx_us=115044002467 n=50 neg=0 over=0 min_us=26 p50_us=31 p95_us=39 p99_us=52 max_us=52 sum_us=1591 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=3 hub_inst=1 part=1/1 b=21:2,22:6,23:21,24:18,25:1,26:1,29:1
+SRC src=light inst=1 gen=1 accepted=149 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=149 st_other=0 cb_samples=149 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=3 why=stat first_rx_us=115043022566 last_rx_us=115043972572 n=20 neg=0 over=0 min_us=25 p50_us=31 p95_us=35 p99_us=35 max_us=35 sum_us=596 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=3 hub_inst=1 part=1/1 b=20:1,21:2,22:6,23:7,24:4
+SRC src=distance inst=2 gen=1 accepted=59 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=59 st_other=0 cb_samples=59 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=149 dropped=0 popped=149 len=0 high=1
+BQ ring=distance pushed=59 dropped=0 popped=59 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=150 sent=150 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=150 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=60 sent=60 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=60 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=4 why=stat first_rx_us=115044022465 last_rx_us=115045002459 n=50 neg=0 over=0 min_us=27 p50_us=31 p95_us=39 p99_us=43 max_us=43 sum_us=1583 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=4 hub_inst=1 part=1/1 b=21:2,22:5,23:22,24:17,25:3,26:1
+SRC src=light inst=1 gen=1 accepted=199 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=199 st_other=0 cb_samples=199 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=4 why=stat first_rx_us=115044022567 last_rx_us=115044972560 n=20 neg=0 over=0 min_us=25 p50_us=31 p95_us=35 p99_us=39 max_us=39 sum_us=592 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=4 hub_inst=1 part=1/1 b=20:2,21:6,22:1,23:5,24:5,25:1
+SRC src=distance inst=2 gen=1 accepted=79 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=79 st_other=0 cb_samples=79 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=199 dropped=0 popped=199 len=0 high=1
+BQ ring=distance pushed=79 dropped=0 popped=79 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=80 arch=thread
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=200 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=5 why=stat first_rx_us=115045022713 last_rx_us=115046002461 n=50 neg=0 over=0 min_us=25 p50_us=31 p95_us=39 p99_us=46 max_us=46 sum_us=1541 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=5 hub_inst=1 part=1/1 b=20:2,21:11,22:10,23:10,24:10,25:5,27:2
+SRC src=light inst=1 gen=1 accepted=249 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=249 st_other=0 cb_samples=249 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=5 why=stat first_rx_us=115045022572 last_rx_us=115045972572 n=20 neg=0 over=0 min_us=25 p50_us=31 p95_us=39 p99_us=41 max_us=41 sum_us=611 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=5 hub_inst=1 part=1/1 b=20:1,21:4,22:4,23:5,24:3,25:2,26:1
+SRC src=distance inst=2 gen=1 accepted=99 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=99 st_other=0 cb_samples=99 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=249 dropped=0 popped=249 len=0 high=1
+BQ ring=distance pushed=99 dropped=0 popped=99 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=250 sent=250 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=250 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=100 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=6 why=stat first_rx_us=115046022477 last_rx_us=115047002467 n=50 neg=0 over=0 min_us=27 p50_us=35 p95_us=39 p99_us=50 max_us=50 sum_us=1606 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=6 hub_inst=1 part=1/1 b=21:1,22:6,23:17,24:23,25:1,27:1,28:1
+SRC src=light inst=1 gen=1 accepted=299 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=299 st_other=0 cb_samples=299 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=6 why=stat first_rx_us=115046022561 last_rx_us=115046972558 n=20 neg=0 over=0 min_us=25 p50_us=29 p95_us=32 p99_us=32 max_us=32 sum_us=579 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=6 hub_inst=1 part=1/1 b=20:3,21:2,22:5,23:7,24:3
+SRC src=distance inst=2 gen=1 accepted=119 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=119 st_other=0 cb_samples=119 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=299 dropped=0 popped=299 len=0 high=1
+BQ ring=distance pushed=119 dropped=0 popped=119 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=300 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=120 sent=120 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=120 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=7 why=stat first_rx_us=115047022467 last_rx_us=115048002467 n=50 neg=0 over=0 min_us=26 p50_us=31 p95_us=43 p99_us=62 max_us=62 sum_us=1584 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=7 hub_inst=1 part=1/1 b=21:3,22:10,23:20,24:11,25:2,26:3,31:1
+SRC src=light inst=1 gen=1 accepted=349 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=349 st_other=0 cb_samples=349 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=7 why=stat first_rx_us=115047022561 last_rx_us=115047972549 n=20 neg=0 over=0 min_us=23 p50_us=27 p95_us=31 p99_us=32 max_us=32 sum_us=533 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=7 hub_inst=1 part=1/1 b=19:4,20:3,21:6,22:2,23:4,24:1
+SRC src=distance inst=2 gen=1 accepted=139 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=139 st_other=0 cb_samples=139 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=349 dropped=0 popped=349 len=0 high=1
+BQ ring=distance pushed=139 dropped=0 popped=139 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=350 sent=350 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=350 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=140 sent=140 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=140 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=8 why=stat first_rx_us=115048022470 last_rx_us=115049002466 n=50 neg=0 over=0 min_us=26 p50_us=31 p95_us=39 p99_us=46 max_us=46 sum_us=1542 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=8 hub_inst=1 part=1/1 b=21:2,22:17,23:20,24:7,25:2,26:1,27:1
+SRC src=light inst=1 gen=1 accepted=399 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=399 st_other=0 cb_samples=399 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=8 why=stat first_rx_us=115048022573 last_rx_us=115048972553 n=20 neg=0 over=0 min_us=23 p50_us=27 p95_us=31 p99_us=37 max_us=37 sum_us=546 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=8 hub_inst=1 part=1/1 b=19:3,20:5,21:2,22:7,23:2,25:1
+SRC src=distance inst=2 gen=1 accepted=159 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=159 st_other=0 cb_samples=159 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=399 dropped=0 popped=399 len=0 high=1
+BQ ring=distance pushed=159 dropped=0 popped=159 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=400 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=160 sent=160 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=160 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=9 why=stat first_rx_us=115049022481 last_rx_us=115050002468 n=50 neg=0 over=0 min_us=27 p50_us=31 p95_us=39 p99_us=39 max_us=39 sum_us=1551 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=9 hub_inst=1 part=1/1 b=21:2,22:10,23:23,24:11,25:4
+SRC src=light inst=1 gen=1 accepted=449 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=449 st_other=0 cb_samples=449 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=9 why=stat first_rx_us=115049022558 last_rx_us=115049972562 n=20 neg=0 over=0 min_us=23 p50_us=29 p95_us=35 p99_us=43 max_us=43 sum_us=573 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=9 hub_inst=1 part=1/1 b=19:2,20:4,21:2,22:3,23:6,24:2,26:1
+SRC src=distance inst=2 gen=1 accepted=179 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=179 st_other=0 cb_samples=179 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=449 dropped=0 popped=449 len=0 high=1
+BQ ring=distance pushed=179 dropped=0 popped=179 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=450 sent=450 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=450 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=180 sent=180 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=180 arch=thread
+SAMPLAT src=light inst=1 gen=1 iv=10 why=stat first_rx_us=115050022468 last_rx_us=115051002479 n=50 neg=0 over=0 min_us=28 p50_us=31 p95_us=39 p99_us=46 max_us=46 sum_us=1603 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=10 hub_inst=1 part=1/1 b=22:3,23:25,24:18,25:2,27:2
+SRC src=light inst=1 gen=1 accepted=499 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=499 st_other=0 cb_samples=499 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=10 why=stat first_rx_us=115050022562 last_rx_us=115050972554 n=20 neg=0 over=0 min_us=25 p50_us=29 p95_us=35 p99_us=35 max_us=35 sum_us=581 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=10 hub_inst=1 part=1/1 b=20:4,21:3,22:4,23:5,24:4
+SRC src=distance inst=2 gen=1 accepted=199 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=199 st_other=0 cb_samples=199 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=499 dropped=0 popped=499 len=0 high=1
+BQ ring=distance pushed=199 dropped=0 popped=199 len=0 high=1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=500 arch=thread
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=200 arch=thread
+BEV ev=FAULT kind=hang src=light inst=1 t_ns=115051302436772
+SAMPLAT src=light inst=1 gen=1 iv=11 why=stat first_rx_us=115051022492 last_rx_us=115051282463 n=14 neg=0 over=0 min_us=24 p50_us=29 p95_us=37 p99_us=37 max_us=37 sum_us=413 parts=1 hub_inst=1
+SAMPLATB src=light inst=1 gen=1 iv=11 hub_inst=1 part=1/1 b=20:1,21:3,22:3,23:5,24:1,25:1
+SRC src=light inst=1 gen=1 accepted=513 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=513 st_other=0 cb_samples=513 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=11 why=stat first_rx_us=115051022579 last_rx_us=115051972563 n=20 neg=0 over=0 min_us=25 p50_us=31 p95_us=39 p99_us=60 max_us=60 sum_us=649 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=11 hub_inst=1 part=1/1 b=20:1,21:3,23:6,24:8,25:1,31:1
+SRC src=distance inst=2 gen=1 accepted=219 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=219 st_other=0 cb_samples=219 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=513 dropped=0 popped=513 len=0 high=1
+BQ ring=distance pushed=219 dropped=0 popped=219 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=220 sent=220 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=220 arch=thread
+SRC src=light inst=1 gen=1 accepted=513 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=513 st_other=0 cb_samples=513 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=12 why=stat first_rx_us=115052022552 last_rx_us=115052972553 n=20 neg=0 over=0 min_us=26 p50_us=31 p95_us=35 p99_us=35 max_us=35 sum_us=627 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=12 hub_inst=1 part=1/1 b=21:1,22:1,23:10,24:8
+SRC src=distance inst=2 gen=1 accepted=239 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=239 st_other=0 cb_samples=239 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=513 dropped=0 popped=513 len=0 high=1
+BQ ring=distance pushed=239 dropped=0 popped=239 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=240 sent=240 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=240 arch=thread
+SRC src=light inst=1 gen=1 accepted=513 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=513 st_other=0 cb_samples=513 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=13 why=stat first_rx_us=115053022556 last_rx_us=115053972564 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=36 p99_us=36 max_us=36 sum_us=610 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=13 hub_inst=1 part=1/1 b=21:2,22:6,23:6,24:4,25:2
+SRC src=distance inst=2 gen=1 accepted=259 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=259 st_other=0 cb_samples=259 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=513 dropped=0 popped=513 len=0 high=1
+BQ ring=distance pushed=259 dropped=0 popped=259 len=0 high=1
+BEV ev=REC src=light from=READY to=KILLING reason=HANG counted=1 fails=1 delay_ms=0 t_ns=115054022539148
+BEV ev=DETECT src=light inst=1 reason=HANG t_ns=115054022539148
+BEV ev=ABANDON src=light inst=1 abandoned=1 t_ns=115054022539148
+BEV ev=REC src=light from=KILLING to=BACKOFF reason=REAPED counted=0 fails=0 delay_ms=1000 t_ns=115054022539148
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=260 sent=260 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=260 arch=thread
+SRC src=light inst=1 gen=1 accepted=513 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=513 st_other=0 cb_samples=513 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=14 why=stat first_rx_us=115054022560 last_rx_us=115054972553 n=20 neg=0 over=0 min_us=28 p50_us=31 p95_us=35 p99_us=46 max_us=46 sum_us=636 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=14 hub_inst=1 part=1/1 b=22:7,23:4,24:8,27:1
+SRC src=distance inst=2 gen=1 accepted=279 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=279 st_other=0 cb_samples=279 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=513 dropped=0 popped=513 len=0 high=1
+BQ ring=distance pushed=279 dropped=0 popped=279 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=280 sent=280 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=280 arch=thread
+BEV ev=SPAWN src=light inst=3 t_ns=115055022618702
+BEV ev=REC src=light from=BACKOFF to=STARTING reason=STARTED counted=0 fails=0 delay_ms=0 t_ns=115055022618702
+BEV ev=REC src=light from=STARTING to=UP reason=HEARTBEAT counted=0 fails=0 delay_ms=0 t_ns=115055042705056
+SRC src=light inst=1 gen=1 accepted=513 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=513 st_other=0 cb_samples=513 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BEV ev=FIRST_SAMPLE src=light inst=3 t_ns=115055042814023
+BEV ev=SOURCE_VALID src=light inst=3 t_ns=115055042814023
+SAMPLAT src=light inst=3 gen=2 iv=12 why=stat first_rx_us=115055042814 last_rx_us=115056002807 n=49 neg=0 over=0 min_us=23 p50_us=31 p95_us=39 p99_us=43 max_us=43 sum_us=1523 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=12 hub_inst=1 part=1/1 b=19:1,20:3,22:10,23:16,24:15,25:2,26:2
+SRC src=light inst=3 gen=2 accepted=49 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=562 st_other=0 cb_samples=562 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=15 why=stat first_rx_us=115055022557 last_rx_us=115055972563 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=34 p99_us=34 max_us=34 sum_us=604 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=15 hub_inst=1 part=1/1 b=21:1,22:6,23:10,24:3
+SRC src=distance inst=2 gen=1 accepted=299 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=299 st_other=0 cb_samples=299 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=562 dropped=0 popped=562 len=0 high=1
+BQ ring=distance pushed=299 dropped=0 popped=299 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=300 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=50 sent=50 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=50 arch=thread
+BEV ev=REC src=light from=UP to=READY reason=READY counted=0 fails=0 delay_ms=0 t_ns=115056026600940
+SAMPLAT src=light inst=3 gen=2 iv=13 why=stat first_rx_us=115056022808 last_rx_us=115057002812 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=39 p99_us=66 max_us=66 sum_us=1582 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=13 hub_inst=1 part=1/1 b=20:5,21:1,22:7,23:12,24:21,25:2,26:1,32:1
+SRC src=light inst=3 gen=2 accepted=99 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=612 st_other=0 cb_samples=612 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=16 why=stat first_rx_us=115056022555 last_rx_us=115056972555 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=35 p99_us=46 max_us=46 sum_us=638 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=16 hub_inst=1 part=1/1 b=21:1,22:2,23:9,24:7,27:1
+SRC src=distance inst=2 gen=1 accepted=319 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=319 st_other=0 cb_samples=319 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=612 dropped=0 popped=612 len=0 high=1
+BQ ring=distance pushed=319 dropped=0 popped=319 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=320 sent=320 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=320 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=100 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=14 why=stat first_rx_us=115057022817 last_rx_us=115058002811 n=50 neg=0 over=0 min_us=24 p50_us=35 p95_us=43 p99_us=57 max_us=57 sum_us=1634 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=14 hub_inst=1 part=1/1 b=20:1,21:1,22:8,23:14,24:20,25:3,26:1,30:2
+SRC src=light inst=3 gen=2 accepted=149 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=662 st_other=0 cb_samples=662 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=17 why=stat first_rx_us=115057022562 last_rx_us=115057972557 n=20 neg=0 over=0 min_us=26 p50_us=31 p95_us=39 p99_us=41 max_us=41 sum_us=640 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=17 hub_inst=1 part=1/1 b=21:3,22:1,23:6,24:7,25:2,26:1
+SRC src=distance inst=2 gen=1 accepted=339 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=339 st_other=0 cb_samples=339 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=662 dropped=0 popped=662 len=0 high=1
+BQ ring=distance pushed=339 dropped=0 popped=339 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=340 sent=340 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=340 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=150 sent=150 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=150 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=15 why=stat first_rx_us=115058022828 last_rx_us=115059002828 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=39 p99_us=43 max_us=43 sum_us=1537 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=15 hub_inst=1 part=1/1 b=20:3,22:13,23:22,24:9,25:1,26:2
+SRC src=light inst=3 gen=2 accepted=199 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=712 st_other=0 cb_samples=712 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=18 why=stat first_rx_us=115058022562 last_rx_us=115058972561 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=37 p99_us=37 max_us=37 sum_us=628 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=18 hub_inst=1 part=1/1 b=21:2,22:2,23:9,24:5,25:2
+SRC src=distance inst=2 gen=1 accepted=359 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=359 st_other=0 cb_samples=359 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=712 dropped=0 popped=712 len=0 high=1
+BQ ring=distance pushed=359 dropped=0 popped=359 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=360 sent=360 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=360 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=200 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=16 why=stat first_rx_us=115059022806 last_rx_us=115060002813 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=39 p99_us=43 max_us=43 sum_us=1560 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=16 hub_inst=1 part=1/1 b=20:5,21:1,22:5,23:20,24:14,25:4,26:1
+SRC src=light inst=3 gen=2 accepted=249 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=762 st_other=0 cb_samples=762 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=19 why=stat first_rx_us=115059022560 last_rx_us=115059972556 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=35 p99_us=47 max_us=47 sum_us=635 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=19 hub_inst=1 part=1/1 b=21:1,22:2,23:10,24:6,27:1
+SRC src=distance inst=2 gen=1 accepted=379 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=379 st_other=0 cb_samples=379 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=762 dropped=0 popped=762 len=0 high=1
+BQ ring=distance pushed=379 dropped=0 popped=379 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=380 sent=380 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=380 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=250 sent=250 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=250 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=17 why=stat first_rx_us=115060022811 last_rx_us=115061002817 n=50 neg=0 over=0 min_us=25 p50_us=31 p95_us=39 p99_us=48 max_us=48 sum_us=1529 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=17 hub_inst=1 part=1/1 b=20:3,21:4,22:10,23:17,24:13,25:2,28:1
+SRC src=light inst=3 gen=2 accepted=299 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=812 st_other=0 cb_samples=812 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=20 why=stat first_rx_us=115060022551 last_rx_us=115060972560 n=20 neg=0 over=0 min_us=29 p50_us=31 p95_us=35 p99_us=45 max_us=45 sum_us=640 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=20 hub_inst=1 part=1/1 b=22:3,23:8,24:8,27:1
+SRC src=distance inst=2 gen=1 accepted=399 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=399 st_other=0 cb_samples=399 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=812 dropped=0 popped=812 len=0 high=1
+BQ ring=distance pushed=399 dropped=0 popped=399 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=400 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=300 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=18 why=stat first_rx_us=115061022812 last_rx_us=115062002812 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=35 p99_us=35 max_us=35 sum_us=1505 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=18 hub_inst=1 part=1/1 b=20:5,21:4,22:8,23:19,24:14
+SRC src=light inst=3 gen=2 accepted=349 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=862 st_other=0 cb_samples=862 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=21 why=stat first_rx_us=115061022555 last_rx_us=115061972552 n=20 neg=0 over=0 min_us=28 p50_us=31 p95_us=35 p99_us=43 max_us=43 sum_us=625 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=21 hub_inst=1 part=1/1 b=22:6,23:6,24:7,26:1
+SRC src=distance inst=2 gen=1 accepted=419 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=419 st_other=0 cb_samples=419 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=862 dropped=0 popped=862 len=0 high=1
+BQ ring=distance pushed=419 dropped=0 popped=419 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=420 sent=420 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=420 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=350 sent=350 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=350 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=19 why=stat first_rx_us=115062022809 last_rx_us=115063002809 n=50 neg=0 over=0 min_us=23 p50_us=31 p95_us=34 p99_us=34 max_us=34 sum_us=1522 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=19 hub_inst=1 part=1/1 b=19:1,20:5,21:1,22:3,23:19,24:21
+SRC src=light inst=3 gen=2 accepted=399 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=912 st_other=0 cb_samples=912 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=22 why=stat first_rx_us=115062022550 last_rx_us=115062972562 n=20 neg=0 over=0 min_us=27 p50_us=31 p95_us=38 p99_us=38 max_us=38 sum_us=634 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=22 hub_inst=1 part=1/1 b=21:1,22:3,23:8,24:5,25:3
+SRC src=distance inst=2 gen=1 accepted=439 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=439 st_other=0 cb_samples=439 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=912 dropped=0 popped=912 len=0 high=1
+BQ ring=distance pushed=439 dropped=0 popped=439 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=440 sent=440 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=440 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=400 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=20 why=stat first_rx_us=115063022809 last_rx_us=115064002829 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=39 p99_us=44 max_us=44 sum_us=1526 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=20 hub_inst=1 part=1/1 b=20:7,21:4,22:3,23:18,24:15,25:2,27:1
+SRC src=light inst=3 gen=2 accepted=449 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=962 st_other=0 cb_samples=962 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=23 why=stat first_rx_us=115063022551 last_rx_us=115063972557 n=20 neg=0 over=0 min_us=29 p50_us=31 p95_us=36 p99_us=36 max_us=36 sum_us=629 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=23 hub_inst=1 part=1/1 b=22:3,23:10,24:5,25:2
+SRC src=distance inst=2 gen=1 accepted=459 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=459 st_other=0 cb_samples=459 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=962 dropped=0 popped=962 len=0 high=1
+BQ ring=distance pushed=459 dropped=0 popped=459 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=460 sent=460 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=460 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=450 sent=450 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=450 arch=thread
+SAMPLAT src=light inst=3 gen=2 iv=21 why=stat first_rx_us=115064022808 last_rx_us=115065002810 n=50 neg=0 over=0 min_us=24 p50_us=31 p95_us=34 p99_us=34 max_us=34 sum_us=1502 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=21 hub_inst=1 part=1/1 b=20:5,21:1,22:11,23:20,24:13
+SRC src=light inst=3 gen=2 accepted=499 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=1012 st_other=0 cb_samples=1012 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=24 why=stat first_rx_us=115064022552 last_rx_us=115064972553 n=20 neg=0 over=0 min_us=28 p50_us=31 p95_us=43 p99_us=44 max_us=44 sum_us=653 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=24 hub_inst=1 part=1/1 b=22:4,23:7,24:6,25:1,26:1,27:1
+SRC src=distance inst=2 gen=1 accepted=479 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=479 st_other=0 cb_samples=479 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=1012 dropped=0 popped=1012 len=0 high=1
+BQ ring=distance pushed=479 dropped=0 popped=479 len=0 high=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=480 sent=480 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=480 arch=thread
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=500 arch=thread
+BEV ev=STOPPING why=duration t_ns=115066022219169
+SAMPLAT src=light inst=3 gen=2 iv=22 why=stat first_rx_us=115065022803 last_rx_us=115066002816 n=50 neg=0 over=0 min_us=25 p50_us=31 p95_us=34 p99_us=34 max_us=34 sum_us=1481 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=22 hub_inst=1 part=1/1 b=20:6,21:3,22:12,23:16,24:13
+SRC src=light inst=3 gen=2 accepted=549 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=1062 st_other=0 cb_samples=1062 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=25 why=stat first_rx_us=115065022558 last_rx_us=115065972557 n=20 neg=0 over=0 min_us=28 p50_us=31 p95_us=39 p99_us=41 max_us=41 sum_us=633 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=25 hub_inst=1 part=1/1 b=22:4,23:8,24:6,25:1,26:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=500 arch=thread
+SUMMARY role=distance origin=SIMULATED inst=2 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=500 exit=0 arch=thread
+SRC src=distance inst=2 gen=1 accepted=499 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=499 st_other=0 cb_samples=499 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=1063 dropped=0 popped=1062 len=1 high=1
+BQ ring=distance pushed=500 dropped=0 popped=499 len=1 high=1
+STAT role=light origin=SIMULATED inst=3 up=1 attempted=550 sent=550 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=550 arch=thread
+SUMMARY role=light origin=SIMULATED inst=3 up=1 attempted=550 sent=550 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 non_ok=0 next_seq=550 exit=0 arch=thread
+BEV ev=ABANDONED_RETURN src=light inst=1 t_ns=115066114678674
+SAMPLAT src=light inst=3 gen=2 iv=23 why=exit first_rx_us=115066023700 last_rx_us=115066023700 n=1 neg=0 over=0 min_us=916 p50_us=916 p95_us=916 p99_us=916 max_us=916 sum_us=916 parts=1 hub_inst=1
+SAMPLATB src=light inst=3 gen=2 iv=23 hub_inst=1 part=1/1 b=62:1
+SRC src=light inst=3 gen=2 accepted=550 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=1063 st_other=0 cb_samples=1063 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+SAMPLAT src=distance inst=2 gen=1 iv=26 why=exit first_rx_us=115066023700 last_rx_us=115066023700 n=1 neg=0 over=0 min_us=1173 p50_us=1173 p95_us=1173 p99_us=1173 max_us=1173 sum_us=1173 parts=1 hub_inst=1
+SAMPLATB src=distance inst=2 gen=1 iv=26 hub_inst=1 part=1/1 b=65:1
+SRC src=distance inst=2 gen=1 accepted=500 lost=0 unobs=0 dup=0 regr=0 ts_back=0 st_ok=500 st_other=0 cb_samples=500 check_fail=0 origin_bad=0 invalid=0 rejected_retired=0 hub_inst=1 arch=thread
+BQ ring=light pushed=1063 dropped=0 popped=1063 len=0 high=1
+BQ ring=distance pushed=500 dropped=0 popped=500 len=0 high=1
+BEV ev=STOP clean=1 joined=3 abandoned=1 join_timeouts=0 t_ns=115066114882339

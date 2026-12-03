@@ -59,9 +59,17 @@
  * closes the connection itself (c->open == false afterwards) and sends no
  * reply. The caller must drop the connection from its own bookkeeping.
  * EOF is reported as -EPIPE. A zero-length datagram also reads as 0 bytes on
- * SEQPACKET; it is told apart from EOF by poll (POLLHUP) and, if the peer is
- * still connected, consumed and counted as malformed (-EBADMSG). This library
- * never sends one.
+ * SEQPACKET; it is EOF only if poll shows POLLHUP/POLLERR AND SIOCINQ shows
+ * nothing queued (S10.2, DP-1). Otherwise it is consumed and counted as
+ * malformed (-EBADMSG) and any datagrams queued behind it stay readable. (A
+ * zero-length datagram that is the very last thing before the hangup is
+ * indistinguishable from EOF and reads as EOF; nothing valid is lost.) This
+ * library never sends one.
+ * ECONNRESET from recvmsg (the peer exited with our data unread) is recorded
+ * in c->reset and st.rx_resets and reading continues, because the peer's own
+ * datagrams may still be queued (S10.2, DP-2); the connection then ends with
+ * -EPIPE after the queue. -ECONNRESET is returned only if a second reset is
+ * reported within the same call.
  *
  * ---- Process rules ----
  * A server's socket path should be absolute: close unlinks by the stored path,
@@ -87,6 +95,7 @@
  *  rx_msgs       datagrams that decoded successfully
  *  rx_malformed  consumed datagrams rejected as truncated/trailing/-EBADMSG
  *  rx_oversized  consumed datagrams longer than OC_IPC_MAX_MSG
+ *  rx_resets     ECONNRESET reports seen by oc_ipc_recv (reading continued)
  *  tx_msgs       datagrams of any type accepted by the kernel
  *  tx_dropped    valid SAMPLEs NOT handed to the kernel (buffer full, peer
  *                gone, connection not open): exactly once per discarded sample */
@@ -94,6 +103,7 @@ struct oc_ipc_stats {
     uint64_t rx_msgs;
     uint64_t rx_malformed;
     uint64_t rx_oversized;
+    uint64_t rx_resets;           /* S10.2 (DP-2): ECONNRESET reports; reading continued */
     uint64_t tx_msgs;
     uint64_t tx_dropped;
 };
@@ -103,6 +113,8 @@ struct oc_ipc_conn {
     bool open;
     bool connecting;             /* client connect still in progress */
     struct oc_ipc_peer peer;     /* kernel-reported peer; valid once connected */
+    bool reset;                  /* S10.2: this connection saw ECONNRESET (the peer exited with
+                                  * our data unread); cleared when a connection is adopted */
     uint32_t sndbuf;             /* effective SO_SNDBUF */
     struct oc_ipc_stats st;
 };

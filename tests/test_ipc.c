@@ -1632,6 +1632,115 @@ static void test_fd_hygiene(void)
     rmrf(dir);
 }
 
+/* ---------- DP-1 / DP-2 (IMPLEMENTATION_NOTES section 10) ---------- */
+
+static void rc_accept_retry(struct pair *p)
+{
+    int rc = -EAGAIN;
+    for (int i = 0; i < 100 && rc == -EAGAIN; i++) {
+        rc = oc_ipc_server_accept(&p->srv, &p->hub);
+        if (rc == -EAGAIN)
+            ms_sleep(5);
+    }
+    CHECK_EQ(rc, 0);
+}
+
+/* DP-1: a zero-length datagram read while the peer has already hung up is
+ * not EOF if datagrams are still queued behind it: it is consumed and counted
+ * (-EBADMSG), the queued sample is delivered, and only then is EOF reported. */
+static void test_dp1_zero_length_before_queued_data(void)
+{
+    struct pair p;
+    if (!pair_open(&p))
+        return;
+    struct oc_ipc_msg m;
+    CHECK_EQ(send(p.cli.fd, "", 0, MSG_DONTWAIT | MSG_NOSIGNAL), 0);
+    struct oc_sample s = make_sample(1);
+    CHECK_EQ(oc_ipc_send_sample(&p.cli, &s), 0);
+    oc_ipc_conn_close(&p.cli);
+    CHECK_EQ(recv_wait(&p.hub, &m), -EBADMSG);
+    CHECK_EQ(p.hub.st.rx_malformed, 1);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), 0);
+    CHECK(m.type == OC_MSG_SAMPLE && m.u.sample.seq == 1);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EPIPE);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EPIPE);         /* EOF stays EOF */
+    CHECK(!p.hub.reset);
+    pair_close(&p);
+
+    /* two zero-length datagrams, then two samples: neither sample is lost */
+    if (!pair_open(&p))
+        return;
+    CHECK_EQ(send(p.cli.fd, "", 0, MSG_DONTWAIT | MSG_NOSIGNAL), 0);
+    CHECK_EQ(send(p.cli.fd, "", 0, MSG_DONTWAIT | MSG_NOSIGNAL), 0);
+    s = make_sample(2);
+    CHECK_EQ(oc_ipc_send_sample(&p.cli, &s), 0);
+    s = make_sample(3);
+    CHECK_EQ(oc_ipc_send_sample(&p.cli, &s), 0);
+    oc_ipc_conn_close(&p.cli);
+    CHECK_EQ(recv_wait(&p.hub, &m), -EBADMSG);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EBADMSG);
+    CHECK(oc_ipc_recv(&p.hub, &m) == 0 && m.u.sample.seq == 2);
+    CHECK(oc_ipc_recv(&p.hub, &m) == 0 && m.u.sample.seq == 3);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EPIPE);
+    pair_close(&p);
+
+    /* a zero-length datagram as the last thing before the hangup: EOF (nothing is lost) */
+    if (!pair_open(&p))
+        return;
+    CHECK_EQ(send(p.cli.fd, "", 0, MSG_DONTWAIT | MSG_NOSIGNAL), 0);
+    oc_ipc_conn_close(&p.cli);
+    int rc = recv_wait(&p.hub, &m);
+    if (rc == -EBADMSG)
+        rc = oc_ipc_recv(&p.hub, &m);
+    CHECK_EQ(rc, -EPIPE);
+    pair_close(&p);
+}
+
+/* DP-2: the peer exited with our datagram unread, so the first recvmsg fails
+ * with ECONNRESET although its own datagrams are still queued. The reset is
+ * recorded (conn.reset, st.rx_resets) and reading continues: every queued
+ * sample is delivered in order, then EOF. */
+static void test_dp2_reset_keeps_queued_data(void)
+{
+    struct pair p;
+    if (!pair_open(&p))
+        return;
+    struct oc_ipc_msg m;
+    struct oc_sample s = make_sample(99);
+    CHECK_EQ(oc_ipc_send_sample(&p.hub, &s), 0);         /* never read by the client */
+    for (uint32_t i = 7; i <= 9; i++) {
+        s = make_sample(i);
+        CHECK_EQ(oc_ipc_send_sample(&p.cli, &s), 0);
+    }
+    oc_ipc_conn_close(&p.cli);
+    for (uint32_t i = 7; i <= 9; i++) {
+        int rc = i == 7 ? recv_wait(&p.hub, &m) : oc_ipc_recv(&p.hub, &m);
+        CHECK_EQ(rc, 0);
+        CHECK(rc != 0 || (m.type == OC_MSG_SAMPLE && m.u.sample.seq == i));
+    }
+    CHECK(p.hub.reset && p.hub.st.rx_resets == 1);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EPIPE);
+    CHECK_EQ(oc_ipc_recv(&p.hub, &m), -EPIPE);
+    CHECK_EQ(p.hub.st.rx_resets, 1);                     /* recorded once */
+    pair_close(&p);
+
+    /* reset with nothing queued: EOF, still recorded as a reset */
+    if (!pair_open(&p))
+        return;
+    s = make_sample(98);
+    CHECK_EQ(oc_ipc_send_sample(&p.hub, &s), 0);
+    oc_ipc_conn_close(&p.cli);
+    CHECK_EQ(recv_wait(&p.hub, &m), -EPIPE);
+    CHECK(p.hub.reset && p.hub.st.rx_resets == 1);
+    /* the same object, next connection: the flag is per connection, the counter is not */
+    oc_ipc_conn_close(&p.hub);
+    oc_ipc_conn_close(&p.cli);
+    CHECK_EQ(oc_ipc_client_connect(&p.cli, p.path), 0);
+    rc_accept_retry(&p);
+    CHECK(p.hub.open && !p.hub.reset && p.hub.st.rx_resets == 1);
+    pair_close(&p);
+}
+
 int main(void)
 {
     RUN(test_init_contract);
@@ -1649,6 +1758,8 @@ int main(void)
     RUN(test_peer_disconnect_and_sigpipe);
     RUN(test_send_queue_bounded);
     RUN(test_fd_hygiene);
+    RUN(test_dp1_zero_length_before_queued_data);
+    RUN(test_dp2_reset_keeps_queued_data);
 
     if (failures != 0) {
         fprintf(stderr, "test_ipc: %d FAILURE(S)\n", failures);

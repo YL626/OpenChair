@@ -1,0 +1,26 @@
+{
+ "arch": "MP",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--input",
+  "sim",
+  "--runtime-dir",
+  "/tmp/ocb.a5oqoveu",
+  "--log-dir",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-5-baseline/compare/raw/hang_isolated/t2/MP/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "faults": [
+  [
+   10.279,
+   "light",
+   "hang"
+  ]
+ ],
+ "startup_mono_ns": 115015970539102,
+ "stop_mono_ns": 115040986120776,
+ "exit": 0
+}

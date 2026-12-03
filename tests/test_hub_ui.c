@@ -114,7 +114,17 @@ static bool g_hold_out;
 static char acc[1 << 16];
 static size_t len;
 
+/* S10.1: `pre` (may be NULL) is written to the key pipe BEFORE init: input
+ * that was pending when the UI started (e.g. typed while the previous hub
+ * was down). */
+static void rig_open_pre(uint8_t mode, const char *pre, size_t pre_n);
+
 static void rig_open(uint8_t mode)
+{
+    rig_open_pre(mode, nullptr, 0);
+}
+
+static void rig_open_pre(uint8_t mode, const char *pre, size_t pre_n)
 {
     memset(&R, 0, sizeof R);
     g_hold_out = false;
@@ -126,6 +136,10 @@ static void rig_open(uint8_t mode)
     R.out_r = po[0];
     R.out_w = po[1];
     CHECK(fcntl(R.out_r, F_SETFL, O_NONBLOCK) == 0);
+    if (pre != nullptr) {
+        CHECK(fcntl(R.in_r, F_SETPIPE_SZ, 1 << 16) >= 0);
+        CHECK(write(R.in_w, pre, pre_n) == (ssize_t)pre_n);
+    }
     R.t = 1000 * MS;
     size_t n;
     const struct oc_ctrl_def *reg = oc_ctrl_registry(&n);
@@ -409,6 +423,55 @@ static void test_results_exactly_once(void)
     rig_close();
 }
 
+/* S10.1: input pending when the UI starts is discarded before navigation is
+ * enabled; it never becomes a key, a command or a capture. */
+static void test_stale_input_discarded(void)
+{
+    rig_open_pre(OC_HUB_UI_CLI, "ueeee\nde", 8);
+    CHECK(R.u.st.stale_discarded == 8 && !R.u.st.discard_capped && !R.u.discarding);
+    CHECK(pass(false) == 0);
+    CHECK(pass(true) == 0);                        /* nothing left to read */
+    CHECK(R.u.st.keys == 0 && R.u.st.keys_ignored == 0);
+    CHECK(R.u.app.screen == OC_SCR_MAIN && R.u.app.list.cursor == 0 && shown("> Diagnose"));
+    CHECK(R.f.begins == 0 && R.f.reports == 0 && !R.u.app.attempt_active);
+    keys("d");                                     /* navigation works afterwards */
+    CHECK(R.u.st.keys == 1 && R.u.app.list.cursor == 1);
+    rig_close();
+}
+
+/* Bounded: more pending input than OC_HUB_UI_DISCARD_MAX does not delay init;
+ * the rest is discarded in later passes (nonblocking, bounded per pass) until
+ * the input reads empty, and only then are keys accepted. */
+static void test_stale_input_bounded(void)
+{
+    static char big[3 * OC_HUB_UI_DISCARD_MAX];
+    memset(big, 'e', sizeof big);
+    rig_open_pre(OC_HUB_UI_CLI, big, sizeof big);
+    CHECK(R.u.st.stale_discarded == OC_HUB_UI_DISCARD_MAX && R.u.st.discard_capped && R.u.discarding);
+    unsigned passes = 0;
+    while (R.u.discarding && passes < 64) {
+        CHECK(pass(passes % 2 == 0) == 0);         /* also without a readiness hint */
+        passes++;
+    }
+    CHECK(!R.u.discarding && passes > 1);          /* more than one pass: bounded per pass */
+    CHECK(R.u.st.stale_discarded == sizeof big);
+    CHECK(R.u.st.keys == 0 && R.f.begins == 0 && R.f.reports == 0 && R.u.app.screen == OC_SCR_MAIN);
+    keys("d");
+    CHECK(R.u.st.keys == 1 && R.u.app.list.cursor == 1);
+    rig_close();
+}
+
+/* EOF while discarding is not swallowed: the normal path reports it. */
+static void test_stale_input_then_eof(void)
+{
+    rig_open_pre(OC_HUB_UI_CLI, "eee", 3);
+    CHECK(R.u.st.stale_discarded == 3);
+    close(R.in_w);
+    R.in_w = -1;
+    CHECK(pass(true) == -ENODATA && R.u.st.in_eof && R.u.st.keys == 0);
+    rig_close();
+}
+
 int main(void)
 {
     signal(SIGPIPE, SIG_IGN);                      /* EPIPE as an error, as in the hub */
@@ -420,6 +483,9 @@ int main(void)
     RUN(test_cancel_identity);
     RUN(test_begin_failure);
     RUN(test_results_exactly_once);
+    RUN(test_stale_input_discarded);
+    RUN(test_stale_input_bounded);
+    RUN(test_stale_input_then_eof);
     if (failures != 0) {
         fprintf(stderr, "test_hub_ui: %d failure(s) [SIMULATED, host-only]\n", failures);
         return 1;

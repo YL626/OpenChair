@@ -1,0 +1,4 @@
+O2 ok src/oc_role.c
+O2 ok src/oc_role_hub.c
+O2 ok src/oc_role_supervisor.c
+O2 ok src/oc_hub_ui.c

@@ -1,0 +1,11 @@
+rm -f build/valgrind-sup-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 6 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --trace-children-skip='*/test_supervisor' --log-file=build/valgrind-sup-%p.log \
+	./build/plain/test_supervisor
+== e_sui_store_ui_recovery
+== e_sui_store_kill_pending
+== e_sui_endpoint_missing
+== e_sui_display_full_then_gone
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+memcheck-supervisor: no errors; logs in build/valgrind-sup-*.log

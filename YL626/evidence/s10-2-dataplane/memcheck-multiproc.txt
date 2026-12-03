@@ -1,0 +1,48 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_backoff.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_backoff
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_role_args.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_role_args
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_reader_backend.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_reader_backend
+test_backoff: all passed
+test_role_args: all passed
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+rm -f build/valgrind-mp-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 4 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --child-silent-after-fork=no --log-file=build/valgrind-mp-%p.log \
+	./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=8 valgrind=1 dir=/tmp/oc-s3c-AdgpOu
+  T1 elapsed=1906 ms connect_attempts=4 attempted=301 unsent_disc=301
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=428939 light=428925 distance=428946 (harness=428924)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=284 lost=0 unobs=621 | distance accepted=105 (st_other=10) lost=0
+  T3 fd counts hub=14 light=12 distance=12
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=1023 sent=347 bp_drop=55 overruns=5
+  T4 after SIGCONT: hub light lost 0 -> 56
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 200 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 428925, inst 7; reader attempted 1043->1104 unsent_disc 621->641; hub last_seq 1042->1103 lost 56->76 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=199 frozen; light accepted 427 -> 528; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=528 attempted=1225 (bp_drop=56 unsent_disc=641) | hub accepted=528 lost=76 unobs=621
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 26921 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+memcheck-multiproc: no errors; logs in build/valgrind-mp-*.log

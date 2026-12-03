@@ -4,10 +4,12 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/sockios.h>   /* SIOCINQ */
 #include <limits.h>
 #include <poll.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
@@ -21,7 +23,7 @@ static int mono_now(uint64_t *out)
 {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-        return -errno;
+        return errno != 0 ? -errno : -EIO;   /* never 0: *out is not set on failure */
     *out = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
     return 0;
 }
@@ -150,6 +152,7 @@ static void adopt(struct oc_ipc_conn *c, int fd, bool connecting, const struct o
     /* counters are kept: they belong to the object, not to one connection */
     c->fd = fd;
     c->open = true;
+    c->reset = false;                /* per connection (S10.2) */
     c->connecting = connecting;
     c->sndbuf = sndbuf;
     c->peer = peer != nullptr ? *peer : (struct oc_ipc_peer){0};
@@ -484,25 +487,43 @@ int oc_ipc_recv(struct oc_ipc_conn *c, struct oc_ipc_msg *out)
     struct iovec iov = {.iov_base = buf, .iov_len = sizeof buf};
     struct msghdr mh = {.msg_iov = &iov, .msg_iovlen = 1};
     ssize_t n;
-    do {
+    bool reset_retried = false;
+    for (;;) {
         mh.msg_flags = 0;
         /* MSG_TRUNC: the return value is the datagram's real length even when
          * it is larger than the buffer; the excess is discarded. */
         n = recvmsg(c->fd, &mh, MSG_DONTWAIT | MSG_TRUNC);
-    } while (n < 0 && errno == EINTR);
-    if (n < 0)
+        if (n >= 0)
+            break;
+        if (errno == EINTR)
+            continue;
+        if (errno == ECONNRESET && !reset_retried) {
+            /* DP-2: the peer exited with our data unread. Its own datagrams
+             * may still be queued; the error is cleared by this report, so
+             * record it and keep reading (once per call). */
+            c->reset = true;
+            c->st.rx_resets++;
+            reset_retried = true;
+            continue;
+        }
         return (errno == EAGAIN || errno == EWOULDBLOCK) ? -EAGAIN : -errno;
+    }
     if (n == 0) {
         /* EOF, or a zero-length datagram from a misbehaving peer: on SEQPACKET
-         * both read as 0. Only a hung-up socket is EOF. */
+         * both read as 0. DP-1: EOF only if the peer hung up AND nothing is
+         * queued (SIOCINQ counts every queued byte on SEQPACKET), else the
+         * zero-length datagram is consumed and the queued data stays readable. */
         struct pollfd hp = {.fd = c->fd, .events = POLLIN};
         int pr;
         do {
             pr = poll(&hp, 1, 0);
         } while (pr < 0 && errno == EINTR);
-        if (pr > 0 && (hp.revents & (POLLHUP | POLLERR)) != 0)
-            return -EPIPE;
-        c->st.rx_malformed++;      /* consumed; the connection is still up */
+        if (pr > 0 && (hp.revents & (POLLHUP | POLLERR)) != 0) {
+            int inq = 0;
+            if (ioctl(c->fd, SIOCINQ, &inq) != 0 || inq == 0)
+                return -EPIPE;     /* nothing left (or cannot tell: the peer is gone) */
+        }
+        c->st.rx_malformed++;      /* consumed; queued data (if any) is still readable */
         return -EBADMSG;
     }
 

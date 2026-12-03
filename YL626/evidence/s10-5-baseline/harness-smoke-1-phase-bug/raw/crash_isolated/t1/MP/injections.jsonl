@@ -1,0 +1,1 @@
+{"type": "injection", "id": "f1", "kind": "crash", "comp": "light", "origin": "SIMULATED", "root_pid": 535662, "via": "pidfd", "pid": 535666, "starttime": 11444345, "inst": 1, "signal": "SIGKILL", "mono_ns": 114449511186337, "ok": true, "after_mono_ns": 114449511197448}

@@ -1,0 +1,666 @@
+STORE_RECOVER dir=/tmp/ocs.849g4wde/store trace_kept=0 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=0 ev_kept=0 ev_torn=0 ev_next_seq=0
+DIAGHIST rc=0 shown=0 valid=0 invalid=0 records=0 cached=0 scan_us=9
+READY role=hub origin=SIMULATED pid=478036 socket=/tmp/ocs.849g4wde/rt/hub.sock authz=SUPERVISOR session=9268fb72bb6c4f2d inst=3
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT ev=AUTHORIZE src=light inst=1 auth_seq=1 result=APPLIED ack_send=0
+EVENT ev=AUTHORIZE src=distance inst=2 auth_seq=2 result=APPLIED ack_send=0
+EVENT ev=SOURCE_UP src=light inst=1 gen=1 reconnect=0 reset=0
+EVENT role=light origin=SIMULATED inst=1 ev=connected
+READY role=light origin=SIMULATED pid=478037 inst=1 session=9268fb72bb6c4f2d
+EVENT ev=SOURCE_UP src=distance inst=2 gen=1 reconnect=0 reset=0
+EVENT ev=DEGRADED_CHANGED degraded=0
+EVENT role=distance origin=SIMULATED inst=2 ev=connected
+READY role=distance origin=SIMULATED pid=478038 inst=2 session=9268fb72bb6c4f2d
+STARTUP_COMPLETE role=supervisor pid=478033 session=9268fb72bb6c4f2d origin=SIMULATED hub_inst=3 light_inst=1 distance_inst=2 hub_pid=478036 light_pid=478037 distance_pid=478038
+STAT role=hub origin=SIMULATED degraded=0 iter=83 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=70 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=49 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=48 st_ok=49 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=49 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=19 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=18 st_ok=19 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=19 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=1 why=period first_rx_us=108787957500 last_rx_us=108788917660 n=49 neg=0 over=0 min_us=21 p50_us=43 p95_us=51 p99_us=80 max_us=80 sum_us=2019 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=1 hub_inst=3 part=1/1 b=18:1,24:2,25:21,26:12,27:6,28:5,29:1,34:1
+SAMPLAT src=distance inst=2 gen=1 iv=1 why=period first_rx_us=108787987845 last_rx_us=108788888041 n=19 neg=0 over=0 min_us=37 p50_us=43 p95_us=68 p99_us=68 max_us=68 sum_us=831 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=1 hub_inst=3 part=1/1 b=25:7,26:5,27:2,28:4,32:1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=50 sent=50 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=50 log_dropped=0
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=20 sent=20 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=20 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=165 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=140 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=99 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=98 st_ok=99 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=99 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=39 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=38 st_ok=39 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=39 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=2 why=period first_rx_us=108788937773 last_rx_us=108789917879 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=53 p99_us=53 max_us=53 sum_us=2053 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=2 hub_inst=3 part=1/1 b=24:2,25:14,26:28,27:3,29:3
+SAMPLAT src=distance inst=2 gen=1 iv=2 why=period first_rx_us=108788938127 last_rx_us=108789888177 n=20 neg=0 over=0 min_us=34 p50_us=43 p95_us=51 p99_us=57 max_us=57 sum_us=833 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=2 hub_inst=3 part=1/1 b=24:1,25:6,26:7,27:4,28:1,30:1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=100 log_dropped=0
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=40 sent=40 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=40 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=246 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=210 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=149 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=148 st_ok=149 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=149 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=59 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=58 st_ok=59 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=59 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=3 why=period first_rx_us=108789937975 last_rx_us=108790918024 n=50 neg=0 over=0 min_us=29 p50_us=43 p95_us=47 p99_us=56 max_us=56 sum_us=2006 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=3 hub_inst=3 part=1/1 b=22:1,24:1,25:19,26:25,27:3,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=3 why=period first_rx_us=108789938261 last_rx_us=108790888197 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=43 p99_us=47 max_us=47 sum_us=780 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=3 hub_inst=3 part=1/1 b=24:1,25:10,26:8,27:1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=150 sent=150 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=150 log_dropped=0
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=60 sent=60 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=60 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=327 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=280 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=199 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=198 st_ok=199 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=199 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=79 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=78 st_ok=79 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=79 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=4 why=period first_rx_us=108790938120 last_rx_us=108791918181 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=51 p99_us=56 max_us=56 sum_us=2069 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=4 hub_inst=3 part=1/1 b=25:16,26:26,27:5,28:1,29:1,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=4 why=period first_rx_us=108790938298 last_rx_us=108791888347 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=45 p99_us=45 max_us=45 sum_us=779 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=4 hub_inst=3 part=1/1 b=24:4,25:6,26:8,27:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=80 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=200 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=409 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=351 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=250 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=249 st_ok=250 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=250 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=99 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=98 st_ok=99 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=99 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=5 why=period first_rx_us=108791938438 last_rx_us=108792937374 n=51 neg=0 over=0 min_us=36 p50_us=43 p95_us=71 p99_us=71 max_us=71 sum_us=2309 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=5 hub_inst=3 part=1/1 b=25:6,26:20,27:14,28:5,29:2,31:1,32:3
+SAMPLAT src=distance inst=2 gen=1 iv=5 why=period first_rx_us=108791938440 last_rx_us=108792888641 n=20 neg=0 over=0 min_us=8 p50_us=43 p95_us=55 p99_us=74 max_us=74 sum_us=842 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=5 hub_inst=3 part=1/1 b=8:1,24:3,25:3,26:4,27:4,28:3,29:1,33:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=100 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=250 sent=250 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=250 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=489 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=421 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=300 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=299 st_ok=300 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=300 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=119 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=118 st_ok=119 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=119 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=6 why=period first_rx_us=108792957589 last_rx_us=108793937845 n=50 neg=0 over=0 min_us=31 p50_us=43 p95_us=71 p99_us=99 max_us=99 sum_us=2137 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=6 hub_inst=3 part=1/1 b=23:1,24:1,25:17,26:17,27:10,28:1,32:2,36:1
+SAMPLAT src=distance inst=2 gen=1 iv=6 why=period first_rx_us=108792937735 last_rx_us=108793887850 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=47 p99_us=47 max_us=47 sum_us=792 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=6 hub_inst=3 part=1/1 b=24:2,25:9,26:6,27:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=120 sent=120 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=120 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=300 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=571 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=491 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=349 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=348 st_ok=349 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=349 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=140 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=139 st_ok=140 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=140 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=7 why=period first_rx_us=108793958061 last_rx_us=108794918214 n=49 neg=0 over=0 min_us=35 p50_us=43 p95_us=51 p99_us=58 max_us=58 sum_us=2030 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=7 hub_inst=3 part=1/1 b=24:3,25:11,26:27,27:4,28:2,29:1,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=7 why=period first_rx_us=108793937946 last_rx_us=108794938155 n=21 neg=0 over=0 min_us=32 p50_us=43 p95_us=43 p99_us=45 max_us=45 sum_us=810 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=7 hub_inst=3 part=1/1 b=24:4,25:6,26:10,27:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=140 sent=140 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=140 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=350 sent=350 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=350 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=653 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=562 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=400 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=399 st_ok=400 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=400 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=160 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=159 st_ok=160 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=160 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=8 why=period first_rx_us=108794938304 last_rx_us=108795937532 n=51 neg=0 over=0 min_us=32 p50_us=43 p95_us=47 p99_us=60 max_us=60 sum_us=2086 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=8 hub_inst=3 part=1/1 b=24:1,25:13,26:31,27:5,31:1
+SAMPLAT src=distance inst=2 gen=1 iv=8 why=period first_rx_us=108794988374 last_rx_us=108795938345 n=20 neg=0 over=0 min_us=36 p50_us=43 p95_us=55 p99_us=55 max_us=55 sum_us=817 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=8 hub_inst=3 part=1/1 b=25:9,26:8,27:1,29:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=160 sent=160 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=160 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=400 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=735 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=632 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=450 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=449 st_ok=450 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=450 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=180 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=179 st_ok=180 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=180 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=9 why=period first_rx_us=108795957750 last_rx_us=108796937786 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=47 p99_us=55 max_us=55 sum_us=2046 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=9 hub_inst=3 part=1/1 b=24:1,25:11,26:34,27:3,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=9 why=period first_rx_us=108795988561 last_rx_us=108796938563 n=20 neg=0 over=0 min_us=32 p50_us=43 p95_us=47 p99_us=52 max_us=52 sum_us=798 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=9 hub_inst=3 part=1/1 b=24:1,25:8,26:9,27:1,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=180 sent=180 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=180 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=450 sent=450 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=450 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=816 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=702 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=500 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=499 st_ok=500 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=500 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=200 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=199 st_ok=200 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=200 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=10 why=period first_rx_us=108796957993 last_rx_us=108797938123 n=50 neg=0 over=0 min_us=13 p50_us=43 p95_us=47 p99_us=51 max_us=51 sum_us=1956 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=10 hub_inst=3 part=1/1 b=13:1,20:1,24:1,25:20,26:23,27:3,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=10 why=period first_rx_us=108796987775 last_rx_us=108797938697 n=20 neg=0 over=0 min_us=35 p50_us=39 p95_us=63 p99_us=66 max_us=66 sum_us=818 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=10 hub_inst=3 part=1/1 b=24:2,25:8,26:8,31:1,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=200 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=500 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=898 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=772 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=550 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=549 st_ok=550 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=550 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=220 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=219 st_ok=220 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=220 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=11 why=period first_rx_us=108797958341 last_rx_us=108798937522 n=50 neg=0 over=0 min_us=31 p50_us=43 p95_us=63 p99_us=73 max_us=73 sum_us=2162 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=11 hub_inst=3 part=1/1 b=23:1,24:2,25:9,26:27,27:5,28:1,30:2,31:1,32:1,33:1
+SAMPLAT src=distance inst=2 gen=1 iv=11 why=period first_rx_us=108797987920 last_rx_us=108798937904 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=51 p99_us=237 max_us=237 sum_us=982 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=11 hub_inst=3 part=1/1 b=23:1,24:4,25:5,26:7,28:2,46:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=220 sent=220 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=220 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=550 sent=550 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=550 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=980 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=842 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=600 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=599 st_ok=600 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=600 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=240 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=239 st_ok=240 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=240 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=12 why=period first_rx_us=108798957737 last_rx_us=108799937888 n=50 neg=0 over=0 min_us=32 p50_us=43 p95_us=47 p99_us=49 max_us=49 sum_us=2040 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=12 hub_inst=3 part=1/1 b=24:1,25:8,26:36,27:4,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=12 why=period first_rx_us=108798988116 last_rx_us=108799938554 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=45 p99_us=45 max_us=45 sum_us=773 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=12 hub_inst=3 part=1/1 b=24:7,25:3,26:7,27:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=240 sent=240 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=240 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=600 sent=600 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=600 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1063 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=912 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=650 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=649 st_ok=650 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=650 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=260 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=259 st_ok=260 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=260 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=13 why=period first_rx_us=108799958132 last_rx_us=108800938315 n=50 neg=0 over=0 min_us=32 p50_us=43 p95_us=55 p99_us=64 max_us=64 sum_us=2090 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=13 hub_inst=3 part=1/1 b=24:1,25:10,26:32,27:3,28:1,29:1,32:2
+SAMPLAT src=distance inst=2 gen=1 iv=13 why=period first_rx_us=108799987806 last_rx_us=108800937910 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=55 p99_us=60 max_us=60 sum_us=833 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=13 hub_inst=3 part=1/1 b=24:5,25:5,26:4,27:2,29:3,31:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=260 sent=260 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=260 log_dropped=0
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=650 sent=650 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=650 log_dropped=0
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=280 sent=280 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=280 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1146 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=982 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=700 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=699 st_ok=700 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=700 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=280 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=279 st_ok=280 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=280 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=14 why=period first_rx_us=108800957522 last_rx_us=108801937985 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=447 max_us=447 sum_us=2444 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=14 hub_inst=3 part=1/1 b=25:13,26:32,27:3,29:1,53:1
+SAMPLAT src=distance inst=2 gen=1 iv=14 why=period first_rx_us=108800988149 last_rx_us=108801938236 n=20 neg=0 over=0 min_us=35 p50_us=39 p95_us=43 p99_us=45 max_us=45 sum_us=787 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=14 hub_inst=3 part=1/1 b=24:1,25:10,26:8,27:1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=700 sent=700 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=700 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1229 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1052 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=1 gen=1 accepted=750 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=749 st_ok=750 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=750 check_fail=0 origin_bad=0 hub_inst=3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=300 log_dropped=0
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=300 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=299 st_ok=300 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=300 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=15 why=period first_rx_us=108801958204 last_rx_us=108802938172 n=50 neg=0 over=0 min_us=33 p50_us=43 p95_us=47 p99_us=58 max_us=58 sum_us=2036 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=15 hub_inst=3 part=1/1 b=24:2,25:13,26:30,27:3,29:1,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=15 why=period first_rx_us=108801988449 last_rx_us=108802938509 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=43 p99_us=44 max_us=44 sum_us=786 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=15 hub_inst=3 part=1/1 b=24:2,25:8,26:9,27:1
+STAT role=light origin=SIMULATED inst=1 up=1 attempted=750 sent=750 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=750 log_dropped=0
+EVENT ev=SOURCE_DOWN src=light inst=1 gen=1 reason=EOF
+EVENT ev=DEGRADED_CHANGED degraded=1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=320 sent=320 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=320 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=1 iter=1275 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1085 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=1 gen=1 accepted=763 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=762 st_ok=763 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=763 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=320 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=319 st_ok=320 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=320 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=1 gen=1 iv=16 why=period first_rx_us=108802957383 last_rx_us=108803197644 n=13 neg=0 over=0 min_us=33 p50_us=43 p95_us=55 p99_us=55 max_us=55 sum_us=520 parts=1 hub_inst=3
+SAMPLATB src=light inst=1 gen=1 iv=16 hub_inst=3 part=1/1 b=24:2,25:4,26:5,27:1,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=16 why=period first_rx_us=108802987758 last_rx_us=108803938677 n=20 neg=0 over=0 min_us=10 p50_us=43 p95_us=45 p99_us=45 max_us=45 sum_us=803 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=16 hub_inst=3 part=1/1 b=10:1,25:4,26:9,27:6
+EVENT ev=AUTHORIZE src=light inst=4 auth_seq=3 result=APPLIED ack_send=0
+EVENT ev=SOURCE_UP src=light inst=4 gen=2 reconnect=0 reset=1
+EVENT role=light origin=SIMULATED inst=4 ev=connected
+EVENT ev=DEGRADED_CHANGED degraded=0
+READY role=light origin=SIMULATED pid=478118 inst=4 session=9268fb72bb6c4f2d
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=340 sent=340 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=340 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1346 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1142 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=36 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=35 st_ok=36 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=799 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=340 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=339 st_ok=340 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=340 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=17 why=period first_rx_us=108804236341 last_rx_us=108804937081 n=36 neg=0 over=0 min_us=35 p50_us=43 p95_us=50 p99_us=50 max_us=50 sum_us=1483 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=17 hub_inst=3 part=1/1 b=24:1,25:7,26:22,27:4,28:2
+SAMPLAT src=distance inst=2 gen=1 iv=17 why=period first_rx_us=108803987883 last_rx_us=108804937872 n=20 neg=0 over=0 min_us=32 p50_us=43 p95_us=47 p99_us=54 max_us=54 sum_us=796 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=17 hub_inst=3 part=1/1 b=24:3,25:5,26:9,27:2,29:1
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=50 sent=50 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=50 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1428 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1212 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=86 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=85 st_ok=86 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=849 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=360 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=359 st_ok=360 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=360 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=18 why=period first_rx_us=108804957183 last_rx_us=108805936767 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=51 p99_us=591 max_us=591 sum_us=2632 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=18 hub_inst=3 part=1/1 b=25:8,26:34,27:3,28:3,30:1,57:1
+SAMPLAT src=distance inst=2 gen=1 iv=18 why=period first_rx_us=108804988068 last_rx_us=108805937996 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=43 p99_us=43 max_us=43 sum_us=776 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=18 hub_inst=3 part=1/1 b=24:2,25:11,26:7
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=360 sent=360 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=360 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=100 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1509 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1282 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=136 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=135 st_ok=136 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=899 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=380 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=379 st_ok=380 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=380 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=19 why=period first_rx_us=108805956865 last_rx_us=108806936516 n=50 neg=0 over=0 min_us=18 p50_us=43 p95_us=51 p99_us=526 max_us=526 sum_us=2546 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=19 hub_inst=3 part=1/1 b=17:1,24:1,25:4,26:36,27:5,28:1,30:1,56:1
+SAMPLAT src=distance inst=2 gen=1 iv=19 why=period first_rx_us=108805988220 last_rx_us=108806938249 n=20 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=52 max_us=52 sum_us=814 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=19 hub_inst=3 part=1/1 b=25:9,26:7,27:3,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=380 sent=380 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=380 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=150 sent=150 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=150 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1590 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1352 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=186 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=185 st_ok=186 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=949 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=400 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=399 st_ok=400 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=400 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=20 why=period first_rx_us=108806956645 last_rx_us=108807936958 n=50 neg=0 over=0 min_us=12 p50_us=43 p95_us=59 p99_us=69 max_us=69 sum_us=2171 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=20 hub_inst=3 part=1/1 b=12:1,25:6,26:26,27:9,28:1,29:4,30:2,32:1
+SAMPLAT src=distance inst=2 gen=1 iv=20 why=period first_rx_us=108806988481 last_rx_us=108807938426 n=20 neg=0 over=0 min_us=31 p50_us=43 p95_us=47 p99_us=47 max_us=47 sum_us=787 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=20 hub_inst=3 part=1/1 b=23:1,24:3,25:4,26:8,27:4
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=400 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=200 sent=200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=200 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1672 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1422 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=236 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=235 st_ok=236 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=999 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=420 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=419 st_ok=420 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=420 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=21 why=period first_rx_us=108807957069 last_rx_us=108808936315 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=55 p99_us=59 max_us=59 sum_us=2086 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=21 hub_inst=3 part=1/1 b=25:12,26:28,27:6,29:3,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=21 why=period first_rx_us=108807988654 last_rx_us=108808938598 n=20 neg=0 over=0 min_us=21 p50_us=39 p95_us=43 p99_us=43 max_us=43 sum_us=745 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=21 hub_inst=3 part=1/1 b=18:1,24:4,25:9,26:6
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=420 sent=420 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=420 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=250 sent=250 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=250 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1754 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1492 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=286 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=285 st_ok=286 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1049 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=440 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=439 st_ok=440 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=440 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=22 why=period first_rx_us=108808956421 last_rx_us=108809937012 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=51 p99_us=54 max_us=54 sum_us=2071 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=22 hub_inst=3 part=1/1 b=25:5,26:39,27:2,28:3,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=22 why=period first_rx_us=108808987805 last_rx_us=108809937815 n=20 neg=0 over=0 min_us=36 p50_us=39 p95_us=51 p99_us=55 max_us=55 sum_us=812 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=22 hub_inst=3 part=1/1 b=25:10,26:7,27:1,28:1,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=440 sent=440 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=440 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=300 sent=300 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=300 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1832 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1562 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=336 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=335 st_ok=336 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1099 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=460 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=459 st_ok=460 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=460 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=23 why=period first_rx_us=108809957132 last_rx_us=108810936505 n=50 neg=0 over=0 min_us=27 p50_us=43 p95_us=47 p99_us=57 max_us=57 sum_us=2042 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=23 hub_inst=3 part=1/1 b=21:1,25:8,26:38,27:1,28:1,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=23 why=period first_rx_us=108809988067 last_rx_us=108810938052 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=47 p99_us=70 max_us=70 sum_us=811 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=23 hub_inst=3 part=1/1 b=24:3,25:7,26:8,27:1,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=460 sent=460 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=460 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=350 sent=350 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=350 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1912 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1632 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=386 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=385 st_ok=386 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1149 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=480 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=479 st_ok=480 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=480 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=24 why=period first_rx_us=108810956575 last_rx_us=108811937251 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=47 p99_us=412 max_us=412 sum_us=2457 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=24 hub_inst=3 part=1/1 b=25:8,26:34,27:6,33:1,52:1
+SAMPLAT src=distance inst=2 gen=1 iv=24 why=period first_rx_us=108810988291 last_rx_us=108811938615 n=20 neg=0 over=0 min_us=37 p50_us=43 p95_us=43 p99_us=51 max_us=51 sum_us=803 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=24 hub_inst=3 part=1/1 b=25:9,26:10,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=480 sent=480 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=480 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=400 sent=400 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=400 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1994 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1702 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=436 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=435 st_ok=436 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1199 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=500 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=499 st_ok=500 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=500 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=25 why=period first_rx_us=108811956979 last_rx_us=108812936587 n=50 neg=0 over=0 min_us=33 p50_us=43 p95_us=59 p99_us=189 max_us=189 sum_us=2272 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=25 hub_inst=3 part=1/1 b=24:1,25:6,26:33,27:3,28:2,29:2,30:1,31:1,43:1
+SAMPLAT src=distance inst=2 gen=1 iv=25 why=period first_rx_us=108811987832 last_rx_us=108812937858 n=20 neg=0 over=0 min_us=36 p50_us=39 p95_us=47 p99_us=50 max_us=50 sum_us=797 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=25 hub_inst=3 part=1/1 b=25:12,26:4,27:3,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=500 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=450 sent=450 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=450 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2075 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1772 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=486 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=485 st_ok=486 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1249 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=520 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=519 st_ok=520 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=520 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=26 why=period first_rx_us=108812956685 last_rx_us=108813936783 n=50 neg=0 over=0 min_us=28 p50_us=43 p95_us=47 p99_us=61 max_us=61 sum_us=2059 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=26 hub_inst=3 part=1/1 b=22:1,25:11,26:32,27:4,30:1,31:1
+SAMPLAT src=distance inst=2 gen=1 iv=26 why=period first_rx_us=108812988090 last_rx_us=108813938163 n=20 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=69 max_us=69 sum_us=836 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=26 hub_inst=3 part=1/1 b=25:8,26:7,27:4,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=520 sent=520 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=520 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=500 sent=500 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=500 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2157 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1842 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=536 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=535 st_ok=536 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1299 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=540 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=539 st_ok=540 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=540 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=27 why=period first_rx_us=108813956884 last_rx_us=108814937166 n=50 neg=0 over=0 min_us=38 p50_us=43 p95_us=51 p99_us=61 max_us=61 sum_us=2082 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=27 hub_inst=3 part=1/1 b=25:8,26:36,27:2,28:3,31:1
+SAMPLAT src=distance inst=2 gen=1 iv=27 why=period first_rx_us=108813988376 last_rx_us=108814938352 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=51 p99_us=58 max_us=58 sum_us=791 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=27 hub_inst=3 part=1/1 b=24:4,25:7,26:7,28:1,30:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=540 sent=540 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=540 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=550 sent=550 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=550 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2240 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1912 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=586 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=585 st_ok=586 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1349 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=560 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=559 st_ok=560 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=560 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=28 why=period first_rx_us=108814956259 last_rx_us=108815936414 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=55 p99_us=317 max_us=317 sum_us=2369 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=28 hub_inst=3 part=1/1 b=25:7,26:35,27:4,28:1,29:1,30:1,49:1
+SAMPLAT src=distance inst=2 gen=1 iv=28 why=period first_rx_us=108814988574 last_rx_us=108815938458 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=46 p99_us=46 max_us=46 sum_us=771 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=28 hub_inst=3 part=1/1 b=24:5,25:6,26:6,27:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=560 sent=560 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=560 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=600 sent=600 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=600 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2323 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=1982 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=636 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=635 st_ok=636 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1399 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=580 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=579 st_ok=580 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=580 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=29 why=period first_rx_us=108815956491 last_rx_us=108816936716 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=55 p99_us=64 max_us=64 sum_us=2081 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=29 hub_inst=3 part=1/1 b=25:11,26:35,27:1,29:1,31:1,32:1
+SAMPLAT src=distance inst=2 gen=1 iv=29 why=period first_rx_us=108815988684 last_rx_us=108816938610 n=20 neg=0 over=0 min_us=30 p50_us=43 p95_us=46 p99_us=46 max_us=46 sum_us=780 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=29 hub_inst=3 part=1/1 b=23:2,24:2,25:5,26:8,27:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=580 sent=580 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=580 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=650 sent=650 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=650 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2406 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2052 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=686 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=685 st_ok=686 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1449 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=600 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=599 st_ok=600 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=600 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=30 why=period first_rx_us=108816956803 last_rx_us=108817937079 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=55 p99_us=59 max_us=59 sum_us=2111 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=30 hub_inst=3 part=1/1 b=25:12,26:26,27:8,28:1,29:2,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=30 why=period first_rx_us=108816987841 last_rx_us=108817937801 n=20 neg=0 over=0 min_us=31 p50_us=43 p95_us=47 p99_us=52 max_us=52 sum_us=793 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=30 hub_inst=3 part=1/1 b=23:1,24:4,25:4,26:6,27:4,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=600 sent=600 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=600 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=700 sent=700 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=700 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2488 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2122 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=736 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=735 st_ok=736 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1499 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=620 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=619 st_ok=620 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=620 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=31 why=period first_rx_us=108817957166 last_rx_us=108818936399 n=50 neg=0 over=0 min_us=10 p50_us=43 p95_us=55 p99_us=123 max_us=123 sum_us=2148 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=31 hub_inst=3 part=1/1 b=10:1,22:1,25:10,26:25,27:7,28:1,29:3,30:1,39:1
+SAMPLAT src=distance inst=2 gen=1 iv=31 why=period first_rx_us=108817988016 last_rx_us=108818938056 n=20 neg=0 over=0 min_us=35 p50_us=43 p95_us=55 p99_us=71 max_us=71 sum_us=862 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=31 hub_inst=3 part=1/1 b=24:1,25:8,26:4,27:3,28:2,29:1,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=620 sent=620 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=620 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=750 sent=750 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=750 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2570 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2192 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=786 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=785 st_ok=786 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1549 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=640 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=639 st_ok=640 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=640 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=32 why=period first_rx_us=108818956515 last_rx_us=108819936925 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=51 p99_us=105 max_us=105 sum_us=2171 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=32 hub_inst=3 part=1/1 b=25:11,26:24,27:10,28:3,31:1,37:1
+SAMPLAT src=distance inst=2 gen=1 iv=32 why=period first_rx_us=108818988286 last_rx_us=108819938289 n=20 neg=0 over=0 min_us=36 p50_us=39 p95_us=47 p99_us=50 max_us=50 sum_us=803 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=32 hub_inst=3 part=1/1 b=25:11,26:7,27:1,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=640 sent=640 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=640 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=800 sent=800 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=800 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2652 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2262 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=836 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=835 st_ok=836 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1599 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=660 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=659 st_ok=660 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=660 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=33 why=period first_rx_us=108819957038 last_rx_us=108820936456 n=50 neg=0 over=0 min_us=36 p50_us=47 p95_us=55 p99_us=71 max_us=71 sum_us=2267 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=33 hub_inst=3 part=1/1 b=25:6,26:18,27:11,28:9,29:4,32:2
+SAMPLAT src=distance inst=2 gen=1 iv=33 why=period first_rx_us=108819988527 last_rx_us=108820938598 n=20 neg=0 over=0 min_us=36 p50_us=43 p95_us=63 p99_us=75 max_us=75 sum_us=889 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=33 hub_inst=3 part=1/1 b=25:5,26:5,27:8,31:1,33:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=660 sent=660 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=660 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=850 sent=850 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=850 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2734 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2332 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=886 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=885 st_ok=886 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1649 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=680 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=679 st_ok=680 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=680 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=34 why=period first_rx_us=108820956545 last_rx_us=108821936765 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=47 p99_us=62 max_us=62 sum_us=2056 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=34 hub_inst=3 part=1/1 b=24:1,25:15,26:24,27:9,31:1
+SAMPLAT src=distance inst=2 gen=1 iv=34 why=period first_rx_us=108820987819 last_rx_us=108821937820 n=20 neg=0 over=0 min_us=34 p50_us=43 p95_us=55 p99_us=56 max_us=56 sum_us=834 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=34 hub_inst=3 part=1/1 b=24:2,25:6,26:7,27:1,28:2,29:1,30:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=680 sent=680 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=680 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=900 sent=900 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=900 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2814 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2402 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=936 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=935 st_ok=936 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1699 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=700 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=699 st_ok=700 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=700 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=35 why=period first_rx_us=108821956858 last_rx_us=108822937167 n=50 neg=0 over=0 min_us=18 p50_us=43 p95_us=51 p99_us=58 max_us=58 sum_us=2064 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=35 hub_inst=3 part=1/1 b=17:2,23:1,25:11,26:24,27:7,28:3,29:1,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=35 why=period first_rx_us=108821988102 last_rx_us=108822938013 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=51 p99_us=62 max_us=62 sum_us=790 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=35 hub_inst=3 part=1/1 b=23:1,24:3,25:8,26:4,27:2,28:1,31:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=700 sent=700 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=700 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=950 sent=950 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=950 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2896 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2472 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=986 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=985 st_ok=986 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1749 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=720 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=719 st_ok=720 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=720 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=36 why=period first_rx_us=108822956273 last_rx_us=108823936425 n=50 neg=0 over=0 min_us=17 p50_us=43 p95_us=50 p99_us=50 max_us=50 sum_us=2012 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=36 hub_inst=3 part=1/1 b=16:1,24:1,25:18,26:23,27:4,28:3
+SAMPLAT src=distance inst=2 gen=1 iv=36 why=period first_rx_us=108822988237 last_rx_us=108823938135 n=20 neg=0 over=0 min_us=18 p50_us=39 p95_us=47 p99_us=61 max_us=61 sum_us=751 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=36 hub_inst=3 part=1/1 b=17:1,24:7,25:6,26:4,27:1,31:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=720 sent=720 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=720 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1000 sent=1000 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1000 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2976 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2542 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=1036 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1035 st_ok=1036 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1799 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=740 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=739 st_ok=740 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=740 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=37 why=period first_rx_us=108823956534 last_rx_us=108824936722 n=50 neg=0 over=0 min_us=15 p50_us=43 p95_us=63 p99_us=67 max_us=67 sum_us=2095 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=37 hub_inst=3 part=1/1 b=15:1,25:8,26:33,27:3,28:2,31:1,32:2
+SAMPLAT src=distance inst=2 gen=1 iv=37 why=period first_rx_us=108823988349 last_rx_us=108824938260 n=20 neg=0 over=0 min_us=30 p50_us=39 p95_us=47 p99_us=57 max_us=57 sum_us=770 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=37 hub_inst=3 part=1/1 b=23:2,24:6,25:4,26:5,27:2,30:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=740 sent=740 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=740 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1050 sent=1050 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1050 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=3059 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2612 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=1086 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1085 st_ok=1086 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1849 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=760 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=759 st_ok=760 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=760 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=38 why=period first_rx_us=108824956836 last_rx_us=108825937230 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=47 p99_us=55 max_us=55 sum_us=2042 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=38 hub_inst=3 part=1/1 b=24:1,25:16,26:27,27:4,29:2
+SAMPLAT src=distance inst=2 gen=1 iv=38 why=period first_rx_us=108824988487 last_rx_us=108825938359 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=47 p99_us=64 max_us=64 sum_us=779 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=38 hub_inst=3 part=1/1 b=23:1,24:7,25:4,26:6,27:1,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=760 sent=760 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=760 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1100 sent=1100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1100 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=3141 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2682 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=1136 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1135 st_ok=1136 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1899 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=780 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=779 st_ok=780 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=780 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=39 why=period first_rx_us=108825956320 last_rx_us=108826936679 n=50 neg=0 over=0 min_us=18 p50_us=43 p95_us=51 p99_us=93 max_us=93 sum_us=2101 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=39 hub_inst=3 part=1/1 b=17:1,25:17,26:21,27:7,28:2,30:1,35:1
+SAMPLAT src=distance inst=2 gen=1 iv=39 why=period first_rx_us=108825988039 last_rx_us=108826938056 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=55 p99_us=137 max_us=137 sum_us=890 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=39 hub_inst=3 part=1/1 b=24:3,25:8,26:5,27:1,28:1,29:1,40:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=780 sent=780 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=780 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1150 sent=1150 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1150 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=3222 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=2752 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=2 accepted=1186 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1185 st_ok=1186 st_other=0 ident_mismatch=0 conns=2 reconn=0 resets=1 cb_samples=1949 check_fail=0 origin_bad=0 hub_inst=3
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=800 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=799 st_ok=800 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=800 check_fail=0 origin_bad=0 hub_inst=3
+SAMPLAT src=light inst=4 gen=2 iv=40 why=period first_rx_us=108826956804 last_rx_us=108827936924 n=50 neg=0 over=0 min_us=20 p50_us=43 p95_us=54 p99_us=54 max_us=54 sum_us=2027 parts=1 hub_inst=3
+SAMPLATB src=light inst=4 gen=2 iv=40 hub_inst=3 part=1/1 b=18:1,24:1,25:19,26:23,27:2,28:1,29:3
+SAMPLAT src=distance inst=2 gen=1 iv=40 why=period first_rx_us=108826988265 last_rx_us=108827938449 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=47 p99_us=171 max_us=171 sum_us=913 parts=1 hub_inst=3
+SAMPLATB src=distance inst=2 gen=1 iv=40 hub_inst=3 part=1/1 b=24:4,25:6,26:7,27:2,42:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=800 sent=800 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=800 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1200 sent=1200 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1200 log_dropped=0
+EVENT role=distance origin=SIMULATED inst=2 ev=disconnected hub_eof
+EVENT role=light origin=SIMULATED inst=4 ev=disconnected hub_eof
+STAT role=distance origin=SIMULATED inst=2 up=0 attempted=820 sent=806 unsent_disc=14 bp_drop=0 send_fail=0 overruns=0 connect_attempts=3 connects=1 disconnects=1 rejects=0 non_ok=0 next_seq=820 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=0 attempted=1250 sent=1202 unsent_disc=48 bp_drop=0 send_fail=0 overruns=0 connect_attempts=4 connects=1 disconnects=1 rejects=0 non_ok=0 next_seq=1250 log_dropped=0
+STORE_RECOVER dir=/tmp/ocs.849g4wde/store trace_kept=0 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=0 ev_kept=0 ev_torn=0 ev_next_seq=0
+DIAGHIST rc=0 shown=0 valid=0 invalid=0 records=0 cached=0 scan_us=10
+READY role=hub origin=SIMULATED pid=478261 socket=/tmp/ocs.849g4wde/rt/hub.sock authz=SUPERVISOR session=9268fb72bb6c4f2d inst=5
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT ev=AUTHORIZE src=light inst=4 auth_seq=4 result=APPLIED ack_send=0
+EVENT ev=AUTHORIZE src=distance inst=2 auth_seq=5 result=APPLIED ack_send=0
+EVENT ev=SOURCE_UP src=distance inst=2 gen=1 reconnect=0 reset=0
+EVENT role=distance origin=SIMULATED inst=2 ev=connected
+EVENT ev=SOURCE_UP src=light inst=4 gen=1 reconnect=0 reset=0
+EVENT role=light origin=SIMULATED inst=4 ev=connected
+EVENT ev=DEGRADED_CHANGED degraded=0
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=840 sent=810 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=840 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1300 sent=1225 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1300 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=51 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=37 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=25 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1301 st_ok=25 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=25 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=10 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=845 st_ok=10 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=10 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=1 why=period first_rx_us=108829776746 last_rx_us=108830256354 n=25 neg=0 over=0 min_us=37 p50_us=43 p95_us=47 p99_us=47 max_us=47 sum_us=1016 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=1 hub_inst=5 part=1/1 b=25:11,26:11,27:3
+SAMPLAT src=distance inst=2 gen=1 iv=1 why=period first_rx_us=108829788693 last_rx_us=108830237785 n=10 neg=0 over=0 min_us=35 p50_us=43 p95_us=46 p99_us=46 max_us=46 sum_us=420 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=1 hub_inst=5 part=1/1 b=24:1,25:1,26:4,27:4
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=860 sent=830 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=860 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1350 sent=1275 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1350 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=133 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=107 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=75 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1351 st_ok=75 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=75 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=30 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=865 st_ok=30 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=30 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=2 why=period first_rx_us=108830276456 last_rx_us=108831256533 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=47 p99_us=47 max_us=47 sum_us=2003 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=2 hub_inst=5 part=1/1 b=24:1,25:20,26:24,27:5
+SAMPLAT src=distance inst=2 gen=1 iv=2 why=period first_rx_us=108830287884 last_rx_us=108831237938 n=20 neg=0 over=0 min_us=34 p50_us=43 p95_us=47 p99_us=49 max_us=49 sum_us=796 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=2 hub_inst=5 part=1/1 b=24:2,25:7,26:8,27:2,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=880 sent=850 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=880 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1400 sent=1325 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1400 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=213 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=177 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=125 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1401 st_ok=125 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=125 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=50 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=885 st_ok=50 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=50 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=3 why=period first_rx_us=108831276635 last_rx_us=108832256808 n=50 neg=0 over=0 min_us=19 p50_us=43 p95_us=47 p99_us=48 max_us=48 sum_us=2013 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=3 hub_inst=5 part=1/1 b=17:1,25:16,26:25,27:7,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=3 why=period first_rx_us=108831288073 last_rx_us=108832238164 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=79 p99_us=92 max_us=92 sum_us=864 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=3 hub_inst=5 part=1/1 b=23:1,24:2,25:8,26:4,27:3,33:1,35:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=900 sent=870 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=900 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1450 sent=1375 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1450 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=296 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=247 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=175 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1451 st_ok=175 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=175 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=70 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=905 st_ok=70 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=70 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=4 why=period first_rx_us=108832276899 last_rx_us=108833257129 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=51 p99_us=52 max_us=52 sum_us=2064 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=4 hub_inst=5 part=1/1 b=25:11,26:33,27:3,28:2,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=4 why=period first_rx_us=108832288270 last_rx_us=108833238349 n=20 neg=0 over=0 min_us=27 p50_us=39 p95_us=49 p99_us=49 max_us=49 sum_us=799 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=4 hub_inst=5 part=1/1 b=21:1,24:1,25:8,26:6,27:2,28:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=920 sent=890 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=920 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1500 sent=1425 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1500 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=375 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=317 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=225 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1501 st_ok=225 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=225 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=90 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=925 st_ok=90 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=90 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=5 why=period first_rx_us=108833276251 last_rx_us=108834256499 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=51 p99_us=120 max_us=120 sum_us=2147 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=5 hub_inst=5 part=1/1 b=25:14,26:26,27:4,28:4,29:1,39:1
+SAMPLAT src=distance inst=2 gen=1 iv=5 why=period first_rx_us=108833288445 last_rx_us=108834238607 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=43 p99_us=43 max_us=43 sum_us=770 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=5 hub_inst=5 part=1/1 b=24:2,25:11,26:7
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=940 sent=910 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=940 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1550 sent=1475 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1550 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=458 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=387 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=275 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1551 st_ok=275 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=275 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=110 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=945 st_ok=110 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=110 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=6 why=period first_rx_us=108834276604 last_rx_us=108835256592 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=43 p99_us=44 max_us=44 sum_us=1990 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=6 hub_inst=5 part=1/1 b=25:18,26:31,27:1
+SAMPLAT src=distance inst=2 gen=1 iv=6 why=period first_rx_us=108834288708 last_rx_us=108835238163 n=20 neg=0 over=0 min_us=30 p50_us=39 p95_us=45 p99_us=45 max_us=45 sum_us=754 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=6 hub_inst=5 part=1/1 b=23:1,24:6,25:4,26:7,27:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=960 sent=930 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=960 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1600 sent=1525 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1600 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=541 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=457 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=325 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1601 st_ok=325 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=325 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=130 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=965 st_ok=130 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=130 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=7 why=period first_rx_us=108835276688 last_rx_us=108836256813 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=50 max_us=50 sum_us=2048 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=7 hub_inst=5 part=1/1 b=25:9,26:36,27:3,28:2
+SAMPLAT src=distance inst=2 gen=1 iv=7 why=period first_rx_us=108835288280 last_rx_us=108836238431 n=20 neg=0 over=0 min_us=31 p50_us=43 p95_us=47 p99_us=51 max_us=51 sum_us=799 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=7 hub_inst=5 part=1/1 b=23:1,24:4,25:3,26:8,27:3,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=980 sent=950 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=980 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1650 sent=1575 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1650 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=624 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=527 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=375 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1651 st_ok=375 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=375 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=150 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=985 st_ok=150 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=150 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=8 why=period first_rx_us=108836276911 last_rx_us=108837257212 n=50 neg=0 over=0 min_us=33 p50_us=43 p95_us=50 p99_us=50 max_us=50 sum_us=2062 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=8 hub_inst=5 part=1/1 b=24:2,25:9,26:29,27:7,28:3
+SAMPLAT src=distance inst=2 gen=1 iv=8 why=period first_rx_us=108836288548 last_rx_us=108837238730 n=20 neg=0 over=0 min_us=33 p50_us=43 p95_us=47 p99_us=47 max_us=47 sum_us=802 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=8 hub_inst=5 part=1/1 b=24:3,25:4,26:10,27:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1000 sent=970 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1000 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1700 sent=1625 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1700 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=707 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=597 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=425 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1701 st_ok=425 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=425 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=170 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1005 st_ok=170 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=170 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=9 why=period first_rx_us=108837276317 last_rx_us=108838256631 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=55 p99_us=59 max_us=59 sum_us=2112 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=9 hub_inst=5 part=1/1 b=25:16,26:20,27:6,28:4,29:3,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=9 why=period first_rx_us=108837287848 last_rx_us=108838237965 n=20 neg=0 over=0 min_us=30 p50_us=43 p95_us=51 p99_us=52 max_us=52 sum_us=826 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=9 hub_inst=5 part=1/1 b=23:2,24:2,25:3,26:6,27:3,28:3,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1020 sent=990 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1020 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1750 sent=1675 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1750 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=790 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=667 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=475 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1751 st_ok=475 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=475 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=190 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1025 st_ok=190 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=190 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=10 why=period first_rx_us=108838276737 last_rx_us=108839256939 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=51 p99_us=53 max_us=53 sum_us=2131 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=10 hub_inst=5 part=1/1 b=25:15,26:17,27:10,28:7,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=10 why=period first_rx_us=108838288091 last_rx_us=108839238273 n=20 neg=0 over=0 min_us=33 p50_us=43 p95_us=51 p99_us=55 max_us=55 sum_us=847 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=10 hub_inst=5 part=1/1 b=24:1,25:5,26:7,27:3,28:3,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1040 sent=1010 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1040 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1800 sent=1725 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1800 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=873 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=737 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=525 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1801 st_ok=525 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=525 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=210 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1045 st_ok=210 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=210 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=11 why=period first_rx_us=108839277057 last_rx_us=108840256494 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=47 p99_us=47 max_us=47 sum_us=2018 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=11 hub_inst=5 part=1/1 b=25:16,26:31,27:3
+SAMPLAT src=distance inst=2 gen=1 iv=11 why=period first_rx_us=108839288386 last_rx_us=108840238386 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=43 p99_us=45 max_us=45 sum_us=774 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=11 hub_inst=5 part=1/1 b=24:2,25:10,26:7,27:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1060 sent=1030 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1060 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1850 sent=1775 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1850 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=954 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=807 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=575 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1851 st_ok=575 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=575 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=230 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1065 st_ok=230 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=230 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=12 why=period first_rx_us=108840276596 last_rx_us=108841256639 n=50 neg=0 over=0 min_us=31 p50_us=43 p95_us=51 p99_us=59 max_us=59 sum_us=2031 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=12 hub_inst=5 part=1/1 b=23:1,24:1,25:13,26:31,27:1,28:2,30:1
+SAMPLAT src=distance inst=2 gen=1 iv=12 why=period first_rx_us=108840288497 last_rx_us=108841238495 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=43 p99_us=44 max_us=44 sum_us=748 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=12 hub_inst=5 part=1/1 b=23:1,24:7,25:4,26:7,27:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1080 sent=1050 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1080 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1900 sent=1825 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1900 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1037 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=877 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=625 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1901 st_ok=625 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=625 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=250 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1085 st_ok=250 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=250 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=13 why=period first_rx_us=108841276739 last_rx_us=108842257067 n=50 neg=0 over=0 min_us=35 p50_us=43 p95_us=55 p99_us=59 max_us=59 sum_us=2072 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=13 hub_inst=5 part=1/1 b=24:1,25:12,26:30,27:3,28:1,29:1,30:2
+SAMPLAT src=distance inst=2 gen=1 iv=13 why=period first_rx_us=108841288595 last_rx_us=108842237756 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=43 p99_us=44 max_us=44 sum_us=757 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=13 hub_inst=5 part=1/1 b=23:1,24:4,25:8,26:6,27:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1100 sent=1070 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1100 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=1950 sent=1875 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1950 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1120 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=947 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=675 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=1951 st_ok=675 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=675 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=270 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1105 st_ok=270 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=270 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=14 why=period first_rx_us=108842277199 last_rx_us=108843256446 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=51 p99_us=52 max_us=52 sum_us=2064 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=14 hub_inst=5 part=1/1 b=25:14,26:27,27:6,28:2,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=14 why=period first_rx_us=108842287861 last_rx_us=108843237901 n=20 neg=0 over=0 min_us=37 p50_us=43 p95_us=47 p99_us=48 max_us=48 sum_us=804 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=14 hub_inst=5 part=1/1 b=25:9,26:9,27:1,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1120 sent=1090 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1120 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2000 sent=1925 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2000 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1203 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1017 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=725 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2001 st_ok=725 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=725 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=290 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1125 st_ok=290 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=290 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=15 why=period first_rx_us=108843276549 last_rx_us=108844256734 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=48 max_us=48 sum_us=2021 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=15 hub_inst=5 part=1/1 b=25:17,26:28,27:4,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=15 why=period first_rx_us=108843288021 last_rx_us=108844238173 n=20 neg=0 over=0 min_us=35 p50_us=43 p95_us=52 p99_us=52 max_us=52 sum_us=828 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=15 hub_inst=5 part=1/1 b=24:1,25:6,26:8,27:2,28:1,29:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1140 sent=1110 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1140 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2050 sent=1975 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2050 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1282 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1087 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=775 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2051 st_ok=775 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=775 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=310 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1145 st_ok=310 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=310 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=16 why=period first_rx_us=108844276853 last_rx_us=108845257165 n=50 neg=0 over=0 min_us=16 p50_us=43 p95_us=59 p99_us=73 max_us=73 sum_us=2153 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=16 hub_inst=5 part=1/1 b=16:1,25:9,26:27,27:4,28:4,29:2,30:1,32:1,33:1
+SAMPLAT src=distance inst=2 gen=1 iv=16 why=period first_rx_us=108844288297 last_rx_us=108845238412 n=20 neg=0 over=0 min_us=33 p50_us=43 p95_us=53 p99_us=53 max_us=53 sum_us=838 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=16 hub_inst=5 part=1/1 b=24:2,25:5,26:6,27:4,29:3
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1160 sent=1130 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1160 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2100 sent=2025 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2100 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1365 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1157 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=825 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2101 st_ok=825 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=825 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=330 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1165 st_ok=330 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=330 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=17 why=period first_rx_us=108845276270 last_rx_us=108846256451 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=47 p99_us=48 max_us=48 sum_us=2004 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=17 hub_inst=5 part=1/1 b=25:22,26:24,27:3,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=17 why=period first_rx_us=108845288532 last_rx_us=108846237898 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=43 p99_us=52 max_us=52 sum_us=793 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=17 hub_inst=5 part=1/1 b=24:1,25:10,26:8,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1180 sent=1150 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1180 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2150 sent=2075 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2150 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1448 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1227 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=875 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2151 st_ok=875 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=875 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=350 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1185 st_ok=350 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=350 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=18 why=period first_rx_us=108846276547 last_rx_us=108847256629 n=50 neg=0 over=0 min_us=37 p50_us=43 p95_us=43 p99_us=49 max_us=49 sum_us=2014 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=18 hub_inst=5 part=1/1 b=25:19,26:29,27:1,28:1
+SAMPLAT src=distance inst=2 gen=1 iv=18 why=period first_rx_us=108846288026 last_rx_us=108847238000 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=70 p99_us=70 max_us=70 sum_us=809 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=18 hub_inst=5 part=1/1 b=23:2,24:2,25:9,26:4,27:1,32:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1200 sent=1170 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1200 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2200 sent=2125 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2200 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1531 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1297 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=925 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2201 st_ok=925 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=925 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=370 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1205 st_ok=370 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=370 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=19 why=period first_rx_us=108847276733 last_rx_us=108848257253 n=50 neg=0 over=0 min_us=34 p50_us=43 p95_us=51 p99_us=64 max_us=64 sum_us=2064 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=19 hub_inst=5 part=1/1 b=24:1,25:12,26:30,27:4,28:1,30:1,32:1
+SAMPLAT src=distance inst=2 gen=1 iv=19 why=period first_rx_us=108847288121 last_rx_us=108848238271 n=20 neg=0 over=0 min_us=34 p50_us=39 p95_us=47 p99_us=47 max_us=47 sum_us=776 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=19 hub_inst=5 part=1/1 b=24:5,25:7,26:6,27:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1220 sent=1190 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1220 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2250 sent=2175 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2250 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1614 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1367 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=975 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2251 st_ok=975 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=975 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=390 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1225 st_ok=390 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=390 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=20 why=period first_rx_us=108848276370 last_rx_us=108849256742 n=50 neg=0 over=0 min_us=33 p50_us=39 p95_us=46 p99_us=46 max_us=46 sum_us=1965 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=20 hub_inst=5 part=1/1 b=24:1,25:32,26:10,27:7
+SAMPLAT src=distance inst=2 gen=1 iv=20 why=period first_rx_us=108848288374 last_rx_us=108849238513 n=20 neg=0 over=0 min_us=30 p50_us=39 p95_us=47 p99_us=66 max_us=66 sum_us=779 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=20 hub_inst=5 part=1/1 b=23:3,24:3,25:7,26:4,27:2,32:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1240 sent=1210 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1240 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2300 sent=2225 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2300 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1697 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1437 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1025 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2301 st_ok=1025 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1025 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=410 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1245 st_ok=410 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=410 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=21 why=period first_rx_us=108849276832 last_rx_us=108850257072 n=50 neg=0 over=0 min_us=37 p50_us=39 p95_us=51 p99_us=79 max_us=79 sum_us=2047 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=21 hub_inst=5 part=1/1 b=25:28,26:16,27:3,28:1,29:1,33:1
+SAMPLAT src=distance inst=2 gen=1 iv=21 why=period first_rx_us=108849288617 last_rx_us=108850237724 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=43 p99_us=44 max_us=44 sum_us=758 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=21 hub_inst=5 part=1/1 b=23:1,24:5,25:5,26:8,27:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1260 sent=1230 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1260 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2350 sent=2275 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2350 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1780 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1507 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1075 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2351 st_ok=1075 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1075 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=430 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1265 st_ok=430 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=430 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=22 why=period first_rx_us=108850277178 last_rx_us=108851256457 n=50 neg=0 over=0 min_us=34 p50_us=43 p95_us=47 p99_us=53 max_us=53 sum_us=2030 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=22 hub_inst=5 part=1/1 b=24:1,25:17,26:25,27:5,28:1,29:1
+SAMPLAT src=distance inst=2 gen=1 iv=22 why=period first_rx_us=108850287837 last_rx_us=108851237972 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=53 p99_us=53 max_us=53 sum_us=809 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=22 hub_inst=5 part=1/1 b=24:3,25:10,26:2,27:3,29:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1280 sent=1250 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1280 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2400 sent=2325 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2400 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1863 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1577 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1125 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2401 st_ok=1125 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1125 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=450 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1285 st_ok=450 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=450 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=23 why=period first_rx_us=108851276558 last_rx_us=108852257021 n=50 neg=0 over=0 min_us=37 p50_us=39 p95_us=51 p99_us=72 max_us=72 sum_us=2040 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=23 hub_inst=5 part=1/1 b=25:29,26:12,27:6,28:1,29:1,33:1
+SAMPLAT src=distance inst=2 gen=1 iv=23 why=period first_rx_us=108851288080 last_rx_us=108852238218 n=20 neg=0 over=0 min_us=32 p50_us=39 p95_us=51 p99_us=54 max_us=54 sum_us=795 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=23 hub_inst=5 part=1/1 b=24:4,25:6,26:5,27:3,28:1,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1300 sent=1270 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1300 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2450 sent=2375 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2450 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=1946 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1647 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1175 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2451 st_ok=1175 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1175 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=470 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1305 st_ok=470 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=470 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=24 why=period first_rx_us=108852277123 last_rx_us=108853256401 n=50 neg=0 over=0 min_us=36 p50_us=43 p95_us=51 p99_us=52 max_us=52 sum_us=2044 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=24 hub_inst=5 part=1/1 b=25:22,26:19,27:6,28:1,29:2
+SAMPLAT src=distance inst=2 gen=1 iv=24 why=period first_rx_us=108852288342 last_rx_us=108853238654 n=20 neg=0 over=0 min_us=34 p50_us=39 p95_us=47 p99_us=53 max_us=53 sum_us=801 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=24 hub_inst=5 part=1/1 b=24:2,25:9,26:7,27:1,29:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1320 sent=1290 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1320 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2500 sent=2425 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2500 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2029 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1717 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1225 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2501 st_ok=1225 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1225 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=490 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1325 st_ok=490 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=490 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=25 why=period first_rx_us=108853276513 last_rx_us=108854257086 n=50 neg=0 over=0 min_us=37 p50_us=47 p95_us=55 p99_us=83 max_us=83 sum_us=2261 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=25 hub_inst=5 part=1/1 b=25:11,26:9,27:22,28:3,29:3,32:1,34:1
+SAMPLAT src=distance inst=2 gen=1 iv=25 why=period first_rx_us=108853287794 last_rx_us=108854238183 n=20 neg=0 over=0 min_us=34 p50_us=43 p95_us=63 p99_us=94 max_us=94 sum_us=921 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=25 hub_inst=5 part=1/1 b=24:2,25:6,26:4,27:2,28:1,29:1,30:2,31:1,35:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1340 sent=1310 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1340 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2551 sent=2476 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2551 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2112 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1788 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1276 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2552 st_ok=1276 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1276 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=510 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1345 st_ok=510 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=510 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=26 why=period first_rx_us=108854277205 last_rx_us=108855276443 n=51 neg=0 over=0 min_us=37 p50_us=43 p95_us=59 p99_us=62 max_us=62 sum_us=2156 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=26 hub_inst=5 part=1/1 b=25:22,26:16,27:6,28:1,29:3,30:2,31:1
+SAMPLAT src=distance inst=2 gen=1 iv=26 why=period first_rx_us=108854288298 last_rx_us=108855238427 n=20 neg=0 over=0 min_us=30 p50_us=43 p95_us=47 p99_us=49 max_us=49 sum_us=797 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=26 hub_inst=5 part=1/1 b=23:2,24:1,25:5,26:8,27:3,28:1
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1360 sent=1330 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1360 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2601 sent=2526 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2601 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2194 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1858 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1326 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2602 st_ok=1326 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1326 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=530 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1365 st_ok=530 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=530 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=27 why=period first_rx_us=108855296553 last_rx_us=108856276951 n=50 neg=0 over=0 min_us=36 p50_us=39 p95_us=47 p99_us=48 max_us=48 sum_us=1999 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=27 hub_inst=5 part=1/1 b=25:33,26:8,27:7,28:2
+SAMPLAT src=distance inst=2 gen=1 iv=27 why=period first_rx_us=108855288534 last_rx_us=108856238592 n=20 neg=0 over=0 min_us=33 p50_us=39 p95_us=45 p99_us=45 max_us=45 sum_us=773 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=27 hub_inst=5 part=1/1 b=24:3,25:10,26:5,27:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1380 sent=1350 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1380 log_dropped=0
+STAT role=light origin=SIMULATED inst=4 up=1 attempted=2651 sent=2576 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2651 log_dropped=0
+STAT role=hub origin=SIMULATED degraded=0 iter=2273 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1928 malformed=0 abusive_closes=0 log_dropped=0
+SRC src=light state=ACTIVE avail=1 authorized=1 inst=4 gen=1 accepted=1376 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2652 st_ok=1376 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1376 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=ACTIVE avail=1 authorized=1 inst=2 gen=1 accepted=550 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1385 st_ok=550 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=550 check_fail=0 origin_bad=0 hub_inst=5
+SAMPLAT src=light inst=4 gen=1 iv=28 why=period first_rx_us=108856297060 last_rx_us=108857277098 n=50 neg=0 over=0 min_us=15 p50_us=43 p95_us=43 p99_us=47 max_us=47 sum_us=1966 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=28 hub_inst=5 part=1/1 b=15:1,25:23,26:24,27:2
+SAMPLAT src=distance inst=2 gen=1 iv=28 why=period first_rx_us=108856288714 last_rx_us=108857237839 n=20 neg=0 over=0 min_us=31 p50_us=39 p95_us=50 p99_us=50 max_us=50 sum_us=787 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=28 hub_inst=5 part=1/1 b=23:1,24:4,25:5,26:7,27:1,28:2
+STAT role=distance origin=SIMULATED inst=2 up=1 attempted=1400 sent=1370 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1400 log_dropped=0
+EVENT role=light origin=SIMULATED inst=4 ev=control_stop SHUTDOWN
+EVENT role=distance origin=SIMULATED inst=2 ev=control_stop SHUTDOWN
+SUMMARY role=light origin=SIMULATED inst=4 up=0 attempted=2695 sent=2620 unsent_disc=75 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=2695 log_dropped=0 exit=0
+SUMMARY role=distance origin=SIMULATED inst=2 up=0 attempted=1403 sent=1373 unsent_disc=30 bp_drop=0 send_fail=0 overruns=0 connect_attempts=5 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=1403 log_dropped=0 exit=0
+EVENT ev=SOURCE_DOWN src=light inst=4 gen=1 reason=BYE
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT ev=SOURCE_DOWN src=distance inst=2 gen=1 reason=BYE
+EVENT ev=CONTROL_STOP reason=SHUTDOWN
+SAMPLAT src=light inst=4 gen=1 iv=29 why=final first_rx_us=108857297242 last_rx_us=108858116434 n=42 neg=0 over=0 min_us=37 p50_us=43 p95_us=51 p99_us=74 max_us=74 sum_us=1737 parts=1 hub_inst=5
+SAMPLATB src=light inst=4 gen=1 iv=29 hub_inst=5 part=1/1 b=25:18,26:19,27:2,28:1,29:1,33:1
+SAMPLAT src=distance inst=2 gen=1 iv=29 why=final first_rx_us=108857287947 last_rx_us=108858087721 n=17 neg=0 over=0 min_us=34 p50_us=39 p95_us=48 p99_us=48 max_us=48 sum_us=661 parts=1 hub_inst=5
+SAMPLATB src=distance inst=2 gen=1 iv=29 hub_inst=5 part=1/1 b=24:4,25:7,26:3,27:2,28:1
+SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=4 gen=1 accepted=1418 lost=0 unobs=1277 dup=0 regr=0 ts_back=0 last_seq=2694 st_ok=1418 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1418 check_fail=0 origin_bad=0 hub_inst=5
+SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=2 gen=1 accepted=567 lost=0 unobs=836 dup=0 regr=0 ts_back=0 last_seq=1402 st_ok=567 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=567 check_fail=0 origin_bad=0 hub_inst=5
+FINAL role=hub origin=SIMULATED degraded=1 iter=2343 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1989 malformed=0 abusive_closes=0 log_dropped=0
+SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+STORE_CLOSE rc=0 diag_saved=0 diag_unsaved=0
+SUMMARY role=supervisor exit=0 degraded=1 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 log_file_lines=221 log_suppressed=0 log_lost=0 restarts_hub=1 restarts_light=1 restarts_distance=0 shutdown=clean

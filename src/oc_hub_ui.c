@@ -63,6 +63,30 @@ static int screen_flush(void *ctx, const struct oc_disp *d, uint32_t rows)
     return 0;
 }
 
+/* S10.1: reads and discards pending input, at most `max` bytes. Returns true
+ * when the discard is over: the input read empty (EAGAIN), or EOF / a read
+ * error, which are not handled here but by the next normal read (a pipe or
+ * FIFO keeps reporting EOF and stays poll-ready; a failing descriptor keeps
+ * failing). Returns false when the bound was reached first. */
+static bool discard_pending(struct oc_hub_ui *u, size_t max)
+{
+    char buf[OC_HUB_UI_READ_MAX];
+    size_t done = 0;
+    while (done < max) {
+        const size_t want = max - done < sizeof buf ? max - done : sizeof buf;
+        const ssize_t n = read(u->cfg.in_fd, buf, want);
+        if (n > 0) {
+            done += (size_t)n;
+            u->st.stale_discarded += (uint64_t)n;
+            continue;
+        }
+        if (n < 0 && errno == EINTR)
+            continue;
+        return true;                   /* EAGAIN (empty), EOF or an error: stop discarding */
+    }
+    return false;                      /* bound reached: more may be pending */
+}
+
 int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
 {
     if (u == nullptr || cfg == nullptr || cfg->screen_fd < 0 || cfg->in_fd < 0 || cfg->screen_fd == cfg->in_fd ||
@@ -108,6 +132,10 @@ int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
     u->in_flags_orig = ifl;
     u->active = true;
     u->in_open = true;
+    /* Input typed before this UI existed (e.g. while a previous hub was down)
+     * was pressed against no screen of ours: discard it, bounded. */
+    u->discarding = !discard_pending(u, OC_HUB_UI_DISCARD_MAX);
+    u->st.discard_capped = u->discarding;
     return 0;
 }
 
@@ -120,7 +148,7 @@ uint64_t oc_hub_ui_next_ns(const struct oc_hub_ui *u, uint64_t now_ns)
 {
     if (u == nullptr)
         return UINT64_MAX;
-    const bool work = !oc_app_headless(&u->app) || u->app.pending.kind != OC_APP_CMD_NONE ||
+    const bool work = !oc_app_headless(&u->app) || u->discarding || u->app.pending.kind != OC_APP_CMD_NONE ||
                       u->app.inflight.kind != OC_APP_CMD_NONE;
     return work ? now_ns + OC_HUB_UI_REFRESH_NS : UINT64_MAX;
 }
@@ -219,7 +247,9 @@ int oc_hub_ui_service(struct oc_hub_ui *u, uint64_t now_ns, const struct oc_app_
     if (u == nullptr || v == nullptr)
         return -EINVAL;
     const uint64_t t0 = mono_ns();
-    if (in_ready)
+    if (u->discarding && u->in_open)   /* without a readiness hint too: the end is EAGAIN */
+        u->discarding = !discard_pending(u, OC_HUB_UI_DISCARD_PASS);
+    else if (in_ready)
         read_keys(u);
     run_cmds(u, now_ns);
     const int rc = oc_app_step(&u->app, now_ns, v);

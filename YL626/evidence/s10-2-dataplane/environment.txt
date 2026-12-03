@@ -1,0 +1,14 @@
+date: 2026-12-02T15:59:45-07:00
+host: Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind-3.26.0
+branch: YL626-S10-integration
+base commit (HEAD, changes uncommitted): 26a5ca5cdfea30098f5b3f01cd4969d3290ea057
+changed files:
+ include/oc_hub.h |   5 ++-
+ include/oc_ipc.h |  18 +++++++--
+ src/oc_hub.c     |   4 +-
+ src/oc_ipc.c     |  37 +++++++++++++++----
+ tests/test_hub.c | 108 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_ipc.c | 111 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 270 insertions(+), 13 deletions(-)

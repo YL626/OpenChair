@@ -1,0 +1,56 @@
+== s_reader_heartbeats_and_eof
+  reader exited 51 ms after control EOF
+== s_hub_authorize
+== s_pipeline_events
+openchair: hub: capture FAILED (SOURCE_LOST); SIMULATED, not M3 evidence either way data
+== s_reader_before_authorization
+== s_sensor_events
+== s_bad_input_and_fatal
+== s_fd3_not_a_control_socket
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+== s_hub_ui_live_disabled
+openchair: --role: unknown option: --ui-in
+usage: openchair --role hub (--input sim|live | --simulate) --unsupervised-test
+                 --runtime-dir DIR
+                 --session-id HEX [--light-instance N] [--distance-instance N]
+                 [--stat-ms N] [--lifetime-ms N]
+                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]
+                  [--capture-fresh-ms N]]   (M3-A: store SIMULATED samples via oc_store)
+                 [--hello-timeout-ms N] [--test-fd-headroom N]   (testing)
+                 [--capture-segment-bytes N] [--capture-trace-segments N]
+                 [--test-fsize-limit BYTES]                      (testing)
+                 [--fusion-test-begin-ms N [--fusion-test-attempts N]]   (sim only:
+                  position-gated captures with the SYNTHETIC test definition)
+                 [--store-dir DIR]   (S7.2: keep diagnostic results; not with --capture-dir)
+                 [--ui cli|cli3]   (S9.2: text UI; keys u/d/b/e on stdin, SCREEN lines on
+                  stdout; cli3 = three buttons, no BACK key; not supervised yet: #42)
+       openchair --role light|distance (--input sim|live | --simulate)
+                 --runtime-dir DIR --session-id HEX --instance N
+                 [--i2c-dev PATH]   (live only; default /dev/i2c-1)
+                 [--period-ms N] [--stat-ms N] [--lifetime-ms N]
+                 [--fault-every N] [--drop-conn-on-sigusr1]      (sim only, testing)
+                 [--sim-flash-pattern] (light) [--sim-move-after-ms N] (distance)
+                                                                 (sim only, testing)
+       openchair --role hub|light|distance ... --supervised [--heartbeat-ms N]
+                 (S4: run under the supervisor with the control channel on fd 3;
+                  the hub then takes --instance N and no test authorization flags)
+       openchair --role supervisor ...   (S4: see `--role supervisor` usage)
+       openchair --role help
+Input mode is explicit: sim = synthetic readings (origin SIMULATED), live = real
+ADS1115/VL6180X over I2C (origin LIVE). The hub and its readers must agree. The hub's
+authorized instances come from the flags above (test configuration, not supervisor
+authorization). Fault-injection options are rejected with --input live.
+FAIL tests/test_ctl_child.c:570: wait for H.n_hb >= 1 && H.hb.state == OC_CTL_STATE_READY
+FAIL tests/test_ctl_child.c:571: wait for (scr_read(sfd), strstr(g_scrbuf, "> Diagnose") != NULL)
+FAIL tests/test_ctl_child.c:572: strstr(g_scrbuf, "[LIVE]") != NULL
+FAIL tests/test_ctl_child.c:574: wait for (scr_read(sfd), strstr(g_scrbuf, "> Controller") != NULL)
+FAIL tests/test_ctl_child.c:576: wait for (scr_read(sfd), strstr(g_scrbuf, "> PROPOSED") != NULL)
+FAIL tests/test_ctl_child.c:580: wait for (scr_read(sfd), strstr(g_scrbuf, "> Diagnose") != NULL)
+FAIL tests/test_ctl_child.c:582: wait for (scr_read(sfd), strstr(g_scrbuf, "unavailable") != NULL)
+FAIL tests/test_ctl_child.c:583: send_shutdown(&H, 7) == 0
+FAIL tests/test_ctl_child.c:585: exited(&H, 0)
+FAIL tests/test_ctl_child.c:587: file_has(g_out, "UI_START mode=cli", "stale=0")
+FAIL tests/test_ctl_child.c:588: file_has(g_out, "EVENT ev=UI_BIND", "bound=0")
+test_ctl_child: 11 check(s) failed; child output kept in /tmp/oc-ctlcap-rMlJhJ/children.out
+exit=1

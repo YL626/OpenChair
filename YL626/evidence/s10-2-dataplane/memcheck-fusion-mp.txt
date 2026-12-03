@@ -1,0 +1,330 @@
+rm -f build/valgrind-fusmp-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 4 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --child-silent-after-fork=no --log-file=build/valgrind-fusmp-%p.log \
+	./build/plain/test_multiproc_fusion
+== F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=8 valgrind=1 dir=/tmp/oc-s3c-xhWaZN
+[capture dir /tmp/oc-s3c-cap-EoSPwI]
+  F1 FUSRESULT attempt=1 verdict=ACCEPTED reason=NONE detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=2,3 capture_ms=202 anchor_ms=201 candidate_ms=20229 close_ms=20251 decided_ms=20252 covering=402 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=2 flash_reason=NONE cycles_agreed=2 pulses=15 light_inst=7 dist_inst=9
+  F1 FUSSTAT state=ACCEPTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2313 optic_noise=0 optic_age_ms=2 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  F1 CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=30000 have_seq=1 first_store_seq=0 last_store_seq=2100 appended=2101 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=2101 uncertain=0 durable_seq=2100 finish_ms=86
+PASS F1 valid SYNTHETIC pattern with stable placement: ACCEPTED, raw capture unchanged
+== F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+  F2 FUSRESULT attempt=1 verdict=REJECTED reason=DISTANCE_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=219 anchor_ms=219 candidate_ms=- close_ms=- decided_ms=3236 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F2 FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=DISTANCE_DOWN|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2890 optic_noise=0 optic_age_ms=13 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+PASS F2 distance reader SIGKILLed during capture: REJECTED DISTANCE_LOST
+== F3 movement during capture: REJECTED POSITION (MOVING)
+  F3 FUSRESULT attempt=1 verdict=REJECTED reason=POSITION detail=MOVING origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=249 anchor_ms=248 candidate_ms=- close_ms=- decided_ms=4399 covering=83 max_spacing_ms=50 mm_min=38 mm_max=42 pos=MOVING flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F3 movement during capture: REJECTED POSITION (MOVING)
+== F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+FAIL tests/test_multiproc_fusion.c:246: kv_eq(hub->fus_stat, "state", "REJECTED")
+  F4a FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=205 anchor_ms=205 candidate_ms=- close_ms=- decided_ms=3226 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+  F4a FUSSTAT state=CAPTURING attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=12 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+FAIL F4a light connection lost during capture (reconnects): LIGHT_LOST, readiness recovers
+== F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+  F4b FUSRESULT attempt=1 verdict=REJECTED reason=LIGHT_LOST detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=- capture_ms=233 anchor_ms=233 candidate_ms=- close_ms=- decided_ms=3255 covering=61 max_spacing_ms=50 mm_min=38 mm_max=42 pos=STABLE flash_verdict=1 flash_reason=NONE cycles_agreed=0 pulses=2 light_inst=7 dist_inst=9
+PASS F4b light reader SIGKILLed during capture: REJECTED LIGHT_LOST
+== F5 two attempts persisted with --store-dir; history read back after a hub restart
+[capture dir /tmp/oc-s3c-cap-bbfUhG]
+  F5 DIAGRESULT attempt=1 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=1 store_seq=0 store_err=0 append_us=8013
+  F5 DIAGRESULT attempt=2 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=1 store_seq=1 store_err=0 append_us=47
+  F5 DIAGHIST rc=0 shown=2 valid=2 invalid=0 records=2 cached=2 scan_us=8437
+  F5 DIAGHIST_ENTRY i=0 store_seq=1 attempt=2 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+  F5 DIAGHIST_ENTRY i=1 store_seq=0 attempt=1 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+PASS F5 two attempts persisted with --store-dir; history read back after a hub restart
+== F6 storage failure (real EFBIG): result still reported, marked saved=0
+[capture dir /tmp/oc-s3c-cap-VpaJLU]
+  F6 DIAGRESULT attempt=1 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=0 store_seq=- store_err=-27 append_us=7937
+  F6 STORE_FAIL origin=SIMULATED errno=27 (results are shown unsaved; sensing continues; nothing is retried)
+PASS F6 storage failure (real EFBIG): result still reported, marked saved=0
+---- last output of hub (pid 428982, 1545 lines, 0 over-long):
+  STAT role=hub origin=SIMULATED degraded=0 iter=3265 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=2112 malformed=0 abusive_closes=0 log_dropped=0
+  SRC src=light state=ACTIVE avail=1 authorized=1 inst=7 gen=1 accepted=1508 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1507 st_ok=1508 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1508 check_fail=0 origin_bad=0
+  SRC src=distance state=ACTIVE avail=1 authorized=1 inst=9 gen=1 accepted=602 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=601 st_ok=602 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=602 check_fail=0 origin_bad=0
+  FUSSTAT state=ACCEPTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2964 optic_noise=0 optic_age_ms=12 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=1508 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1507 st_ok=1508 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1508 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=603 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=602 st_ok=603 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=603 check_fail=0 origin_bad=0
+  FUSSTAT state=ACCEPTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2964 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=3269 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=2115 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+---- last output of light (pid 428989, 302 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1456 sent=1456 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1456 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1461 sent=1461 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1461 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1466 sent=1466 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1466 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1471 sent=1471 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1471 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1476 sent=1476 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1476 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1481 sent=1481 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1481 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1486 sent=1486 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1486 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1491 sent=1491 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1491 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1496 sent=1496 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1496 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1501 sent=1501 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1501 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1506 sent=1506 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1506 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=1508 sent=1508 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1508 log_dropped=0 exit=0
+---- last output of distance (pid 428990, 303 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=582 sent=582 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=582 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=584 sent=584 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=584 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=586 sent=586 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=586 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=588 sent=588 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=588 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=590 sent=590 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=590 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=592 sent=592 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=592 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=594 sent=594 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=594 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=596 sent=596 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=596 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=598 sent=598 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=598 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=600 sent=600 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=600 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=602 sent=602 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=602 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=603 sent=603 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=603 log_dropped=0 exit=0
+---- last output of hub (pid 429084, 195 lines, 0 over-long):
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=78 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=77 st_ok=78 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=78 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=DISTANCE_DOWN|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2918 optic_noise=0 optic_age_ms=12 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  STAT role=hub origin=SIMULATED degraded=1 iter=379 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=286 malformed=0 abusive_closes=0 log_dropped=0
+  SRC src=light state=ACTIVE avail=1 authorized=1 inst=7 gen=1 accepted=206 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=205 st_ok=206 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=206 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=78 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=77 st_ok=78 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=78 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=DISTANCE_DOWN|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2890 optic_noise=0 optic_age_ms=13 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=206 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=205 st_ok=206 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=206 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=78 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=77 st_ok=78 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=78 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2890 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=381 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=287 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+---- last output of light (pid 429091, 44 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=156 sent=156 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=156 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=161 sent=161 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=161 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=166 sent=166 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=166 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=171 sent=171 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=171 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=176 sent=176 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=176 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=181 sent=181 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=181 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=186 sent=186 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=186 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=191 sent=191 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=191 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=196 sent=196 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=196 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=201 sent=201 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=201 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=206 sent=206 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=206 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=206 sent=206 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=206 log_dropped=0 exit=0
+---- last output of distance (pid 429092, 40 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=54 sent=54 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=54 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=56 sent=56 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=56 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=58 sent=58 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=58 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=60 sent=60 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=60 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=62 sent=62 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=62 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=64 sent=64 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=64 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=66 sent=66 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=66 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=68 sent=68 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=68 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=70 sent=70 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=70 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=72 sent=72 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=72 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=74 sent=74 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=74 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=76 sent=76 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=76 log_dropped=0
+---- last output of hub (pid 429106, 235 lines, 0 over-long):
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  STAT role=hub origin=SIMULATED degraded=1 iter=471 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=361 malformed=0 abusive_closes=0 log_dropped=0
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=255 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=254 st_ok=255 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=255 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=102 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=101 st_ok=102 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=102 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2998 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=255 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=254 st_ok=255 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=255 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=102 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=101 st_ok=102 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=102 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2998 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=472 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=361 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+---- last output of light (pid 429107, 53 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=201 sent=201 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=201 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=206 sent=206 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=206 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=211 sent=211 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=211 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=216 sent=216 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=216 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=221 sent=221 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=221 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=226 sent=226 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=226 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=231 sent=231 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=231 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=236 sent=236 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=236 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=241 sent=241 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=241 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=246 sent=246 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=246 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=252 sent=252 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=252 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=255 sent=255 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=255 log_dropped=0 exit=0
+---- last output of distance (pid 429108, 54 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=82 sent=82 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=82 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=84 sent=84 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=84 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=86 sent=86 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=86 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=88 sent=88 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=88 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=90 sent=90 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=90 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=92 sent=92 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=92 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=94 sent=94 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=94 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=96 sent=96 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=96 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=98 sent=98 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=98 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=100 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=102 sent=102 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=102 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=102 sent=102 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=102 log_dropped=0 exit=0
+---- last output of hub (pid 429127, 195 lines, 0 over-long):
+  STAT role=hub origin=SIMULATED degraded=0 iter=372 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=279 malformed=0 abusive_closes=0 log_dropped=0
+  SRC src=light state=ACTIVE avail=1 authorized=1 inst=7 gen=1 accepted=196 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=195 st_ok=196 st_other=0 ident_mismatch=0 conns=2 reconn=1 resets=0 cb_samples=196 check_fail=0 origin_bad=0
+  SRC src=distance state=ACTIVE avail=1 authorized=1 inst=9 gen=1 accepted=80 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=79 st_ok=80 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=80 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_STALE pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=196 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=195 st_ok=196 st_other=0 ident_mismatch=0 conns=2 reconn=1 resets=0 cb_samples=196 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=80 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=79 st_ok=80 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=80 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=375 accept_errors=0 backoffs=0 conns_accepted=3 shed=0 hello_timeouts=0 datagrams=281 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+---- last output of light (pid 429128, 45 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=161 sent=161 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=161 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=166 sent=166 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=166 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=171 sent=171 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=171 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=176 sent=176 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=176 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=181 sent=181 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=181 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=186 sent=186 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=186 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=191 sent=191 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=191 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=196 sent=196 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=196 log_dropped=0
+  EVENT role=light origin=SIMULATED inst=7 ev=disconnected forced_by_test
+  EVENT role=light origin=SIMULATED inst=7 ev=connected
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=201 sent=196 unsent_disc=5 bp_drop=0 send_fail=0 overruns=0 connect_attempts=2 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=201 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=201 sent=196 unsent_disc=5 bp_drop=0 send_fail=0 overruns=0 connect_attempts=2 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=201 log_dropped=0 exit=0
+---- last output of distance (pid 429129, 43 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=60 sent=60 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=60 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=62 sent=62 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=62 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=64 sent=64 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=64 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=66 sent=66 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=66 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=68 sent=68 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=68 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=70 sent=70 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=70 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=72 sent=72 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=72 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=74 sent=74 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=74 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=76 sent=76 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=76 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=78 sent=78 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=78 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=80 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=80 log_dropped=0 exit=0
+---- last output of hub (pid 429142, 195 lines, 0 over-long):
+  SRC src=distance state=ACTIVE avail=1 authorized=1 inst=9 gen=1 accepted=79 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=78 st_ok=79 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=79 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|LIGHT_STALE pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  STAT role=hub origin=SIMULATED degraded=1 iter=371 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=279 malformed=0 abusive_closes=0 log_dropped=0
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=196 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=195 st_ok=196 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=196 check_fail=0 origin_bad=0
+  SRC src=distance state=ACTIVE avail=1 authorized=1 inst=9 gen=1 accepted=81 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=80 st_ok=81 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=81 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|LIGHT_STALE pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=196 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=195 st_ok=196 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=196 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=81 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=80 st_ok=81 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=81 check_fail=0 origin_bad=0
+  FUSSTAT state=REJECTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2947 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=373 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=280 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+---- last output of light (pid 429143, 41 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=141 sent=141 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=141 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=146 sent=146 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=146 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=151 sent=151 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=151 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=156 sent=156 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=156 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=161 sent=161 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=161 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=166 sent=166 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=166 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=171 sent=171 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=171 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=176 sent=176 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=176 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=181 sent=181 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=181 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=186 sent=186 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=186 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=191 sent=191 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=191 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=196 sent=196 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=196 log_dropped=0
+---- last output of distance (pid 429144, 43 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=60 sent=60 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=60 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=62 sent=62 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=62 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=64 sent=64 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=64 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=66 sent=66 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=66 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=68 sent=68 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=68 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=70 sent=70 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=70 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=72 sent=72 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=72 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=74 sent=74 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=74 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=76 sent=76 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=76 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=78 sent=78 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=78 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=80 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=81 sent=81 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=81 log_dropped=0 exit=0
+---- last output of hub (pid 429157, 1602 lines, 0 over-long):
+  FUSION attempt=2 state=ACCEPTED reason=NONE detail=-
+  FUSRESULT attempt=2 verdict=ACCEPTED reason=NONE detail=- origin=SIMULATED profile=SYNTHETIC-TEST diagnosis=NONE pattern=2,3 capture_ms=244 anchor_ms=243 candidate_ms=17300 close_ms=17344 decided_ms=17344 covering=343 max_spacing_ms=51 mm_min=38 mm_max=42 pos=STABLE flash_verdict=2 flash_reason=NONE cycles_agreed=2 pulses=13 light_inst=7 dist_inst=9
+  DIAGRESULT attempt=2 method=AUTO outcome=TEST_MATCH diagnosis=NO guidance=NONE origin=SIMULATED ctrl=0xf001 rev=1 def=known doc=SYNTHETIC timing=SYNTHETIC digest=900c7cc7 calibrated=0 pattern=2,3 code=SYN-2-3 kind=SPECIFIC label=SYNTHETIC-TEST saved=1 store_seq=1 store_err=0 append_us=47
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=1963 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1962 st_ok=1963 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1963 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=785 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=784 st_ok=785 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=785 check_fail=0 origin_bad=0
+  FUSSTAT state=ACCEPTED attempt=2 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2322 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=3894 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=2752 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+  STORE_CLOSE rc=0 diag_saved=2 diag_unsaved=0
+---- last output of light (pid 429158, 392 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1909 sent=1909 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1909 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1914 sent=1914 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1914 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1919 sent=1919 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1919 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1924 sent=1924 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1924 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1930 sent=1930 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1930 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1935 sent=1935 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1935 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1940 sent=1940 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1940 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1945 sent=1945 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1945 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1950 sent=1950 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1950 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1955 sent=1955 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1955 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1960 sent=1960 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1960 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=1963 sent=1963 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1963 log_dropped=0 exit=0
+---- last output of distance (pid 429159, 394 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=765 sent=765 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=765 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=767 sent=767 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=767 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=769 sent=769 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=769 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=771 sent=771 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=771 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=773 sent=773 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=773 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=775 sent=775 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=775 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=777 sent=777 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=777 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=779 sent=779 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=779 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=781 sent=781 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=781 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=783 sent=783 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=783 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=785 sent=785 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=785 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=785 sent=785 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=785 log_dropped=0 exit=0
+---- last output of hub (pid 429302, 11 lines, 0 over-long):
+  STORE_RECOVER dir=/tmp/oc-s3c-cap-bbfUhG trace_kept=0 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=0 ev_kept=2 ev_torn=0 ev_next_seq=2
+  DIAGHIST rc=0 shown=2 valid=2 invalid=0 records=2 cached=2 scan_us=8437
+  DIAGHIST_ENTRY i=0 store_seq=1 attempt=2 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+  DIAGHIST_ENTRY i=1 store_seq=0 attempt=1 method=AUTO outcome=TEST_MATCH origin=SIMULATED ctrl=0xf001 rev=1 resolved=YES code=SYN-2-3 session=5333c0de00000001 hub_inst=0
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  READY role=hub origin=SIMULATED pid=429302 socket=/tmp/oc-s3c-xhWaZN/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=5333c0de00000001 light_inst=7 dist_inst=9
+  SRC src=light state=AWAITING avail=0 authorized=1 inst=0 gen=0 accepted=0 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=0 st_ok=0 st_other=0 ident_mismatch=0 conns=0 reconn=0 resets=0 cb_samples=0 check_fail=0 origin_bad=0
+  SRC src=distance state=AWAITING avail=0 authorized=1 inst=0 gen=0 accepted=0 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=0 st_ok=0 st_other=0 ident_mismatch=0 conns=0 reconn=0 resets=0 cb_samples=0 check_fail=0 origin_bad=0
+  FINAL role=hub origin=SIMULATED degraded=1 iter=1 accept_errors=0 backoffs=0 conns_accepted=0 shed=0 hello_timeouts=0 datagrams=0 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+  STORE_CLOSE rc=0 diag_saved=0 diag_unsaved=0
+---- last output of hub (pid 429303, 876 lines, 0 over-long):
+  SRC src=light state=ACTIVE avail=1 authorized=1 inst=7 gen=1 accepted=1056 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1055 st_ok=1056 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1056 check_fail=0 origin_bad=0
+  SRC src=distance state=ACTIVE avail=1 authorized=1 inst=9 gen=1 accepted=422 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=421 st_ok=422 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=422 check_fail=0 origin_bad=0
+  FUSSTAT state=ACCEPTED attempt=1 ready=1 not_ready=- pos=STABLE pos_n=5 pos_median_mm=40 pos_spread_mm=4 optic_flags=- optic_baseline=2000 optic_contrast=2286 optic_noise=0 optic_age_ms=5 clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  EVENT ev=SOURCE_DOWN src=light inst=7 gen=1 reason=BYE
+  EVENT ev=DEGRADED_CHANGED degraded=1
+  EVENT ev=SOURCE_DOWN src=distance inst=9 gen=1 reason=BYE
+  SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=7 gen=1 accepted=1056 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=1055 st_ok=1056 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=1056 check_fail=0 origin_bad=0
+  SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=9 gen=1 accepted=422 lost=0 unobs=0 dup=0 regr=0 ts_back=0 last_seq=421 st_ok=422 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=422 check_fail=0 origin_bad=0
+  FUSSTAT state=ACCEPTED attempt=1 ready=0 not_ready=LIGHT_DOWN|DISTANCE_DOWN|LIGHT_STALE|POSITION pos=UNAVAILABLE pos_n=0 pos_median_mm=0 pos_spread_mm=0 optic_flags=- optic_baseline=2000 optic_contrast=2286 optic_noise=0 optic_age_ms=- clock_held=0 errors=0 profile=SYNTHETIC-TEST
+  FINAL role=hub origin=SIMULATED degraded=1 iter=2109 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=1482 malformed=0 abusive_closes=0 log_dropped=0
+  SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+  STORE_CLOSE rc=-27 diag_saved=0 diag_unsaved=1
+---- last output of light (pid 429304, 212 lines, 0 over-long):
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1002 sent=1002 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1002 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1007 sent=1007 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1007 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1012 sent=1012 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1012 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1017 sent=1017 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1017 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1022 sent=1022 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1022 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1028 sent=1028 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1028 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1033 sent=1033 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1033 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1038 sent=1038 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1038 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1043 sent=1043 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1043 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1048 sent=1048 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1048 log_dropped=0
+  STAT role=light origin=SIMULATED inst=7 up=1 attempted=1053 sent=1053 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1053 log_dropped=0
+  SUMMARY role=light origin=SIMULATED inst=7 up=0 attempted=1056 sent=1056 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=1056 log_dropped=0 exit=0
+---- last output of distance (pid 429305, 213 lines, 0 over-long):
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=401 sent=401 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=401 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=403 sent=403 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=403 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=405 sent=405 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=405 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=407 sent=407 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=407 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=409 sent=409 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=409 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=411 sent=411 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=411 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=413 sent=413 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=413 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=415 sent=415 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=415 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=417 sent=417 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=417 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=419 sent=419 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=419 log_dropped=0
+  STAT role=distance origin=SIMULATED inst=9 up=1 attempted=421 sent=421 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=421 log_dropped=0
+  SUMMARY role=distance origin=SIMULATED inst=9 up=0 attempted=422 sent=422 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=422 log_dropped=0 exit=0
+[capture dir KEPT for inspection: /tmp/oc-s3c-cap-EoSPwI]
+[capture dir KEPT for inspection: /tmp/oc-s3c-cap-bbfUhG]
+[capture dir KEPT for inspection: /tmp/oc-s3c-cap-VpaJLU]
+test_multiproc_fusion: 6/7 scenarios passed, 1 failed check(s) [SIMULATED]
+make: *** [Makefile:258: memcheck-fusion-mp] Error 1

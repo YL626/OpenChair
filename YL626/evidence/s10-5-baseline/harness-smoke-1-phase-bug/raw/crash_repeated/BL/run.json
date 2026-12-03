@@ -1,0 +1,47 @@
+{
+ "arch": "BL",
+ "faults": [
+  [
+   6.0,
+   "light",
+   "crash"
+  ],
+  [
+   12.0,
+   "light",
+   "crash"
+  ],
+  [
+   20.0,
+   "light",
+   "crash"
+  ]
+ ],
+ "incarnations": [
+  {
+   "pid": 537057,
+   "launch_mono_ns": 114565738936469,
+   "exit_mono_ns": 114571739965151,
+   "returncode": -9
+  },
+  {
+   "pid": 537148,
+   "launch_mono_ns": 114572741737281,
+   "exit_mono_ns": 114577742683180,
+   "returncode": -9
+  },
+  {
+   "pid": 537236,
+   "launch_mono_ns": 114579744423221,
+   "exit_mono_ns": 114585745386321,
+   "returncode": -9
+  },
+  {
+   "pid": 537358,
+   "launch_mono_ns": 114589746890406,
+   "exit_mono_ns": 114597747908092,
+   "returncode": 0
+  }
+ ],
+ "first_launch_mono_ns": 114565738936469
+}
