@@ -1,0 +1,2 @@
+crw-rw---- 1 root i2c 89, 1 Oct 30 12:09 /dev/i2c-1
+crw-rw---- 1 root i2c 89, 2 Oct 30 12:09 /dev/i2c-2

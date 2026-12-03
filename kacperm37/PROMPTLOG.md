@@ -618,3 +618,104 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
 - **PR #32:** the three review fixes and this PROMPTLOG entry pushed, re-review requested from YL626.
 - **Host-tested only.** Pi verification hasn't been done yet. Follow `OpenChair-PR32-Pi-test-directions.pdf` after the merge and commit the evidence folder unedited.
 - **Still open (follow-up, per Alan):** hub integration of `oc_position` (his S6, PR #53), the 150 ms reader period, reader telemetry (including `offset_origin`), final placement thresholds.
+
+---
+
+## Session 2026-12-03 (same session, continued): Pi testing, PR #58 and the LIVE evidence
+
+- **Raw transcript:** the same file as the 2026-12-02 entry (`829b627d-1fb4-4239-b88c-b8b2ad90dbe5.jsonl`). The session continued after a context compaction.
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Starting point:** PR #32 merged by Alan (`b01ebb5`). Kacper pulled on the Pi and followed the test-directions PDF, pasting each step's output back to Claude.
+
+### Episode 3: `make test` fails on the Pi (PR #58)
+
+**Prompt:**
+
+> This is what I get after running step 0: *(Pi build and `make test` output pasted)*
+
+**What happened:**
+
+- `test_ipc` failed at `test_ipc.c:1172` and `:1176` on the Pi (aarch64), though it passes on x86-64. Because `make test` stops at the first failing binary, the 12 test programs after it never ran.
+- **Cause:** a test bug, not a product bug. `struct oc_sample` has a padding byte after `status`, and the test compared structs with `memcmp`, padding included. That byte's value after `*out = s` is unspecified: it happened to match on x86 and didn't on ARM. `test_sample.c` and `test_distance.c` already compared field by field for exactly this reason.
+- **Fix (`e72cf58`, PR #58):** use `same_sample()` in `test_ipc.c`, plus the identical pattern in `test_ipc_msg.c`, which passed on the Pi only by luck. The "output untouched" `memcmp` checks were left alone on purpose: both sides are `0xA5`-filled copies. The PR description explains the padding (with a layout table) and adds rules for the future: don't `memcmp` constructed structs, x86 passing is not Pi evidence, and use `make -k test` to see every failure.
+- After Alan merged #58, `make -k test` and then `make test` passed on the Pi (`make test exit=0`).
+- **Claude's mistakes:**
+  - It first told Kacper "14 test programs" didn't run, and repeated that in the PR. Counting the Makefile showed 12, and the PR was corrected before review.
+  - It first suggested `make -k test` as a workaround while the fix was pending. That was reasonable, but the run Kacper pasted next already included the fix, so Claude checked that #58 was merged before calling the pass meaningful. On the old code the failure is intermittent.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 4: Running the Pi tests
+
+**Prompts (selected):**
+
+> and with that, the tests should be good to go? No alteration on any commands?
+
+> in step 1, when it says "with the power off" do I literally have to turn the pi off? [...] Everything is already physically wired... or is this a software thing?
+
+> I have not been setting -E between power cycles, but I do have all terminal output saved into a text file.
+
+> Was I supposed to do anything to the sensor or just let it be?
+
+> I have accidentally killed 2104 and not the distance reader. How do I restart + overwrite the test
+
+> What I think I'll do is just scrap the test I acidentally duplicated [...] it shows the correct distance in the full pipeline run.
+
+> The reason why the sensor is reading a little short is because it's on a header on the breadboard, and I was measuring from the breadboard.
+
+**What happened:**
+
+- **PDF regenerated** (same file name in OpenChairExtra) so that every step that reboots sets `E` again, and so it mentions PR #58 and `make -k test`.
+- **Power off:** Claude explained that "power off" is the CLAUDE.md wiring-safety rule, only needed when changing wires. Step 2's power-cycle is a separate need: the chip reloads its factory offset only at power-on, and `sudo reboot` doesn't cut the 3.3 V rail, so it has to be a real unplug.
+- **Copy-paste breakage (Claude's PDF):** reading Kacper's terminal log showed the real problem wasn't `E`. Copying from the PDF turned its line wraps into real line breaks, which:
+  - put line breaks into some CSV file names (fixed by renaming; contents unchanged; recorded in `NOTES.txt`);
+  - stopped the CSV from being saved for 04b and 5a–5c. The rows went to the terminal instead and are in the log.
+
+  After that, Claude gave every command in chat with short lines.
+- **6a without a target:** the first LIVE demo passed with distance `non_ok=200`, because nothing was in front of the sensor. Claude's chat version of step 6 hadn't repeated the PDF's "hold it on target". The re-run with a card at 60 mm passed with `non_ok=0`. Kept together, the two runs show that capture acceptance doesn't check placement yet (input for Alan's PR #53).
+- **Wrong PID:** Kacper killed the hub instead of the distance reader. Claude advised keeping that run under a new name (`06b0`) rather than overwriting it, with a note. It turned out useful: the next run's `STORE_RECOVER` showed all 883 records the killed hub had written recovered with `torn=0 damaged=0`. The re-run used `pkill -f 'role distance'`, and 6b passed (`SOURCE_LOST`, exit 1, hub and light exit 0).
+- **Pushing back on skipping step 3:** Kacper wanted to rely on the 6a2 pipeline run for distance. Claude checked the demo logs and found they hold only counts; the millimetre values are only in the binary store. So 6a2 couldn't show accuracy. Kacper re-ran step 3 with proper distance cards: 800/800 OK, STABLE at 30/60/100 and OUT_OF_RANGE at 150, means 22.7/59.8/93.8/141.8.
+- **The −6 to −8 mm offset** turned out to be Kacper measuring from the breadboard, not the sensor face, which sits higher on its header. Recorded in `NOTES.txt`. No offset change was made.
+- **Claude's mistakes:**
+  - It first blamed the "Permission denied" risk on an empty `E` and told Kacper what to look for. The log showed `E` was set every time and the real cause was its own PDF's line wrapping. It had looked at the rendered pages and not considered that people copy from them.
+  - Its first reading of the step 3 numbers suggested a constant sensor bias. Kacper's explanation (ruler from the breadboard) was the better one.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 5: Committing the evidence
+
+**Prompt:**
+
+> I have forgotten to shift+s but now I did, things should be updated. I know Alan won't be big on file names/conventiosn, so a clear name like the one you provided works, put it in evidence/m3/pi-2026-12-03/. Update PROMPTLOG, and open the PR
+
+**What Claude did:**
+
+- Copied the Pi evidence folder into `evidence/m3/pi-2026-12-03/` unchanged, and checked it with `diff -r`.
+- **The terminal log:** the 12:18 copy on the Pi turned out not to be raw. It had been hand-edited: the first step 3 attempt was removed and a note added. Claude used the full 15:40 re-save instead. Kacper's note is quoted in the README as his statement, and the edited copy isn't committed.
+- Added `README.md` as an index, clearly marked as written afterwards. It covers each step's result and files, the step 3r table, notes in step order (including that 5c ran three times and that `00-make-test.txt` only holds the passing run), the `dirty_files=4` that wasn't investigated, and what the evidence does not show.
+- Checked `07-dmesg.txt` and both `dmesg-tail.txt` files: no I2C, error or under-voltage messages.
+- Scanned the log for secrets before committing. It contains only private LAN addresses and the Pi's public host-key fingerprint; no passwords are echoed.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **Merged:** PR #32 (VL6180X driver and review fixes) and PR #58 (the Pi test fix).
+- **PR open:** the evidence folder and this PROMPTLOG entry.
+- **LIVE-verified on the Pi:** the build and tests, the I2C bus, register readback, OK / RANGE_ERR / NO_TARGET / MOVING / STABLE / OUT_OF_RANGE behaviour, the offset carry-over and its sign, the full two-sensor capture with read-back, the distance-reader kill, and store recovery after a hub kill.
+- **Not verified:** distance accuracy against a reference measured from the sensor face, optical decoding, supervisor restart, soak.
+- **Follow-ups:**
+  - capture acceptance gated on `oc_position` (Alan's PR #53; the 6a run is the evidence it's needed);
+  - a fixed-target accuracy run;
+  - the reader logging `offset_origin`;
+  - the 150 ms reader period;
+  - copying this transcript into `kacperm37/transcripts/` at the milestone.

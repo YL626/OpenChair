@@ -1,0 +1,6 @@
+end=2026-12-03T12:52:54-07:00
+hub_rc=0 light_rc=0 distance_rc=137
+reason: distance reader exit status 137 (see m3-live-2026-12-03-125215/distance.err)
+reason: CAPRESULT verdict is not PASS: verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED
+reason: distance reader printed no SUMMARY
+RESULT FAIL exit=1

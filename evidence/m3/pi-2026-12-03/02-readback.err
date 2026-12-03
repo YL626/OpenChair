@@ -1,0 +1,7 @@
+summary: offset origin=NVM offset_mm=13
+summary: status OK=50
+summary: range_err NONE=50
+summary: position SETTLING=4 MOVING=12 STABLE=34
+summary: adapter attempts=50 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=50 p50=19528 p95=19631 p99=54237 max=54237
+summary: ok_mm n=50 min=62 max=71 mean=66.2 stddev=1.7
