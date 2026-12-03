@@ -1148,7 +1148,7 @@ It is the distance-side half of "a capture is accepted only while the distance s
 
 ## 10. Open low-level review items
 
-**Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
+**Data-plane regression items found during S4 slice 3 (confirmed; FIXED in S10.2, section 25 — the descriptions below are kept as the original finding).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").
 
 - **DP-1: POLLHUP is taken as EOF while datagrams are still queued.**
   - *Affected:* `oc_ipc_recv` (`src/oc_ipc.c`, the `n == 0` branch), which returns `-EPIPE` when `poll` shows `POLLHUP`/`POLLERR`. `service_slot` (`src/oc_hub.c`) then calls `end_conn(..., OC_HUB_CLOSE_EOF)`.
@@ -1168,7 +1168,7 @@ It is the distance-side half of "a capture is accepted only while the distance s
   - *When it happens in practice:* whenever a reader dies (crash, `SIGKILL`) with hub data unread, for example a BYE.
   - *Remedy:* on `-ECONNRESET`, record the reset and keep reading until EOF as defined in DP-1.
 
-The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`.
+The reproduction program used (development machine, not committed) links the real `oc_ipc.o`; both cases printed the values above. A fix needs its own fail-first tests in `tests/test_ipc.c` and `tests/test_hub.c`. (Done in S10.2: `test_dp1_*` / `test_dp2_*` in both files, section 25.)
 
 `oc_sample` byte layout, enum values and envelope; `SOCK_SEQPACKET` and single-executable launch; reconnect backoff values; restart bounds and the supervisor's own restarter; fallback-log rotation; API signatures and `tick` cadence; batching parameters; on-disk layout and segment sizes; evidence and trace caps; build integration (test registration, POSIX feature macros).
 
@@ -1788,3 +1788,48 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - A conservative `static_assert` on the child argv bound fired because it summed mutually exclusive option groups; the bound is now stated from the exclusions.
 
 **Status (2026-12-02).** Approved by the team on the report; committed as `ab6627f` on `YL626-S10-integration`, pushed, draft PR #57 (https://github.com/YL626/OpenChair/pull/57) targeting `YL626-S9-app`, reviewer kacperm37, references #42 without closing it. Carried forward: FIFO-only endpoints; PiTFT and GPIO backends outstanding; `UI_FAIL` on the hub's stdout rather than the fallback log, so soak tooling must capture and preserve the supervisor's stdout; start-up history scan and forced-sync latency need Pi measurements; single store ownership relies on the verified reap-before-replace behaviour.
+
+## 25. S10.2: data-plane end-of-stream fixes DP-1, DP-2 and the -O2 `now` warning (host-tested, SIMULATED)
+
+**Scope.** Only the three corrections approved for S10.2, on `YL626-S10-integration` (uncommitted for review, base `26a5ca5`). Changed: `src/oc_ipc.c`, `include/oc_ipc.h`, `src/oc_hub.c` (one line in `service_slot`), `include/oc_hub.h` (comment). Tests: `tests/test_ipc.c`, `tests/test_hub.c`. Not changed: the wire format, the control channel, the readers, `oc_fusion`, capture, recovery, the supervisor, the Makefile and the default optimization level. No new message, process or option.
+
+**Design.**
+- **DP-1 (section 10).** `oc_ipc_recv` reads 0 bytes both for EOF and for a zero-length datagram. It used to call that EOF whenever `poll` showed `POLLHUP`/`POLLERR`, which on a peer that had already exited discarded every datagram queued behind the zero-length one. Now it is EOF only if the peer hung up **and** `ioctl(SIOCINQ)` reports 0 queued bytes; on `SOCK_SEQPACKET` SIOCINQ counts all queued bytes, not only the next datagram. That is the same rule `oc_ctl_msg` uses (section 9f). Otherwise the zero-length datagram is consumed and counted as malformed (`-EBADMSG`, one protocol strike in the hub as before), and the next call reads the queued data. If SIOCINQ fails on a hung-up socket the result is EOF, the previous behaviour. A zero-length datagram that is the very last item before the hangup cannot be told apart from EOF and reads as EOF; nothing valid is behind it.
+- **DP-2 (section 10).** When the peer exits with our data unread (in practice, a reader killed with the hub's ACK or BYE unread), the first `recvmsg` fails with `ECONNRESET` although the peer's own datagrams are still queued. That error is reported once and cleared, which is why a second call delivered the data. `oc_ipc_recv` now records the reset (`conn.reset`, `st.rx_resets`) and retries once within the same call. The queue is then read normally and the connection ends with `-EPIPE` after it. `-ECONNRESET` is returned only if a second reset is reported in the same call; the hub's existing `-ECONNRESET` branch stays. `reset` is per connection (cleared by `adopt`); `rx_resets` is per object, like the other counters. In `service_slot` an `-EPIPE` on a connection that saw a reset ends with `OC_HUB_CLOSE_RESET`, so `SOURCE_DOWN reason=RESET` is reported as before, only now after the queued samples.
+- **Bounded draining and loss attribution.** Draining still goes through the per-slot batch budget in `service_slot`, so a dying reader's queue is read over several steps and never stalls other slots (the hub test asserts at most `batch` deliveries per step). Samples queued behind the reset are now delivered, so `seq.lost` no longer counts them as lost. Real gaps in a reader's numbering are still reported as `gap`/`lost` as before. Endings the hub causes by design (SUPERSEDED, SHUTDOWN, ABUSE, data behind a BYE) still discard what is unread, as `oc_hub.h` documents; the loss counters do not mix the two cases.
+- **Identity across replacement.** Samples are attributed to the connection that read them. A dead instance's queue is drained on its own slot and its SOURCE_DOWN precedes any sample of the replacement (`oc_hub_authorize`/HELLO path unchanged). While the incumbent is still draining, a replacement HELLO for the same source gets the existing retryable `DUPLICATE_SOURCE` (not in `permanent_reject`), so the longer drain cannot turn into a permanent reader failure.
+- **Fusion and capture.** The section 14 argument (acceptance uses only delivered samples up to the closing one; per-source order, contiguous seq and non-decreasing time; a SOURCE_DOWN during a capture rejects) is unchanged. S10.2 only adds samples the reader really sent before dying, in order and still before the SOURCE_DOWN. So a capture interrupted by a reader's death is still rejected (F2/F4b), and no rejection rule was changed.
+- **-O2 `maybe-uninitialized`.** With `-O2` GCC reported `now` possibly uninitialized at `oc_ipc.c` lines 41 and 62 (callers of `mono_now`). The cause was real: `mono_now` returned `-errno`, and if `clock_gettime` failed with `errno == 0` it returned 0 (success) without setting `*out`. It now returns `-EIO` in that case, so the success value is returned only with `*out` set. There is no suppression pragma, no dummy initializer and no change to the default `-O0`/`-g` build.
+
+**Tests and verification on the final code** (raw output: `YL626/evidence/s10-2-dataplane/`):
+- **Fail-first.** Run against the new header fields only, with no behaviour change:
+  - `test_ipc`: 12 failed checks. DP-1 returned `-EPIPE` (-32) where `-EBADMSG` was expected; DP-2 returned `-ECONNRESET` (-104) where a sample was expected.
+  - `test_hub`: 7 failed checks. DP-2 delivered 0 of 43 queued samples; DP-1 delivered 0 of 10.
+  - The committed `oc_ipc.c` at `-O2 -Werror`: 3 `maybe-uninitialized` errors, exit 1.
+  - The object-reuse check in `test_dp2_reset_keeps_queued_data` (flag cleared on the next connection) was added together with its `adopt()` fix, so it was not fail-first.
+- **New tests in `test_ipc`.**
+  - `test_dp1_zero_length_before_queued_data` covers three cases: zero-length + sample + close; two zero-length + two samples; zero-length last → EOF. EOF stays EOF.
+  - `test_dp2_reset_keeps_queued_data` covers: unread hub datagram, then seq 7–9 all delivered in order, `reset` set, `rx_resets == 1`, then sticky EOF; a reset with nothing queued → EOF, still recorded; reuse of the object clears the flag but keeps the counter.
+- **New tests in `test_hub`.**
+  - `test_dp2_reader_killed_with_queued_samples` (batch 4, 43 samples queued behind an unread ACK, close): all delivered with seq 0..42 and instance 1, `lost == 0`, at most 4 per step, `SOURCE_DOWN reason=RESET` after the last sample. Replacement instance 2 then delivers 5 samples with instance 2, generation 2, `first_of_instance` only on the first, and `lost` still 0.
+  - `test_dp1_zero_length_then_queued_samples`: all 10 samples delivered, malformed 1, `reason=EOF` after the last sample.
+- **Passed (exit 0), one sequential script.** Plain: `test-ipc`, `test-hub`, `test-multiproc` (8/8), `test-stress` (2/2), `test-live` (6/6), `test-m3a` (5/5), `test-capture`, `test-fusion`, `test-fusion-mp` (7/7), `test-ctl-child`. ASan/UBSan: `asan-ipc`, `asan-hub`, `asan-multiproc`, `asan-fusion-mp` (7/7), `asan-m3a`, `asan-live`, `asan-ctl-child`. Valgrind: `memcheck-ipc`, `memcheck-hub`, `memcheck-multiproc`, `memcheck-m3a`.
+- **Failed once: `memcheck-fusion-mp`** (exit 2; 6/7 scenarios, 1 failed check; no Valgrind errors, 20 of 20 process summaries `0 errors`).
+  - The failed check is F4a `FUSSTAT state == REJECTED` (`tests/test_multiproc_fusion.c:246`). The decision itself was correct (`FUSRESULT verdict=REJECTED reason=LIGHT_LOST`); the FUSSTAT line the test held was still `state=CAPTURING`.
+  - Mechanism, from code reading: `emit_periodic` prints the `SRC` lines before `FUSSTAT` in each `stat_ms` tick. The test waits for `reconn >= 1 && ready == 1`, and a pre-rejection FUSSTAT also has `ready=1`. If the rejection and the reconnect fall in the same tick, the wait can be satisfied between the two lines. This check is not guarded by `g_valgrind`, unlike F4a's other timing-dependent check, and the race exists in the committed test.
+  - Follow-up, `f4a-valgrind-head-vs-s10-2.txt`: three alternating Valgrind runs each of committed HEAD and the S10.2 code, all 7/7 and all F4a `state=REJECTED`, with 0 Valgrind errors.
+  - The failure did not reproduce, so the race explanation is from code reading, not a deterministic reproduction. The test was not changed; making it robust (wait for a FUSSTAT emitted after the FUSRESULT) is a separate test fix for review.
+- **Strict optimized compile.** Every `src/*.c` and `src/ui/*.c` compiles clean at `-std=c23 -Wall -Wextra -Werror -pedantic -O2` (49 files), and `oc_ipc.c` also at `-O3`. The default build (`make`) is clean and unchanged.
+- **Not run, by agreement.** `make test` / `make asan` / `make memcheck` as a whole, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (no supervisor or control-channel code changed; the supervisor sees DP changes only as later SOURCE_DOWN timing inside the hub), mutation campaign, fresh-context review (still due once for the S10 slice group).
+
+**Limitations.**
+- Host-only (WSL2, Linux 6.18) and SIMULATED. The SIOCINQ-on-SEQPACKET and once-reported ECONNRESET behaviour were observed on this kernel; they need re-checking on the Pi's kernel (the existing tests will do that when run there).
+- A misbehaving reader's trailing zero-length datagram reads as EOF (not counted as malformed).
+- The retry is once per call; a second reset report within one call still returns `-ECONNRESET` and ends the connection (not expected from AF_UNIX).
+- A longer drain delays a replacement reader's acceptance (retryable `DUPLICATE_SOURCE`) by at most the steps needed to drain one socket buffer; this was not measured on the Pi.
+- The intermittent F4a status-line race under Valgrind is open (above).
+
+**Learning notes.**
+- On `SOCK_SEQPACKET`, "0 bytes" and `ECONNRESET` are both *reports*, not states. A zero-length datagram and EOF look the same, and a reset is reported once and then cleared. A correct end-of-stream test asks the kernel what is still queued instead of trusting the first signal. The control channel already did this; the data plane now matches it.
+- The `-O2` warning was a real bug: `-errno` is not guaranteed nonzero, so an error path could return success with the output unset. Fixing the error contract removed the warning; initializing `now` would only have hidden it.
+- One intermittent failure, a status line read too early, was investigated with an A/B run against the committed code before deciding what it was, and is reported as a failure rather than rerun until it passed.

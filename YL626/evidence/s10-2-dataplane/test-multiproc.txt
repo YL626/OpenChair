@@ -1,0 +1,32 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o -o build/plain/test_multiproc
+timeout 300 ./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-aCFRLp
+  T1 elapsed=1602 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=427155 light=427148 distance=427169 (harness=427147)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=201 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=925 sent=264 bp_drop=41 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 41
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 199 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 427148, inst 7; reader attempted 945->986 unsent_disc 620->639; hub last_seq 944->985 lost 41->60 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=182 frozen; light accepted 326 -> 427; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=427 attempted=1107 (bp_drop=41 unsent_disc=639) | hub accepted=427 lost=60 unobs=620
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 204 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]

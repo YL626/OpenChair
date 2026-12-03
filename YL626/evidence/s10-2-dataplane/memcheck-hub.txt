@@ -1,0 +1,40 @@
+== test_in_order_from_zero
+== test_first_nonzero_is_prefix_not_loss
+== test_gaps
+== test_rejects_do_not_advance
+== test_wraparound
+== test_half_range_boundary
+== test_timestamps
+== test_timestamp_on_gap_sample
+== test_reset_clears_everything
+== test_null_and_consistency
+== test_randomized_against_model
+test_hub_seq: all passed
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 101 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_dp2_reader_killed_with_queued_samples
+== test_dp1_zero_length_then_queued_samples
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: all passed

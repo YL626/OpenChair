@@ -280,7 +280,9 @@ static int service_slot(struct oc_hub *h, unsigned i)
         if (rc == -EAGAIN)
             break;
         if (rc == -EPIPE) {
-            end_conn(h, i, OC_HUB_CLOSE_EOF);
+            /* S10.2 (DP-2): a reset no longer ends the connection at once; the
+             * queued data was read first, and the reason stays RESET. */
+            end_conn(h, i, slot->conn.reset ? OC_HUB_CLOSE_RESET : OC_HUB_CLOSE_EOF);
             break;
         }
         if (rc == -ECONNRESET) {

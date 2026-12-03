@@ -1,0 +1,36 @@
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 100 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_dp2_reader_killed_with_queued_samples
+FAIL tests/test_hub.c:1218: steps >= (int)(sent / 4)
+FAIL tests/test_hub.c:1219: sink.samples[LIGHT] == 0, want sent == 43
+FAIL tests/test_hub.c:1223: last >= 0 && down >= 0 && last < down
+FAIL tests/test_hub.c:1238: sink.samples[LIGHT] == 5, want sent + 5 == 48
+== test_dp1_zero_length_then_queued_samples
+FAIL tests/test_hub.c:1269: sink.samples[LIGHT] == 0, want 10 == 10
+FAIL tests/test_hub.c:1270: stats_of(&f).malformed == 0, want 1 == 1
+FAIL tests/test_hub.c:1274: last >= 0 && down >= 0 && last < down
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: 7 FAILURE(S)
+exit=1

@@ -1,0 +1,36 @@
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+== test_dp1_zero_length_before_queued_data
+FAIL tests/test_ipc.c:1650: recv_wait(&p.hub, &m) == -32, want -EBADMSG == -74
+FAIL tests/test_ipc.c:1651: p.hub.st.rx_malformed == 0, want 1 == 1
+FAIL tests/test_ipc.c:1669: recv_wait(&p.hub, &m) == -32, want -EBADMSG == -74
+FAIL tests/test_ipc.c:1670: oc_ipc_recv(&p.hub, &m) == -32, want -EBADMSG == -74
+== test_dp2_reset_keeps_queued_data
+FAIL tests/test_ipc.c:1707: rc == -104, want 0 == 0
+FAIL tests/test_ipc.c:1708: rc != 0 || (m.type == OC_MSG_SAMPLE && m.u.sample.seq == i)
+FAIL tests/test_ipc.c:1708: rc != 0 || (m.type == OC_MSG_SAMPLE && m.u.sample.seq == i)
+FAIL tests/test_ipc.c:1710: p.hub.reset && p.hub.st.rx_resets == 1
+FAIL tests/test_ipc.c:1711: oc_ipc_recv(&p.hub, &m) == 0, want -EPIPE == -32
+FAIL tests/test_ipc.c:1713: p.hub.st.rx_resets == 0, want 1 == 1
+FAIL tests/test_ipc.c:1722: recv_wait(&p.hub, &m) == -104, want -EPIPE == -32
+FAIL tests/test_ipc.c:1723: p.hub.reset && p.hub.st.rx_resets == 1
+test_ipc: 12 FAILURE(S)
+exit=1

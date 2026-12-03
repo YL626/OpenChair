@@ -1,0 +1,23 @@
+test-ipc exit=0 secs=2
+test-hub exit=0 secs=1
+test-multiproc exit=0 secs=9
+test-stress exit=0 secs=14
+test-live exit=0 secs=7
+test-m3a exit=0 secs=26
+test-capture exit=0 secs=0
+test-fusion exit=0 secs=0
+test-fusion-mp exit=0 secs=109
+test-ctl-child exit=0 secs=6
+asan-ipc exit=0 secs=8
+asan-hub exit=0 secs=2
+asan-multiproc exit=0 secs=9
+asan-fusion-mp exit=0 secs=110
+asan-m3a exit=0 secs=26
+asan-live exit=0 secs=8
+asan-ctl-child exit=0 secs=6
+memcheck-ipc exit=0 secs=3
+memcheck-hub exit=0 secs=1
+memcheck-multiproc exit=0 secs=12
+memcheck-fusion-mp exit=2 secs=113
+memcheck-m3a exit=0 secs=30
+DONE

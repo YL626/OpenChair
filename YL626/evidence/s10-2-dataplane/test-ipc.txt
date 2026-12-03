@@ -1,0 +1,39 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc_msg.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/plain/test_ipc
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+== test_dp1_zero_length_before_queued_data
+== test_dp2_reset_keeps_queued_data
+test_ipc: all passed
