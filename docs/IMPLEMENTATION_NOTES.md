@@ -2139,3 +2139,32 @@ One focused independent review of S10.4 and C1-C5 (commits fe5a3b2, 94e3dbb). **
 **Fail-first.** `tools/soak/tests/test_review_fixes.py` (7 tests: 6 failures and 1 error before the fixes) and `test_mech_e.Targets.test_missing_latency_window_or_source_is_an_unmet_row` (failed before). `BuildIdentity` tests now use a private temporary git checkout, because the new check correctly flagged this working tree's own uncommitted edits.
 
 **Verification on the corrected code** (`YL626/evidence/s10-4-review/`): `make test-soaktools` 66 OK, `make test-evaltools` 55 OK, `make soak-smoke`. No C code changed; no C suites run.
+
+## 31. One-hour SIMULATED rehearsal (2026-12-02; host-only, REHEARSAL)
+
+Authorized after the section 30 corrections. Raw evidence and full measurements: `YL626/evidence/s10-4-rehearsal/` (README). Never graded soak evidence; nothing ran on the Pi.
+
+- **Build and configuration.** Clean committed tree at `5af8486`; `make release` BUILDINFO `dirty=0`, binary SHA-256 `15639aa7...111dcb`, `build_problems: []`, binary unchanged at the end. Isolated run directory, store, runtime directory and instance lock; independent of the systemd unit. `OC_INPUT=sim`, headless, `OC_HB_LOG_MS=60000`, `OC_CHILD_STAT_MS=60000`. Scaled schedule: light SIGKILL 600 s, distance SIGKILL 1500 s, light SIGSTOP 2400 s, hub SIGKILL 3000 s; stop 3600 s after `STARTUP_COMPLETE`.
+- **Result: REHEARSAL-PASS**, every course and project check PASS, performance PASS, run `SHA256SUMS` verified (10 files, also after copying).
+  - Duration 3600.145 s.
+  - Heartbeats: 60 per component, maximum gap 60 s.
+  - Faults: all four delivered once through a pidfd and recovered with visible degradation.
+
+    | Fault | Detect | Valid service |
+    |---|---|---|
+    | Reader crash | 0.2–0.3 ms | 1.03–1.06 s |
+    | Light hang | 2.6 s | 3.6 s |
+    | Hub crash | 1.1 ms | 1.5 s, with store recovery |
+
+    These times include the 1 s policy backoff.
+  - Resources: RSS 2.3–2.5 MiB per process; mean CPU ≤ 0.18 % per process; supervisor descriptors constant at 10 with no RSS growth.
+  - Sample-to-hub latency p99 71 µs.
+  - Sample accounting: 0.10 % unaccounted, attributed to the abrupt kills and the final shutdown.
+  - Orderly end: waitpid exit status 0.
+- **Storage.** 514 kB/h measured, of which the monitor is 60 %, the stdout stream 22 % and the fallback log 16 %. That projects to about 25 MB for 48.5 h. This is preliminary host evidence under SIMULATED rates: not a Pi write rate or an SD-card requirement. The graded rate must come from a LIVE rehearsal on the Pi.
+- **Finding R11 (section 30).** The run had only two DISK records. Fixed afterwards in `dec2f7d` (unit-tested); not yet exercised in a process-level run.
+- **Limitations.**
+  - Host x86_64 WSL2 with SIMULATED input and no UI.
+  - The release uses the plain `-O0 -g` flags.
+  - The latency windows (idle and loaded) were not defined, so the `mech_e` latency targets read `no_data`. This is by design: this was not an evaluation run.
+  - One run, not a distribution.

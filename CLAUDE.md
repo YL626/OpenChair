@@ -862,17 +862,19 @@ forcing a diagnosis.
 
 
 
-## Current status and resume point (2026-12-03, S10.1-S10.3 complete host-side)
+## Current status and resume point (2026-12-02, S10.1-S10.4 complete host-side)
 
 Full record: docs/IMPLEMENTATION_NOTES.md section 27 (resume point, evaluation
 findings, remaining work, integration gate status); sections 23-26 for detail.
 
-- PHASE: application stages S1-S9 and integration/evaluation slices S10.1-S10.3
+- PHASE: application stages S1-S9 and integration/evaluation slices S10.1-S10.4
   are complete HOST-SIDE (SIMULATED only; nothing hardware-verified). No new
   application features. S10.4 (deployment, soak runner, verdict; section 29)
-  is IMPLEMENTED HOST-SIDE and awaiting review (uncommitted at the stop
-  point); the one-hour SIMULATED rehearsal needs approval of its report. The
-  graded 48 h soak waits for the final integration acceptance gate (E).
+  committed 94e3dbb; its fresh-context review (section 30) found no false-PASS
+  path, corrections 5af8486 + dec2f7d. One-hour SIMULATED rehearsal (section 31)
+  on 5af8486: REHEARSAL-PASS, about 514 kB/h on the host. Next (not started):
+  S10.5 baseline, S10.6 accuracy harness. The graded 48 h soak waits for the
+  final integration acceptance gate (E) and a LIVE rehearsal on the Pi.
 
 - Dependencies:
   - #32 (Kacper, VL6180X + oc_position) MERGED into main at b01ebb5 (PR head
@@ -890,7 +892,8 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
   #53 S6 YL626-S6-fusion 48956d6 -> main | #54 S7 YL626-S7-lookup 7dfae97 -> S6 |
   #55 S8 YL626-S8-ui 864c4a1 -> S7 | #56 S9 YL626-S9-app -> S8 |
   #57 S10 YL626-S10-integration -> S9: S10.1 ab6627f, S10.2 11c413d + F4a
-  test fix 35bc65d, S10.3 a94c42a (+ docs/transcript commits).
+  test fix 35bc65d, S10.3 a94c42a, C1-C5 fe5a3b2, S10.4 94e3dbb + review
+  fixes 5af8486, dec2f7d (+ docs/evidence/transcript commits).
 
 - S10.1 (#42, section 24): supervisor forwards --store-dir and the UI (FIFO
   endpoints opened by the hub); stale input discarded after recovery.
