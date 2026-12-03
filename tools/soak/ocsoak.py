@@ -330,6 +330,11 @@ def signal_verified(pid: int, starttime: int, sig: int) -> str:
         ops.close(fd)
 
 
+def disk_record_due(decision: str, last: str | None, t: float, last_put_t: float | None) -> bool:
+    """A DISK record when the decision changes and at least every RUNNER_HB_S (pure; tested)."""
+    return decision != last or last_put_t is None or t - last_put_t >= RUNNER_HB_S
+
+
 def disk_decision(free: int, reserve: int, remaining_s: float, rate_bph: float, expected_bph: float) -> str:
     """ok | warn_projection | warn_rate | guard (pure; tested)."""
     if free < reserve:
@@ -673,8 +678,8 @@ class Runner:
                 d, info = self.disk_check(max(0.0, (stop_at - mono_ns()) / 1e9))
                 if d == "guard" and self.stop_sent_t is None:
                     self.stop_reason = "DISK_GUARD"
-                if d != st["last_disk"] or t >= nxt["hb"]:
-                    st["last_disk"] = d
+                if disk_record_due(d, st["last_disk"], t, st.get("disk_put_t")):
+                    st["last_disk"], st["disk_put_t"] = d, t
                     self.put("DISK", **info)
         if t >= nxt["hb"]:
             nxt["hb"] = t + RUNNER_HB_S

@@ -139,6 +139,20 @@ class LoopResilience(unittest.TestCase):
         self.assertTrue(ocsoak.stop_delivered(recs))
 
 
+class DiskRecordCadence(unittest.TestCase):
+    """Found by the one-hour rehearsal (section 30, R11): a DISK record was written only
+    when the decision changed or a disk check fell in the same 0.2 s tick as the runner
+    heartbeat, so an hour with a steady decision left only the start record."""
+
+    def test_record_on_change_and_at_least_every_heartbeat_interval(self):
+        due = ocsoak.disk_record_due
+        self.assertTrue(due("ok", None, 0.0, None))                     # first check
+        self.assertFalse(due("ok", "ok", 60.0, 0.0))
+        self.assertTrue(due("warn_rate", "ok", 61.0, 0.0))              # decision changed
+        self.assertTrue(due("ok", "ok", ocsoak.RUNNER_HB_S, 0.0))       # periodic, independent of ticks
+        self.assertFalse(due("ok", "ok", ocsoak.RUNNER_HB_S - 1, 0.0))
+
+
 class PidfdPreflight(unittest.TestCase):
     def test_plan_refuses_without_pidfd(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -2134,6 +2134,7 @@ One focused independent review of S10.4 and C1-C5 (commits fe5a3b2, 94e3dbb). **
 | R8 | nit | Heartbeat lead and tail may each approach 1 h | Kept: meets "at least hourly" literally; the 2x-interval regularity check warns |
 | R9 | nit | 60 s start-up timeout vs an unmeasured Pi history scan | Kept (fails closed as `STARTUP_MISSING`); re-check after the Pi measurement |
 | R10 | nit | No SIGKILL escalation for a hung supervisor | Kept: the run stays INCOMPLETE (never PASS); a hung supervisor is a finding to investigate, not to mask |
+| R11 | minor (found by the one-hour rehearsal, section 31) | Periodic DISK records were written only when a disk check fell in the same 0.2 s tick as the runner heartbeat: the rehearsal recorded only the start record and `DISK_FINAL` in one hour (verdict unaffected; the disk trace of a graded run would have been missing) | Fixed after the rehearsal: a DISK record on every decision change and at least every 5 min (`disk_record_due`, unit-tested fail-first). Not yet exercised in a process-level run |
 
 **Fail-first.** `tools/soak/tests/test_review_fixes.py` (7 tests: 6 failures and 1 error before the fixes) and `test_mech_e.Targets.test_missing_latency_window_or_source_is_an_unmet_row` (failed before). `BuildIdentity` tests now use a private temporary git checkout, because the new check correctly flagged this working tree's own uncommitted edits.
 
