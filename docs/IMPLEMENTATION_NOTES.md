@@ -2349,3 +2349,97 @@ One independent fresh-context review covered 49bb8c3 (S10.5) and 292f885 (S10.6)
 - **Definition policy:** synthetic controller definitions are not to be enabled for LIVE or REPLAYED production input to make evaluation easier.
 - **Physical provenance:** the physical evaluation path must keep actual acquisition provenance and keep emulator measurements apart from wheelchair-controller measurements.
 - **No controller-specific diagnosis has been validated.**
+
+## 35. S10 close and transition to physical integration and final delivery (2026-12-03)
+
+**Development phase closed.** Application stages S1–S9 and all six S10 integration-preparation slices are implemented host-side:
+- S10.1: supervised UI and store;
+- S10.2: data-plane end of stream;
+- S10.3: Mechanism E instrumentation;
+- S10.4: deployment and soak tooling;
+- S10.5: threaded baseline;
+- S10.6: accuracy harness.
+
+Everything is SIMULATED or SYNTHETIC; nothing is hardware-verified. There is **no further general-purpose hardware-independent development phase**. Future work is limited to:
+- physical hardware operation;
+- integration compatibility;
+- confirmed defects;
+- missing graded evaluation requirements;
+- final deployment and submission.
+
+None of these has started.
+
+**Final S10 commits** (branch `YL626-S10-integration`, pushed; the stack is never rebased or force-pushed):
+
+| Slice | Commits |
+|---|---|
+| S10.1 | ab6627f |
+| S10.2 | 11c413d, plus the F4a test fix 35bc65d |
+| S10.3 | a94c42a |
+| Review corrections C1–C5 | fe5a3b2 |
+| S10.4 | 94e3dbb, plus the review fixes 5af8486 and dec2f7d |
+| S10.5 | 49bb8c3 |
+| S10.6 | 292f885 |
+| S10.5/S10.6 review corrections | 5cf15f2 |
+
+Docs, evidence and transcript snapshots are committed separately.
+
+**PR status (2026-12-03).**
+- #57 (S10) is a draft, based on #56. Its title and body cover S10.1–S10.6 and reference #42, #39, #43, #45 and #41 without closing keywords.
+- Drafts #53–#56 (S6–S9) are open, with no reviews.
+- Upstream dependencies #50 (S4, 48a89ae) and #52 (S5, 6e9a19e) are **open, with no reviews submitted**.
+- #32 is merged (main b01ebb5).
+- Nothing was merged, rebased or force-pushed.
+
+**S10.5/S10.6 review.** Section 34: no blocker. F1 (CPU difference unresolved) and F2 (false rejections beyond the two seeds, caused by the effective flash-gap minimum) are corrected in the claims. F3 (duplicate scoring) is fixed in code. F4–F7 are documented.
+
+**Final integration acceptance gate.** Recorded 2026-12-02, verbatim in section 27, **unchanged and not satisfied**. It is a future gate, not an authorization to integrate:
+- A. Git replay after #50 and #52 merge.
+- B. Compatibility review.
+- C. Integrated verification with preserved evidence.
+- D. Physical acceptance before freeze.
+- E. Release; no graded 48 h soak before the integrated build passes acceptance review.
+
+**Remaining physical integration requirements (gate D).**
+- *Pi set-up and the sensor bus:*
+  - Pi OS set-up per README;
+  - I2C enabled;
+  - VL6180X register readback and distance (mandatory before freeze);
+  - ADS1115 and ALS-PT19 acquisition;
+  - the shared I2C bus.
+- *Display and buttons:* PiTFT display and button adapters. Overlays, GPIO mapping and permissions come only after hardware verification.
+- *The application on the Pi:*
+  - the supervised application and persistent store on the Pi;
+  - deployment through `deploy/` and the systemd unit, with group membership verified on the Pi;
+  - measured current draw before the battery is chosen.
+- *Calibration and measurements:*
+  - positioning and optical calibration (shroud geometry, gain, sampling rate);
+  - start-up history scan, SD forced-sync latency and p99 UI service latency;
+  - actual crash and hang recovery.
+- *Controller:* controller documentation and timing validation. SHARK stays PROPOSED, and automatic LIVE diagnosis stays disabled until timing and calibration evidence supports it.
+
+**Outstanding evaluation and submission requirements.**
+- *Integration and Mechanism D:*
+  - clean integration (gate A–C) after #50 and #52 merge;
+  - Mechanism D evaluation and comparison (Kacper).
+- *Mechanism E on the Pi:*
+  - latency distributions, idle and loaded;
+  - CPU and RSS/PSS;
+  - fault injection;
+  - the threaded-baseline comparison, with a resolved CPU difference.
+- *Domain metric:* LED-emulator accuracy needs the emulator tooling, a replay input and a definition-policy decision (`bench/accuracy/LED_EMULATOR.md`). Synthetic definitions stay refused for LIVE and REPLAYED input.
+- *Soak:* a LIVE rehearsal, then the graded 48 h soak.
+- *Documents:*
+  - EVALUATION.md;
+  - README clean-Pi instructions;
+  - each partner's PROMPTLOG.md and REFLECTION.md.
+- *Process:*
+  - Claude transcripts at every milestone;
+  - at least 40 meaningful commits with substantial authorship from both partners;
+  - partner reviews of the open PRs.
+
+**Carry forward.**
+- Section 34's evaluation limitations.
+- The S10.5 limitations (BASELINE.md).
+- The rehearsal limitations: 263 unaccounted samples, descriptor-count variation, undecided release optimisation flags, the preliminary 25 MB projection, unmeasured LIVE Pi write rates.
+- Awaiting Kacper: IO_ERR, the provisional result storage format, SHARK DOCUMENTED status, the optional BACK button, and review of the control-message byte layouts and restart-policy values.

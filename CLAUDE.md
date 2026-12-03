@@ -874,27 +874,44 @@ forcing a diagnosis.
 
 
 
-## Current status and resume point (2026-12-02, S10.1-S10.4 complete host-side)
+## Current status and resume point (2026-12-03, S10 complete host-side; development phase CLOSED)
 
-Full record: docs/IMPLEMENTATION_NOTES.md section 27 (resume point, evaluation
-findings, remaining work, integration gate status); sections 23-26 for detail.
+Full record: docs/IMPLEMENTATION_NOTES.md section 35 (S10 close, transition,
+remaining requirements), section 34 (S10.5/S10.6 review), section 27 (gate
+verbatim); sections 23-33 for detail.
 
-- PHASE: application stages S1-S9 and integration/evaluation slices S10.1-S10.4
-  are complete HOST-SIDE (SIMULATED only; nothing hardware-verified). No new
-  application features. S10.4 (deployment, soak runner, verdict; section 29)
-  committed 94e3dbb; its fresh-context review (section 30) found no false-PASS
-  path, corrections 5af8486 + dec2f7d. One-hour SIMULATED rehearsal (section 31)
-  on 5af8486: REHEARSAL-PASS, about 514 kB/h on the host. The graded 48 h soak waits for the
-  final integration acceptance gate (E) and a LIVE rehearsal on the Pi.
-  S10.5 (Mechanism E threaded comparison baseline, section 32) IMPLEMENTED
-  HOST-SIDE, committed 49bb8c3. S10.6 (accuracy harness, section 33) IMPLEMENTED
-  HOST-SIDE and awaiting review (uncommitted at the stop point): 0/172 unsafe
-  outputs on two seeds; band-edge sweep shows the effective timing window is
-  ~40-60 ms narrower than the nominal bands. Next: physical integration
-  (bench/accuracy/LED_EMULATOR.md is a procedure only, not run). Carry forward:
-  263 unaccounted samples in the one-hour rehearsal (never claim zero loss);
-  occasional descriptor-count variation; release optimization flags undecided;
-  25 MB storage projection preliminary; LIVE Pi write rates unmeasured.
+- PHASE: hardware-independent development is FINISHED. Application stages
+  S1-S9 and all six S10 integration-preparation slices (S10.1-S10.6) are
+  complete HOST-SIDE (SIMULATED/SYNTHETIC only; nothing hardware-verified).
+  There is NO further general-purpose host-side development phase. Future work
+  is limited to: physical hardware operation, integration compatibility,
+  confirmed defects, missing graded evaluation requirements, final deployment
+  and submission. None of these has started.
+  - S10.4 deployment/soak tooling 94e3dbb, review fixes 5af8486 + dec2f7d;
+    one-hour SIMULATED rehearsal REHEARSAL-PASS (section 31).
+  - S10.5 Mechanism E threaded baseline 49bb8c3 (section 32).
+  - S10.6 accuracy harness 292f885 (section 33).
+  - S10.5/S10.6 fresh-context review: no blocker; corrections 5cf15f2
+    (section 34): S10.5 CPU difference NOT resolved (withdrawn "22 %");
+    S10.6 claims scoped to seeds; 60-seed battery 2/3120 false rejections
+    (effective flash-gap minimum ~220 ms vs nominal 150 ms), 0/5100 incorrect
+    acceptances, 0/10320 unsafe; duplicate-result scoring fixed.
+- Evaluation limitations to carry (never overstate):
+  - 274/274 scored synthetic trials matched on two seeds; 0 incorrect
+    acceptances in 170 expected rejections; 0 unsafe in 344 trials. These are
+    constructed software scenarios, NOT real-world diagnostic accuracy.
+  - Timing margins are specific to the synthetic profile and sampling config;
+    some optical rejections take about 60 s; emulator scoring not implemented.
+  - Never enable synthetic controller definitions for LIVE or REPLAYED input
+    to ease evaluation; physical evaluation must keep acquisition provenance
+    and separate LED-emulator from wheelchair-controller measurements.
+  - No controller-specific diagnosis has been validated.
+  - S10.5: host-only, idle, 5 trials (preliminary); summed RSS double-counts
+    (use PSS on the Pi); CPU difference unresolved; abandoned threads may
+    accumulate (unquantified); final comparison needs matched idle/loaded Pi runs.
+  - Soak rehearsal: 263 unaccounted samples (never claim zero loss);
+    descriptor-count variation; release optimization flags undecided; 25 MB
+    projection preliminary; LIVE Pi write rates unmeasured.
 
 - Dependencies:
   - #32 (Kacper, VL6180X + oc_position) MERGED into main at b01ebb5 (PR head
@@ -902,18 +919,20 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
     c9bf978, kept as the reproducibility reference (local/s6-base 1072a5c =
     old main 16afc6b + #50 + #52 + #32@c9bf978; local only, preserved).
   - #50 (S4 YL626-S4-supervisor 48a89ae) and #52 (S5 YL626-S5-optical 6e9a19e)
-    remain integration dependencies: both OPEN, no review decision as of
-    2026-12-03. Re-check their GitHub status before acting.
+    remain integration dependencies: both OPEN, NO reviews submitted, as of
+    2026-12-03 (main still b01ebb5). Re-check their GitHub status before acting.
   - Do NOT replay/rebase/merge/force-push. After #50 and #52 merge: replay
     S6..S10 onto main (with #32@2eff020) in order, full integrated regression,
     retarget the drafts.
 
 - Stacked draft PRs (reviewer kacperm37; never modify kacperm37-* branches):
   #53 S6 YL626-S6-fusion 48956d6 -> main | #54 S7 YL626-S7-lookup 7dfae97 -> S6 |
-  #55 S8 YL626-S8-ui 864c4a1 -> S7 | #56 S9 YL626-S9-app -> S8 |
-  #57 S10 YL626-S10-integration -> S9: S10.1 ab6627f, S10.2 11c413d + F4a
-  test fix 35bc65d, S10.3 a94c42a, C1-C5 fe5a3b2, S10.4 94e3dbb + review
-  fixes 5af8486, dec2f7d (+ docs/evidence/transcript commits).
+  #55 S8 YL626-S8-ui 864c4a1 -> S7 | #56 S9 YL626-S9-app e362d71 -> S8 |
+  #57 S10 YL626-S10-integration -> S9 (draft, S10.1-S10.6, refs #42 #39 #43
+  #45 #41, no closing keywords): S10.1 ab6627f, S10.2 11c413d + F4a test fix
+  35bc65d, S10.3 a94c42a, C1-C5 fe5a3b2, S10.4 94e3dbb + 5af8486, dec2f7d,
+  S10.5 49bb8c3, S10.6 292f885, review corrections 5cf15f2 (+ docs/evidence/
+  transcript commits). All drafts OPEN, none reviewed.
 
 - S10.1 (#42, section 24): supervisor forwards --store-dir and the UI (FIFO
   endpoints opened by the hub); stale input discarded after recovery.
@@ -935,11 +954,27 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
   C1-C5 applied (evaluation targets per isolation class, never met with excluded
   or empty trials; --child-stat-ms 0 or 100..60000; session-aware parser keys;
   pidfd injection failing closed; FIFO lifetime and store-lock limits documented).
-- Outstanding: final clean
-  integration; PiTFT/GPIO adapters; sensor calibration and physical validation
-  (VL6180X physical verification mandatory before feature freeze); final
-  Mechanism E/D evaluations (D is Kacper's); Pi-side Mechanism E comparison
-  (idle and loaded) and LED-emulator accuracy runs; 48-hour soak; documentation and individual deliverables.
+- Remaining physical integration requirements (none started; gate D):
+  Pi OS setup per README; I2C enable and VL6180X register readback/distance
+  (MANDATORY before freeze); ADS1115 + ALS-PT19 acquisition; shared I2C bus;
+  PiTFT display and button adapters (overlays, GPIO mapping and permissions
+  only after hardware verification); supervised app + persistent store on the
+  Pi; positioning and optical calibration (shroud geometry, gain, rate);
+  startup history scan, SD forced-sync latency, p99 UI service latency;
+  actual crash/hang recovery on the Pi; deployment (deploy/, systemd unit,
+  group membership verified on the Pi); measured current draw before choosing
+  the battery; controller documentation and timing validation (SHARK stays
+  PROPOSED until documented).
+- Outstanding evaluation and submission requirements: final clean
+  integration (gate A-C) after #50/#52 merge; Mechanism E evaluation on the
+  Pi (latency distributions idle and loaded, CPU, RSS/PSS, fault injection,
+  threaded-baseline comparison with resolved CPU); Mechanism D evaluation and
+  comparison (Kacper); domain metric: LED-emulator accuracy runs need a replay
+  input and a definition-policy decision (bench/accuracy/LED_EMULATOR.md);
+  LIVE rehearsal, then the graded 48 h soak (gate E); EVALUATION.md;
+  README clean-Pi instructions; per-partner PROMPTLOG.md and REFLECTION.md;
+  Claude transcripts at every milestone; >= 40 meaningful commits with both
+  partners' authorship; partner reviews of open PRs.
 - FINAL INTEGRATION ACCEPTANCE GATE: RECORDED 2026-12-02, NOT YET SATISFIED.
   Full verbatim text: IMPLEMENTATION_NOTES.md section 27. It is a future gate,
   NOT authorization to integrate now. Must be satisfied before final
