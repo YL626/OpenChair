@@ -1,0 +1,19 @@
+== origin/main (b01ebb5) src/oc_ipc.c blob 43ac4b7d4d
+src/oc_ipc.c:41:12: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+rc=1
+== 48a89ae (48a89ae) src/oc_ipc.c blob 43ac4b7d4d
+src/oc_ipc.c:41:12: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+rc=1
+== 16afc6b (16afc6b) src/oc_ipc.c blob 43ac4b7d4d
+src/oc_ipc.c:41:12: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+rc=1
+== merged tree blob 43ac4b7d4d
+== fixed in S10.2 (DP-1/DP-2 + -O2 now): 11c413d S10.2: keep queued samples at reader exit (DP-1, DP-2); fix -O2 mono_now error path (#42, host-only)
+ src/oc_ipc.c | 37 +++++++++++++++++++++++++++++--------
+ 1 file changed, 29 insertions(+), 8 deletions(-)
