@@ -1822,12 +1822,14 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - **Strict optimized compile.** Every `src/*.c` and `src/ui/*.c` compiles clean at `-std=c23 -Wall -Wextra -Werror -pedantic -O2` (49 files), and `oc_ipc.c` also at `-O3`. The default build (`make`) is clean and unchanged.
 - **Not run, by agreement.** `make test` / `make asan` / `make memcheck` as a whole, `test-supervisor` / `asan-supervisor` / `memcheck-supervisor` (no supervisor or control-channel code changed; the supervisor sees DP changes only as later SOURCE_DOWN timing inside the hub), mutation campaign, fresh-context review (still due once for the S10 slice group).
 
+**Addendum (after approval): F4a fresh-status test correction (test-only).** Source inspection established the race. In each tick `emit_periodic` prints the `SRC` lines before `FUSSTAT`. F1, F2 and F4b already require a FUSSTAT counted after the FUSRESULT (`fus_stat_n > n0`); F4a alone waited on `reconn >= 1 && ready == 1`, which a pre-rejection `state=CAPTURING ready=1` line also satisfies. F4a now records `n0 = fus_stat_n` after the FUSRESULT and also requires `fus_stat_n > n0`. The hub prints FUSRESULT before any later FUSSTAT and the harness reads lines in order, so that line reflects the terminal state. The expected behaviour (`state=REJECTED`, readiness back, reader alive) is unchanged; no product code changed. After the change, once each: `test-fusion-mp`, `asan-fusion-mp` and `memcheck-fusion-mp` 7/7, exit 0, no Valgrind errors (`f4a-fix-*.txt`). The original race was intermittent, so this correction has no deterministic fail-first run; the original failing output and the six comparison runs are kept unchanged.
+
 **Limitations.**
 - Host-only (WSL2, Linux 6.18) and SIMULATED. The SIOCINQ-on-SEQPACKET and once-reported ECONNRESET behaviour were observed on this kernel; they need re-checking on the Pi's kernel (the existing tests will do that when run there).
 - A misbehaving reader's trailing zero-length datagram reads as EOF (not counted as malformed).
 - The retry is once per call; a second reset report within one call still returns `-ECONNRESET` and ends the connection (not expected from AF_UNIX).
 - A longer drain delays a replacement reader's acceptance (retryable `DUPLICATE_SOURCE`) by at most the steps needed to drain one socket buffer; this was not measured on the Pi.
-- The intermittent F4a status-line race under Valgrind is open (above).
+- The F4a status-line race is corrected test-side (addendum); its effectiveness rests on the ordering argument, since the original failure could not be reproduced on demand.
 
 **Learning notes.**
 - On `SOCK_SEQPACKET`, "0 bytes" and `ECONNRESET` are both *reports*, not states. A zero-length datagram and EOF look the same, and a reset is reported once and then cleared. A correct end-of-stream test asks the kernel what is still queued instead of trusting the first signal. The control channel already did this; the data plane now matches it.

@@ -11,3 +11,4 @@ Host-only (WSL2, Linux 6.18), SIMULATED inputs. Nothing here is Raspberry Pi or 
 | memcheck-fusion-mp.txt (exit 2) | FAILED once: F4a `FUSSTAT state=REJECTED` check read a stale CAPTURING status line; FUSRESULT was correctly REJECTED LIGHT_LOST. No Valgrind errors (memcheck-fusion-mp-valgrind-summaries.txt). |
 | f4a-valgrind-head-vs-s10-2.txt | Follow-up: three alternating Valgrind runs of test_multiproc_fusion on committed HEAD and on the S10.2 code: all 7/7, F4a passed every time. The race explanation is from code reading, not a reproduction. |
 | environment.txt | Host, toolchain, branch and base commit. |
+| f4a-fix-*.txt (+ .exit), f4a-fix-summary.txt | After the separate test-only F4a fresh-status correction: test-fusion-mp, asan-fusion-mp and memcheck-fusion-mp once each, all 7/7, exit 0. No deterministic fail-first is possible for the intermittent race. |

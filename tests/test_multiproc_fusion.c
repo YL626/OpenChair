@@ -239,8 +239,13 @@ static void f4a_light_connection_lost(void)
         CHECK(kv_eq(hub->fus_result, "verdict", "REJECTED") &&
               kv_eq(hub->fus_result, "reason", "LIGHT_LOST"));
     /* the same reader reconnects (same instance): live readiness comes back while
-     * the rejected result stays frozen */
-    WAIT_UNTIL(ok, U(hub->src[SRC_LIGHT], "reconn") >= 1 && U(hub->fus_stat, "ready") == 1, 15000);
+     * the rejected result stays frozen. Only a FUSSTAT read after the FUSRESULT
+     * counts: the hub prints SRC before FUSSTAT in each tick, so a pre-rejection
+     * FUSSTAT (state=CAPTURING, ready=1) could otherwise satisfy this wait (S10.2,
+     * same fresh-status rule as F1/F2/F4b). */
+    const unsigned n0 = hub->fus_stat_n;
+    WAIT_UNTIL(ok, U(hub->src[SRC_LIGHT], "reconn") >= 1 && hub->fus_stat_n > n0 &&
+                   U(hub->fus_stat, "ready") == 1, 15000);
     CHECK(ok);
     show("F4a", hub->fus_stat);
     CHECK(kv_eq(hub->fus_stat, "state", "REJECTED"));
