@@ -33,6 +33,7 @@ machine and boot. Wall time is never used for durations.
 - Log events: identity is (sess, seq). Exact duplicates (a line written to the file and to stderr) are dropped and counted. A different line with the same identity is reported as a conflict. Missing seq numbers are reported as gaps, and a missing start of the log as `missing_prefix`.
 - Processes: identity is (pid, starttime from `/proc/<pid>/stat`), so a recycled PID is a different process. CPU is computed only between samples of one identity.
 - Reader and hub instances: the supervisor's instance numbers (`inst=` in the log, `--instance` in argv). Each hub report line carries `hub_inst` (0 when unsupervised), because counters and `iv` restart in a replacement hub.
+- Supervisor sessions (C3): instance numbers restart in every supervisor run, so stdout keys also carry the session. Child report lines have no session field; a line belongs to the session of the latest `READY ... session=` line before it ("-" before any).
 
 ## Fault trials (`mech_e.analyze_trial`)
 
@@ -43,6 +44,8 @@ An injection record holds:
 - `mono_ns`, read immediately **before** the signal.
 
 The target must be the root's only live (not stopped, not zombie) child with that role; otherwise nothing is signalled.
+
+The signal is sent through a pidfd (C4). After `pidfd_open` the target's starttime, parent, state and role are read again, and with `--root-starttime` the root's identity too; any mismatch, or a host without `pidfd_open` / `pidfd_send_signal`, fails closed (`ok=false` with the reason). Pi support is still to be checked.
 
 | Stage | Event | Meaning |
 |---|---|---|
@@ -75,6 +78,8 @@ The target must be the root's only live (not stopped, not zombie) child with tha
 - a hang target exited before any hang detection;
 - stages are out of order.
 
+**Targets (C1).** Target rows are computed from the trials, separately for *isolated* (`fails_in_window == 1`) and *repeated* failures; trials with no observed BACKOFF (e.g. NOT_DETECTED, INCONSISTENT, INJECTION_FAILED) are *unclassified* and count against both. A row is met only if it has trials, every trial reached the stage its metric needs, none is unclassified, and the statistic is within the limit; otherwise `reason` says why (`no_trials`, `excluded_trials`, `no_data`, `over_limit`). The value over eligible trials is shown but is conditional. Detection and recovery are separate rows.
+
 A trial's window ends at the next injection on the same component, or after 60 s. Events without `mono` cannot be used for timing. Nothing missing is filled in: distributions are computed over `RECOVERED` trials only, and `detect` also over `NOT_RECOVERED`. All other trials are counted and listed.
 
 ## Sample-to-hub latency (hub `SAMPLAT` / `SAMPLATB`)
@@ -84,7 +89,7 @@ The latency is `hub_rx_ns - t_mono_ns` for every sample delivered to the hub cal
 - **What it includes:** reader formatting and send, the socket queue, and the hub's scheduling. It excludes the sensor's own conversion time.
 - **Memory:** one interval histogram per source in the hub (`struct oc_lathist`, 200 × 64-bit counts). The cost per sample is one bucket increment; nothing is written per sample.
 - **Reporting:** an interval holds one (instance, generation). It is reported and reset:
-  - at each periodic tick (`--stat-ms`; under the supervisor `--child-stat-ms`, default 0 = only at identity changes and exit);
+  - at each periodic tick (`--stat-ms`; under the supervisor `--child-stat-ms`, default 0 = only at identity changes and exit). **Evaluation and soak runs must set a nonzero value** (100..60000; 1..99 is refused, C2): with 0 a SIGKILLed hub loses its whole interval, not one tick;
   - when a sample of a new identity arrives (`why=identity`);
   - at orderly exit (`why=final`).
   - A killed hub loses its open interval; that is at most one tick of samples.

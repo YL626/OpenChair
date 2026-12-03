@@ -183,6 +183,10 @@
 #define OC_SUP_LOG_CRIT_RATE 5u      /* S4.5D critical class, per second [REVIEW] */
 #define OC_SUP_CRITICAL_MS 500
 
+/* C2 (S10.1-S10.3 review R3): smallest nonzero --child-stat-ms. Evaluation and
+ * soak runs require a nonzero value (tools/eval/README.md, tools/soak). */
+#define OC_SUP_CHILD_STAT_MIN_MS 100u
+
 struct oc_sup_opts {
     enum oc_input_mode input;
     const char *runtime_dir;            /* absolute; passed to the children */
@@ -193,7 +197,7 @@ struct oc_sup_opts {
     const char *child_exe;              /* testing: exec this instead of /proc/self/exe */
     uint64_t lifetime_ms;               /* 0 = until SIGTERM/SIGINT */
     uint32_t stat_ms;                   /* 0 = no STAT lines */
-    uint32_t child_stat_ms;             /* S10.3: --stat-ms passed to every child (0 = none) */
+    uint32_t child_stat_ms;             /* S10.3: --stat-ms passed to every child (0 = none; else >= 100, C2) */
     uint32_t heartbeat_ms;              /* children's heartbeat period */
     uint32_t startup_timeout_ms, ack_timeout_ms, spawn_timeout_ms, teardown_ms, hb_log_ms;
     /* S4.5B reader recovery policy (oc_recovery.h); 0 = the policy default.

@@ -2615,6 +2615,16 @@ static void e_parse(void)
     CHECK(rc == -EINVAL);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "x");
     CHECK(rc == -EINVAL);
+    /* C2 (S10.1-S10.3 review R3): 1..99 ms rejected (1 kHz report lines would flood the
+     * inherited stdout); 0 stays the normal reporting-disabled value; 100 is the floor. */
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "1");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "99");
+    CHECK(rc == -EINVAL);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "100");
+    CHECK(rc == 0 && o.child_stat_ms == 100);
+    SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--child-stat-ms", "0");
+    CHECK(rc == 0 && o.child_stat_ms == 0);
     SP(rc, "--input", "sim", "--runtime-dir", "/tmp/a", "--log-dir", "/tmp/b", "--restart-backoff-ms", "2000",
        "--restart-backoff-cap-ms", "1000");
     CHECK(rc == -EINVAL);                                   /* cap below the initial backoff */

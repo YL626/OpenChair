@@ -1979,11 +1979,115 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - Documentation and individual deliverables (#44–#49): EVALUATION.md, README deployment, PROMPTLOG/REFLECTION per partner, transcripts, submission and defense.
 
 **Final integration acceptance gate.**
-- **Status: MISSING TEXT.** The explicit gate supplied earlier by ChatGPT was not found. On 2026-12-03 I searched every saved transcript of this project (`fe3c255c`, `cbd70a98`, `01f71c22`, `29dcb133`, `37bfde3f`) and the repository documents; the only occurrence of the phrase is the request to record it. It must be pasted and recorded here verbatim before final integration is declared complete.
-- **Conditions actually stated in earlier instructions.** Recorded here so they are not lost. They are NOT a substitute for the gate:
-  - "Do not declare final integration complete until the corrected dependencies have been reviewed and incorporated." (S6 session; #32 now merged; #50 and #52 pending.)
-  - Replay S6..S10 onto `main` in order, then a full integrated regression, then retarget the drafts (resume notes since S6).
-  - The soak must run on the final approved and integrated build (S10 planning prompt).
-  - Issues stay open, without closing keywords, while their hardware acceptance criteria remain outstanding.
-  - Automatic LIVE diagnosis stays disabled until the required validation is complete (SHARK DOCUMENTED approval, timing profile, calibration).
-  - Physical VL6180X verification before feature freeze.
+- **Status: RECORDED 2026-12-02 (local time), NOT YET SATISFIED.** The gate text was supplied by the user in the S10 session and replaces the earlier MISSING TEXT marker (that marker recorded a search of transcripts `fe3c255c`, `cbd70a98`, `01f71c22`, `29dcb133`, `37bfde3f` that found no copy). The text below is recorded verbatim. It is a mandatory future gate, **not authorization to integrate now**: the authorized development workflow continues until integration is explicitly approved.
+- One earlier condition not spelled out in the gate is kept: issues stay open, without closing keywords, while their hardware acceptance criteria remain outstanding.
+
+> **Mandatory Final Integration Acceptance Gate**
+>
+> This gate must be satisfied before final integration approval and feature freeze.
+>
+> **A. Git integration**
+>
+> After #50 and #52 are approved and merged:
+> - Verify the latest main, including the merged #32 changes.
+> - Preserve all original published branches and commit history.
+> - Create a clean integration branch from updated main.
+> - Inspect upstream changes since the original local/s6-base at 1072a5c.
+> - Replay S6–S10 in dependency order.
+> - Resolve conflicts semantically, not by blindly accepting either side.
+> - Preserve both partners' functionality and meaningful development history.
+> - Compare the integrated implementation against the original stacked development branch to identify accidentally omitted functionality.
+>
+> **B. Compatibility review**
+>
+> Explicitly verify:
+> - Updated VL6180X driver and offset provenance.
+> - Revised oc_position input validation and error contract.
+> - Sensor fusion and capture rejection behavior.
+> - Shared sample and control-message contracts.
+> - Storage formats and existing result compatibility.
+> - Supervisor recovery and single store ownership.
+> - UI failure isolation and stale-input protection.
+> - DP-1/DP-2 corrections.
+> - Build rules, deployment options and measurement tooling.
+>
+> **C. Integrated software verification**
+>
+> Run and preserve evidence for:
+> - make test
+> - make asan
+> - make memcheck
+> - Full memcheck-supervisor
+> - Strict optimized compilation
+> - End-to-end diagnostic application tests
+> - Reader and hub crash/hang recovery
+> - Storage failure and recovery
+> - F4a regression verification
+>
+> Perform a focused independent review of the consolidated implementation.
+>
+> Do not conceal intermittent failures, incomplete evidence or unresolved defects.
+>
+> **D. Physical device acceptance**
+>
+> Before feature freeze, verify:
+> - Actual VL6180X register readback and distance behavior.
+> - ADS1115 optical acquisition.
+> - Shared I2C operation.
+> - PiTFT display and physical buttons.
+> - Supervised application and persistent result storage on the Pi.
+> - Physical positioning and optical calibration.
+> - Startup history scan and SD-card persistence latency.
+> - Actual recovery behavior.
+> - Controller documentation and timing validation.
+>
+> Automatic LIVE diagnosis must remain disabled unless the required controller timing and calibration evidence supports enabling it.
+>
+> An LED emulator does not establish real wheelchair compatibility.
+>
+> **E. Release approval**
+>
+> - Resolve release-blocking findings.
+> - Document remaining limitations.
+> - Identify the exact final build and configuration.
+> - Do not merge the final integration branch without approval.
+> - Do not begin the graded 48-hour soak until the final integrated build has passed acceptance review.
+> - Preserve all raw verification evidence and transcripts.
+>
+> This is a mandatory future acceptance gate, not authorization to perform the integration now. Continue the currently authorized development workflow until integration is explicitly approved.
+
+
+## 28. Fresh-context review of S10.1-S10.3 and corrections C1-C5 (host-tested)
+
+**Review.** One focused fresh-context review (slice-reviewer, read-only, diff `e362d71..HEAD` at 1055f8f; no builds) of descriptor ownership, stale input, store ownership, DP-1/DP-2, `oc_lathist`, recovery measurement, evidence and instrumentation interference. No blocker. Findings and dispositions:
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| R1 | major (confirmed) | `mech_e.check_targets` read only pooled summaries: NOT_DETECTED / INCONSISTENT / INJECTION_FAILED trials were excluded, so a target could be "met" with failed trials; isolated and repeated failures were pooled | C1 |
+| R2 | minor | UI FIFO endpoints are not reopened after EOF / ENXIO / EPIPE; isolation is correct, recovery needs a hub restart | C5 (documented; reopen deferred to the PiTFT/GPIO adapter design) |
+| R3 | minor | `--child-stat-ms 1` accepted (1 kHz report lines) | C2 |
+| R4 | minor | with `--child-stat-ms 0` a SIGKILLed hub loses its whole latency interval (unbounded, not "one tick") | C2 (evaluation and soak require nonzero) |
+| R5 | minor | parser keys used hub instance without supervisor session | C3 |
+| R6 | nit | injector chose a PID and signalled it by number | C4 |
+| R7 | nit | `oc_store` has no lock; single ownership holds only in the supervisor's code paths | C5 (documented; launcher lock in S10.4; oc_store unchanged, Kacper's area) |
+| R8 | nit | S10.3 evidence lacks `asan-ui`, `asan-ui-mp`, `memcheck-supervisor-sui` although `oc_role_hub.c` changed | C5 (recorded as deferred below) |
+
+No issue was found in descriptor ownership and UI isolation, bounded stale-input discard, store forwarding and KILL_PENDING, DP-1/DP-2 draining and EOF ordering, `oc_lathist` buckets/ranks/merging, recovery identity and clock domains, or per-sample instrumentation cost. `sha256sum -c` passed for the s10-1, s10-2 and s10-3 evidence.
+
+**C1 (`tools/eval/mech_e.py`).** `check_targets` works on the trials, not the summary. Each target row is per isolation class: *isolated* (`fails_in_window == 1` on the old instance's `RECOVERY_STATE to=BACKOFF`) and *repeated* (escalated backoff, not independent); a trial whose class is unknown (no BACKOFF observed, e.g. NOT_DETECTED, INCONSISTENT, INJECTION_FAILED) counts against both rows. A row is `met` only if it has at least one trial, every trial reached the stage the metric needs (detection targets: RECOVERED or NOT_RECOVERED with a detect time; recovery target: RECOVERED), none is unclassified, and the statistic is within the limit. Rows carry `trials`, `n` (eligible), `excluded` (by status), `unclassified` and `reason` (`no_trials`, `excluded_trials`, `no_data`, `over_limit`, `within_limit`); the value over eligible trials is still shown but never makes a row met. An empty isolated group is always emitted and never met; a latency window without data is never met. Summaries keep the pooled descriptive group and add `by_isolation`. Detection and recovery remain separate rows.
+
+**C2 (`src/oc_role_supervisor.c`, `include/oc_role_supervisor.h`).** `--child-stat-ms` accepts 0 (normal: no periodic reports) or 100..60000 (`OC_SUP_CHILD_STAT_MIN_MS`). Evaluation and soak runs must use a nonzero value: `mech_e_demo.py` refuses < 100; the soak runner sets 60000.
+
+**C3 (`tools/eval/oclog.py`, `mech_e.py`).** Child report lines carry no session, but every READY line does and all processes of one supervisor run share it; a line belongs to the session of the latest READY before it ("-" before any). Latency interval keys are `(session, hub_inst, src, iv)`, `iv_gaps` entries `[session, hub_inst, src, from, to]`, and loss-accounting keys include the session (rows gain `session`).
+
+**C4 (`tools/eval/ocinject.py`).** Signals go through `pidfd_open` + `pidfd_send_signal`. After opening the pidfd, the target's starttime, parent, state and role are re-read; a pidfd names the process that held the PID at open time, so a match proves the signal reaches the chosen process. A mismatch, a changed root (`--root-starttime`), or a host without pidfd support fails closed (nothing signalled; the record says why). Supported on this WSL2 host (real-kernel test passed); **support on the Pi must still be checked** (Linux >= 5.3, Python >= 3.9; Raspberry Pi OS bookworm is expected to qualify, unverified).
+
+**C5 (docs).** README: FIFO lifetime requirements (the hub opens endpoints once; the key writer must hold the FIFO open; a screen consumer must be attached before the hub starts; only a hub restart reopens) and the store-ownership limit. This section records the deferred checks.
+
+**Verification run on the final C1-C5 code** (raw output in `YL626/evidence/s10-review-corrections/`):
+- fail-first: `failfirst-c1.txt` (8 errors before the fix), `failfirst-c3.txt` (2 failures + the key-shape update), `failfirst-c4.txt` (6 errors), `failfirst-c2.txt` (2 failed checks: 1 and 99 accepted);
+- `make test-evaltools`, `OC_TEST_ONLY=e_parse` of `test_supervisor` (plain and ASan/UBSan).
+- one short SIMULATED `mech_e_demo.py` run (1 crash + 1 hang per reader, 1 hub crash; `c1c4-demo/`): all five injections `via=pidfd ok=true`, session-tagged accounting rows, and the new target rows. The demo's hangs follow a crash on the same reader within the policy window, so they are classified *repeated*, and the empty *isolated* hang row is reported `met=False (no_trials)`, as intended. HOST-GENERATED, SIMULATED; not Pi evidence.
+- Existing tests changed only where the interface changed (C1 `test_target_rows` builds trials instead of summaries, same assertions; C3 key index and gap entry gain the session; C4 injector tests use a fake pidfd instead of `kill=`).
+
+**Deferred (recorded, not run).** `asan-ui`, `asan-ui-mp`, `memcheck-supervisor-sui` for the S10.3 hub changes (R8), and the full `memcheck-supervisor`: batched to the integration milestone (acceptance gate C). No mutation campaign for C1-C5 (targeted fail-first tests only).

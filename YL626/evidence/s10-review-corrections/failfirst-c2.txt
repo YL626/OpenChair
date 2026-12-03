@@ -1,0 +1,5 @@
+== e_parse
+FAIL tests/test_supervisor.c:2621: rc == -EINVAL
+FAIL tests/test_supervisor.c:2623: rc == -EINVAL
+test_supervisor: 2 check(s) failed; artifacts kept in /tmp/oc-sup-kDLRvu
+exit=1

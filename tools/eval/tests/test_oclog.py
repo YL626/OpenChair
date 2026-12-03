@@ -138,14 +138,14 @@ class Intervals(unittest.TestCase):
                  lat(6), latb(6, inst=2),                             # identity mismatch
                  lat(7, pmeta=("1", "1", "1")), latb(7)]              # C/Python percentile mismatch
         ivs, rep = oclog.collect_latency(lines)
-        bad = {iv.key[2]: iv.problems for iv in ivs if not iv.complete}
+        bad = {iv.key[3]: iv.problems for iv in ivs if not iv.complete}
         self.assertIn("missing_parts", bad[2])
         self.assertIn("count_mismatch", bad[5])
         self.assertIn("identity_mismatch", bad[6])
         self.assertTrue(any(p.startswith("percentile_mismatch") for p in bad[7]))
         self.assertEqual(rep["duplicates"], 1)
         self.assertEqual(rep["orphan_parts"], 1)
-        self.assertIn([0, "light", 3, 3], rep["iv_gaps"])
+        self.assertIn(["-", 0, "light", 3, 3], rep["iv_gaps"])     # no READY line: session unknown
         h, info = oclog.aggregate_latency(ivs, "light")
         self.assertEqual(h.n, 6)                                     # only iv 1 and 4
         self.assertEqual(info["excluded_incomplete"], 4)
@@ -156,6 +156,20 @@ class Intervals(unittest.TestCase):
         self.assertEqual(rep["iv_gaps"], [])
         self.assertEqual(rep["duplicates"], 0)
         self.assertEqual(len(ivs), 3)
+
+    def test_supervisor_sessions_kept_apart(self):
+        # C3 (review R5): hub instance numbers restart in every supervisor session;
+        # concatenated stdout of two sessions must not collide.
+        s1 = "READY role=hub origin=SIMULATED pid=10 authz=SUPERVISOR session=00000000000000aa inst=3"
+        s2 = "READY role=hub origin=SIMULATED pid=20 authz=SUPERVISOR session=00000000000000bb inst=3"
+        lines = [s1, lat(1, hub=3), latb(1, hub=3), s2, lat(1, hub=3), latb(1, hub=3), lat(2, hub=3), latb(2, hub=3)]
+        ivs, rep = oclog.collect_latency(lines)
+        self.assertEqual(rep["duplicates"], 0)
+        self.assertEqual(rep["iv_gaps"], [])
+        self.assertEqual(sorted(iv.key[0] for iv in ivs), ["00000000000000aa", "00000000000000bb",
+                                                          "00000000000000bb"])
+        h, info = oclog.aggregate_latency(ivs, "light")
+        self.assertEqual((h.n, info["intervals_used"]), (9, 3))
 
     def test_window_excludes_straddling(self):
         lines = [lat(1, first=100, last=200), latb(1), lat(2, first=250, last=350), latb(2),

@@ -93,7 +93,7 @@ static const struct {
     {"--ui", true, S_UI, 0, 0},
     {"--ui-in", true, S_UI_IN, 0, 0},
     {"--ui-out", true, S_UI_OUT, 0, 0},
-    {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports */
+    {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports; 1..99 refused (C2) */
 };
 
 int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
@@ -188,7 +188,12 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
             case S_CAP_ARM: o->capture_arm_timeout_ms = (uint32_t)n; break;
             case S_LIFETIME: o->lifetime_ms = n; break;
             case S_STAT: o->stat_ms = (uint32_t)n; break;
-            case S_CSTAT: o->child_stat_ms = (uint32_t)n; break;
+            case S_CSTAT:
+                /* C2 (review R3): 0 = no periodic reports (normal); otherwise >= 100 ms */
+                if (n != 0 && n < OC_SUP_CHILD_STAT_MIN_MS)
+                    return sfail(err, errcap, "--child-stat-ms must be 0 or 100..60000", v);
+                o->child_stat_ms = (uint32_t)n;
+                break;
             case S_HB: o->heartbeat_ms = (uint32_t)n; break;
             case S_STARTUP: o->startup_timeout_ms = (uint32_t)n; break;
             case S_ACK: o->ack_timeout_ms = (uint32_t)n; break;
@@ -265,7 +270,7 @@ static void sup_usage(FILE *out)
           "Starts and supervises the hub and both readers and restarts a failed child.\n"
           "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n"
           "--child-stat-ms N (S10.3, evaluation): every child prints its periodic STAT/SRC/SAMPLAT\n"
-          "lines every N ms on the inherited stdout (default 0: none).\n",
+          "lines every N ms on the inherited stdout (default 0: none; otherwise 100..60000).\n",
           out);
 }
 

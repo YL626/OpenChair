@@ -901,16 +901,47 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
   last latency interval of an abruptly killed hub is lost; sample accounting
   across abrupt termination is not exact; latency excludes sensor conversion;
   host results are not Pi evidence.
-- Outstanding: one fresh-context review of S10.1-S10.3; final clean
+- Fresh-context review of S10.1-S10.3 DONE (section 28): no blocker; corrections
+  C1-C5 applied (evaluation targets per isolation class, never met with excluded
+  or empty trials; --child-stat-ms 0 or 100..60000; session-aware parser keys;
+  pidfd injection failing closed; FIFO lifetime and store-lock limits documented).
+- Outstanding: final clean
   integration; PiTFT/GPIO adapters; sensor calibration and physical validation
   (VL6180X physical verification mandatory before feature freeze); final
   Mechanism E/D evaluations (D is Kacper's); S10.5 baseline; S10.6 accuracy
   harness; 48-hour soak; documentation and individual deliverables.
-- FINAL INTEGRATION ACCEPTANCE GATE: the explicit gate text supplied earlier by
-  ChatGPT was NOT found in any saved transcript or repository document
-  (searched 2026-12-03). It must be pasted and recorded in section 27 before
-  final integration is declared complete. Section 27 lists only the
-  conditions earlier instructions actually stated.
+- FINAL INTEGRATION ACCEPTANCE GATE: RECORDED 2026-12-02, NOT YET SATISFIED.
+  Full verbatim text: IMPLEMENTATION_NOTES.md section 27. It is a future gate,
+  NOT authorization to integrate now. Must be satisfied before final
+  integration approval and feature freeze:
+  A. Git: after #50 and #52 are approved and merged, verify latest main (with
+     #32); preserve all published branches/history; clean integration branch
+     from updated main; inspect upstream changes since local/s6-base 1072a5c;
+     replay S6-S10 in dependency order; resolve conflicts semantically;
+     preserve both partners' work and history; diff against the original stack
+     for accidentally omitted functionality.
+  B. Compatibility review: VL6180X driver and offset provenance; revised
+     oc_position validation/error contract; fusion and capture rejection;
+     sample and control-message contracts; storage formats and existing result
+     compatibility; supervisor recovery and single store ownership; UI failure
+     isolation and stale-input protection; DP-1/DP-2; build rules, deployment
+     options, measurement tooling.
+  C. Integrated verification with preserved evidence: make test, make asan,
+     make memcheck, full memcheck-supervisor, strict optimized compile,
+     end-to-end application tests, reader/hub crash and hang recovery, storage
+     failure and recovery, F4a regression; focused independent review. Never
+     conceal intermittent failures, incomplete evidence or open defects.
+  D. Physical acceptance before freeze: VL6180X register readback and
+     distance; ADS1115 optical acquisition; shared I2C; PiTFT and buttons;
+     supervised app and persistent store on the Pi; positioning and optical
+     calibration; startup history scan and SD persistence latency; actual
+     recovery; controller documentation and timing validation. Automatic LIVE
+     diagnosis stays disabled unless timing and calibration evidence supports
+     it. An LED emulator does not establish real wheelchair compatibility.
+  E. Release: resolve release blockers; document limitations; identify the
+     exact final build and configuration; no merge of the integration branch
+     without approval; NO graded 48-hour soak until the final integrated build
+     has passed acceptance review; preserve raw evidence and transcripts.
 - SHARK is PROPOSED; automatic LIVE diagnosis DISABLED. Awaiting Kacper: IO_ERR,
   the provisional result storage format, SHARK DOCUMENTED status, the optional
   BACK button. Outstanding Pi measurements: p99 UI service latency, start-up

@@ -190,6 +190,21 @@ class Loss(unittest.TestCase):
         self.assertEqual((row["drop_disconnected"], row["drop_backpressure"], row["unaccounted"]), (25, 5, 10))
         self.assertEqual(len(r["hub_streams"]), 2)
 
+    def test_supervisor_sessions_kept_apart(self):
+        # C3 (review R5): same hub instance, reader instance and generation in two sessions.
+        def sess(x):
+            return [f"READY role=hub origin=SIMULATED pid=1 authz=SUPERVISOR session={x} inst=3",
+                    "SRC src=light state=ACTIVE inst=1 gen=1 accepted=100 lost=0 unobs=0 hub_inst=3",
+                    "SUMMARY role=light origin=SIMULATED inst=1 attempted=100 sent=100 unsent_disc=0 bp_drop=0 "
+                    "send_fail=0 exit=0"]
+        r = mech_e.loss_accounting(sess("00000000000000aa") + sess("00000000000000bb"))
+        self.assertEqual(len(r["hub_streams"]), 2)
+        self.assertEqual(len(r["per_reader_instance"]), 2)
+        for row in r["per_reader_instance"]:
+            self.assertEqual((row["sent"], row["delivered_at_hubs"], row["unaccounted"]), (100, 100, 0))
+        self.assertEqual({row["session"] for row in r["per_reader_instance"]},
+                         {"00000000000000aa", "00000000000000bb"})
+
     def test_reader_without_lines(self):
         r = mech_e.loss_accounting(["SRC src=distance inst=2 gen=1 accepted=5 lost=0 hub_inst=0"])
         row = r["per_reader_instance"][0]
@@ -197,19 +212,97 @@ class Loss(unittest.TestCase):
         self.assertIsNone(row["unaccounted"])
 
 
+def trial(kind="crash", comp="light", status="RECOVERED", detect=0.3, valid=1000.0, fails=1, tid="t"):
+    t = {"id": tid, "kind": kind, "comp": comp, "status": status, "reasons": []}
+    if detect is not None and status in ("RECOVERED", "NOT_RECOVERED"):
+        t["detect_ms"] = detect
+    if status == "RECOVERED":
+        t["valid_ms"] = valid
+    if fails is not None:
+        t["fails_in_window"] = fails
+    return t
+
+
+def rows_of(trials, lat=None):
+    return {(r["target"], r.get("isolation")): r for r in mech_e.check_targets({"trials": trials}, lat or {})}
+
+
+CD, CV, HD = "crash_detect_p99_ms (reader)", "crash_first_valid_p95_ms (reader)", "hang_detect_max_ms (reader)"
+
+
 class Targets(unittest.TestCase):
     def test_target_rows(self):
-        inj_res = {"summary": {"crash/reader": {"detect_ms": oclog.summarize([0.3, 150.0]),
-                                                "valid_ms": oclog.summarize([1000.0, 1100.0])},
-                               "hang/reader": {"detect_ms": oclog.summarize([3000.0, 3600.0])}}}
+        trials = [trial(detect=0.3, valid=1000.0, tid="a"), trial(detect=150.0, valid=1100.0, tid="b"),
+                  trial(kind="hang", detect=3000.0, tid="c"), trial(kind="hang", detect=3600.0, tid="d")]
         lat = {"windows": {"idle": {"light": {"p99_us": 59, "n": 100}},
                            "loaded": {"light": {"p99_us": "over", "n": 10}}}}
-        rows = {r["target"]: r for r in mech_e.check_targets(inj_res, lat)}
-        self.assertFalse(rows["crash_detect_p99_ms (reader)"]["met"])     # 150 > 100: reported as a miss
-        self.assertTrue(rows["crash_first_valid_p95_ms (reader)"]["met"])
-        self.assertFalse(rows["hang_detect_max_ms (reader)"]["met"])
-        self.assertTrue(rows["latency_idle_p99_us (light)"]["met"])
-        self.assertFalse(rows["latency_loaded_p99_us (light)"]["met"])
+        rows = rows_of(trials, lat)
+        self.assertFalse(rows[(CD, "isolated")]["met"])     # 150 > 100: reported as a miss
+        self.assertTrue(rows[(CV, "isolated")]["met"])
+        self.assertFalse(rows[(HD, "isolated")]["met"])
+        self.assertTrue(rows[("latency_idle_p99_us (light)", None)]["met"])
+        self.assertFalse(rows[("latency_loaded_p99_us (light)", None)]["met"])
+
+    # ---- C1 (S10.1-S10.3 review R1): no false passes from excluded trials
+
+    def test_not_detected_trial_fails_detection_target(self):
+        trials = [trial(detect=1.0, tid=str(k)) for k in range(9)] + [trial(status="NOT_DETECTED", tid="x")]
+        r = rows_of(trials)[(CD, "isolated")]
+        self.assertFalse(r["met"])
+        self.assertEqual((r["trials"], r["n"]), (10, 9))
+        self.assertEqual(r["excluded"], {"NOT_DETECTED": 1})
+        self.assertEqual(r["value"], 1.0)                   # the value is still reported, but conditional
+        self.assertEqual(r["reason"], "excluded_trials")
+
+    def test_inconsistent_and_failed_injections_fail_every_target(self):
+        for bad in ("INCONSISTENT", "INJECTION_FAILED"):
+            rows = rows_of([trial(tid="a"), trial(status=bad, fails=None, tid="b")])
+            self.assertFalse(rows[(CD, "isolated")]["met"], bad)
+            self.assertFalse(rows[(CV, "isolated")]["met"], bad)
+            self.assertEqual(rows[(CV, "isolated")]["unclassified"], 1)
+
+    def test_not_recovered_counts_for_detection_but_fails_recovery(self):
+        rows = rows_of([trial(tid="a"), trial(status="NOT_RECOVERED", detect=0.5, tid="b")])
+        self.assertTrue(rows[(CD, "isolated")]["met"])      # detection is reported separately
+        r = rows[(CV, "isolated")]
+        self.assertFalse(r["met"])
+        self.assertEqual(r["excluded"], {"NOT_RECOVERED": 1})
+
+    def test_empty_groups_never_pass(self):
+        rows = rows_of([])
+        for name in (CD, CV, HD):
+            r = rows[(name, "isolated")]
+            self.assertFalse(r["met"], name)
+            self.assertEqual((r["trials"], r["reason"], r["value"]), (0, "no_trials", None))
+        self.assertNotIn((CD, "repeated"), rows)            # repeated rows only when such trials exist
+        lat = {"windows": {"idle": {"light": {"p99_us": None, "n": 0}}}}
+        r = rows_of([], lat)[("latency_idle_p99_us (light)", None)]
+        self.assertFalse(r["met"])
+        self.assertEqual(r["reason"], "no_data")
+
+    def test_isolated_and_repeated_failures_reported_separately(self):
+        trials = [trial(valid=1100.0, fails=1, tid="a"), trial(valid=1200.0, fails=1, tid="b"),
+                  trial(valid=4100.0, fails=3, tid="c"), trial(valid=9000.0, fails=4, tid="d")]
+        rows = rows_of(trials)
+        iso, rep = rows[(CV, "isolated")], rows[(CV, "repeated")]
+        self.assertEqual((iso["trials"], iso["value"], iso["met"]), (2, 1200.0, True))
+        self.assertEqual((rep["trials"], rep["value"], rep["met"]), (2, 9000.0, False))
+
+    def test_unclassified_isolation_fails_closed(self):
+        r = rows_of([trial(tid="a"), trial(fails=None, tid="b")])[(CV, "isolated")]
+        self.assertFalse(r["met"])
+        self.assertEqual(r["unclassified"], 1)
+
+    def test_summary_split_by_isolation(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CHILD_EXIT", "light", 1, 101)
+        log.add(5000.4, "RECOVERY_STATE", "light", 1, 101,
+                "from=READY to=BACKOFF reason=CRASH counted=1 fails_in_window=3 next_delay_ms=4000 restarts=2")
+        reader_start(log, 9000, "light", 4, 104)
+        s = mech_e.analyze_injections([inj(5000)], log.events())["summary"]["crash/reader"]
+        self.assertEqual(s["by_isolation"]["repeated"]["trials"], 1)
+        self.assertEqual(s["by_isolation"]["isolated"]["trials"], 0)
 
 
 if __name__ == "__main__":

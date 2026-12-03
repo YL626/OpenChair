@@ -172,27 +172,47 @@ def analyze_injections(injections: list[dict], events: list[oclog.FlogEvent], ti
         groups[(t["kind"], t["comp"] if t["comp"] == "hub" else "reader")].append(t)
     summary = {}
     for (kind, who), ts in sorted(groups.items()):
-        ok = [t for t in ts if t["status"] == "RECOVERED"]
-        statuses = defaultdict(int)
-        for t in ts:
-            statuses[t["status"]] += 1
-        summary[f"{kind}/{who}"] = {
-            "trials": len(ts), "status": dict(statuses),
-            "detect_ms": oclog.summarize(t.get("detect_ms") for t in ts if t["status"] in ("RECOVERED", "NOT_RECOVERED")),
-            "spawn_ms": oclog.summarize(t.get("spawn_ms") for t in ok),
-            "ready_ms": oclog.summarize(t.get("ready_ms") for t in ok),
-            "first_sample_ms": oclog.summarize(t.get("first_sample_ms") for t in ok),
-            "valid_ms": oclog.summarize(t.get("valid_ms") for t in ok),
-            # time to valid service beyond the policy's own restart delay (mechanism overhead)
-            "valid_minus_backoff_ms": oclog.summarize(t["valid_ms"] - t["policy_backoff_ms"] for t in ok
-                                                      if "policy_backoff_ms" in t),
-            "policy_backoff_ms": oclog.summarize(t.get("policy_backoff_ms") for t in ok),
-        }
+        summary[f"{kind}/{who}"] = _group_summary(ts)
+        # Isolated (first failure in the policy window) and repeated failures are
+        # different experiments (escalated backoff); never pooled for targets.
+        summary[f"{kind}/{who}"]["by_isolation"] = {
+            iso: _group_summary([t for t in ts if isolation(t) == iso]) for iso in ("isolated", "repeated", "unclassified")}
     return {"trials": trials, "summary": summary}
 
 
+def isolation(t: dict) -> str:
+    """isolated: first counted failure in the restart-policy window; repeated:
+    later ones (escalated backoff, not independent); unclassified: the policy's
+    RECOVERY_STATE to=BACKOFF was not observed (e.g. not detected)."""
+    f = t.get("fails_in_window")
+    if f is None:
+        return "unclassified"
+    return "isolated" if f <= 1 else "repeated"
+
+
+def _group_summary(ts: list[dict]) -> dict:
+    """Descriptive distributions: stage times over RECOVERED trials, detect also
+    over NOT_RECOVERED. Not a target verdict (see check_targets)."""
+    ok = [t for t in ts if t["status"] == "RECOVERED"]
+    statuses = defaultdict(int)
+    for t in ts:
+        statuses[t["status"]] += 1
+    return {
+        "trials": len(ts), "status": dict(statuses),
+        "detect_ms": oclog.summarize(t.get("detect_ms") for t in ts if t["status"] in ("RECOVERED", "NOT_RECOVERED")),
+        "spawn_ms": oclog.summarize(t.get("spawn_ms") for t in ok),
+        "ready_ms": oclog.summarize(t.get("ready_ms") for t in ok),
+        "first_sample_ms": oclog.summarize(t.get("first_sample_ms") for t in ok),
+        "valid_ms": oclog.summarize(t.get("valid_ms") for t in ok),
+        # time to valid service beyond the policy's own restart delay (mechanism overhead)
+        "valid_minus_backoff_ms": oclog.summarize(t["valid_ms"] - t["policy_backoff_ms"] for t in ok
+                                                  if "policy_backoff_ms" in t),
+        "policy_backoff_ms": oclog.summarize(t.get("policy_backoff_ms") for t in ok),
+    }
+
+
 def loss_accounting(lines: list[str]) -> dict:
-    """Sample accounting from role stdout, per reader instance.
+    """Sample accounting from role stdout, per (supervisor session, reader instance).
 
     Hub side: the last SRC line per (hub process, source, reader instance,
     generation); 'lost' are numbers skipped inside a stream, 'unobs' numbers
@@ -207,38 +227,41 @@ def loss_accounting(lines: list[str]) -> dict:
     line: a killed process's final interval (<= --child-stat-ms) is missing,
     so 'unaccounted' is an estimate with that resolution, possibly negative."""
     last_src, reader = {}, {}
+    sess = oclog.NO_SESSION
     for line in lines:
         t = oclog.parse_tagged(line)
         if t is None:
             continue
         tag, kv = t
+        if tag == "READY":
+            sess = oclog.session_of(kv, sess)
         if tag == "SRC" and kv.get("inst", "0") != "0":
-            last_src[(kv.get("hub_inst", "0"), kv["src"], kv["inst"], kv.get("gen"))] = kv
+            last_src[(sess, kv.get("hub_inst", "0"), kv["src"], kv["inst"], kv.get("gen"))] = kv
         elif tag in ("STAT", "SUMMARY") and kv.get("role") in READERS and "inst" in kv:
-            key = (kv["role"], int(kv["inst"]))
+            key = (sess, kv["role"], int(kv["inst"]))
             if key in reader and reader[key][0] == "SUMMARY" and tag == "STAT":
                 continue                                   # the final SUMMARY wins
             reader[key] = (tag, kv)
     streams = []
     delivered = defaultdict(int)
     hub_lost = defaultdict(int)
-    for (hub, src, inst, gen), kv in sorted(last_src.items()):
-        row = {"hub_inst": int(hub), "src": src, "inst": int(inst), "gen": int(gen or 0),
+    for (ses, hub, src, inst, gen), kv in sorted(last_src.items()):
+        row = {"session": ses, "hub_inst": int(hub), "src": src, "inst": int(inst), "gen": int(gen or 0),
                **{k: int(kv[k]) for k in ("accepted", "lost", "unobs", "dup", "regr", "ts_back", "resets",
                                           "conns", "reconn") if k in kv}}
         streams.append(row)
-        delivered[(src, int(inst))] += row.get("accepted", 0)
-        hub_lost[(src, int(inst))] += row.get("lost", 0)
+        delivered[(ses, src, int(inst))] += row.get("accepted", 0)
+        hub_lost[(ses, src, int(inst))] += row.get("lost", 0)
     per_instance = []
     tot = defaultdict(int)
-    for (role, inst) in sorted(set(reader) | set(delivered)):
-        tag, kv = reader.get((role, inst), (None, {}))
+    for (ses, role, inst) in sorted(set(reader) | set(delivered)):
+        tag, kv = reader.get((ses, role, inst), (None, {}))
         g = lambda k: int(kv[k]) if k in kv else None   # noqa: E731
         sent = g("sent")
-        row = {"role": role, "inst": inst, "reader_line": tag, "attempted": g("attempted"), "sent": sent,
-               "drop_disconnected": g("unsent_disc"), "drop_backpressure": g("bp_drop"),
-               "drop_send_fail": g("send_fail"), "delivered_at_hubs": delivered.get((role, inst), 0),
-               "hub_seq_lost": hub_lost.get((role, inst), 0)}
+        row = {"session": ses, "role": role, "inst": inst, "reader_line": tag, "attempted": g("attempted"),
+               "sent": sent, "drop_disconnected": g("unsent_disc"), "drop_backpressure": g("bp_drop"),
+               "drop_send_fail": g("send_fail"), "delivered_at_hubs": delivered.get((ses, role, inst), 0),
+               "hub_seq_lost": hub_lost.get((ses, role, inst), 0)}
         row["unaccounted"] = None if sent is None else sent - row["delivered_at_hubs"]
         per_instance.append(row)
         for k in ("attempted", "sent", "drop_disconnected", "drop_backpressure", "drop_send_fail",
@@ -267,33 +290,62 @@ def latency_report(lines: list[str], windows: dict[str, tuple] | None = None) ->
     return out
 
 
+# (target, kind, who, metric, statistic, eligible statuses)
+TARGET_SPECS = (
+    ("crash_detect_p99_ms", "crash", "reader", "detect_ms", "p99", ("RECOVERED", "NOT_RECOVERED")),
+    ("crash_first_valid_p95_ms", "crash", "reader", "valid_ms", "p95", ("RECOVERED",)),
+    ("hang_detect_max_ms", "hang", "reader", "detect_ms", "max", ("RECOVERED", "NOT_RECOVERED")),
+)
+
+
 def check_targets(inj: dict, lat: dict) -> list[dict]:
+    """Target rows (C1, review R1). A row is met only if its group has at least
+    one trial, EVERY trial in it reached the stage the metric needs (detection
+    for detect targets, valid service for recovery targets), no trial is of
+    unclassified isolation, and the statistic is within the limit. Excluded
+    trials are listed; the value over the eligible trials is still shown but
+    never makes the target met. Isolated and repeated failures are separate
+    rows; trials whose isolation is unknown count against both."""
     rows = []
-
-    def row(name, value, target, ok, n):
-        rows.append({"target": name, "value": value, "limit": target, "met": ok, "n": n})
-
-    s = inj["summary"]
-    cr = s.get("crash/reader", {})
-    if cr.get("detect_ms", {}).get("n"):
-        v = cr["detect_ms"]["p99"]
-        row("crash_detect_p99_ms (reader)", v, TARGETS["crash_detect_p99_ms"], v <= TARGETS["crash_detect_p99_ms"],
-            cr["detect_ms"]["n"])
-    if cr.get("valid_ms", {}).get("n"):
-        v = cr["valid_ms"]["p95"]
-        row("crash_first_valid_p95_ms (reader)", v, TARGETS["crash_first_valid_p95_ms"],
-            v <= TARGETS["crash_first_valid_p95_ms"], cr["valid_ms"]["n"])
-    hg = s.get("hang/reader", {})
-    if hg.get("detect_ms", {}).get("n"):
-        v = hg["detect_ms"]["max"]
-        row("hang_detect_max_ms (reader)", v, TARGETS["hang_detect_max_ms"], v <= TARGETS["hang_detect_max_ms"],
-            hg["detect_ms"]["n"])
-    for name, key in (("idle", "latency_idle_p99_us"), ("loaded", "latency_loaded_p99_us")):
-        for src, w in lat.get("windows", {}).get(name, {}).items():
+    trials = inj.get("trials", [])
+    for name, kind, who, metric, stat, eligible in TARGET_SPECS:
+        grp = [t for t in trials if t.get("kind") == kind and (t.get("comp") == "hub") == (who == "hub")]
+        uncl = [t for t in grp if isolation(t) == "unclassified"]
+        for iso in ("isolated", "repeated"):
+            mine = [t for t in grp if isolation(t) == iso]
+            if iso == "repeated" and not mine:
+                continue
+            ts = mine + uncl
+            ok = [t for t in mine if t["status"] in eligible and t.get(metric) is not None]
+            excluded = defaultdict(int)
+            for t in mine:
+                if t not in ok:
+                    excluded[t["status"]] += 1
+            d = oclog.summarize(t[metric] for t in ok)
+            value = d.get(stat)
+            limit = TARGETS[name]
+            if not ts:
+                met, reason = False, "no_trials"
+            elif excluded or uncl:
+                met, reason = False, "excluded_trials"
+            elif value is None:
+                met, reason = False, "no_data"
+            else:
+                met = value <= limit
+                reason = "within_limit" if met else "over_limit"
+            rows.append({"target": f"{name} ({who})", "isolation": iso, "value": value, "limit": limit,
+                         "met": met, "reason": reason, "n": len(ok), "trials": len(ts),
+                         "excluded": dict(excluded), "unclassified": len(uncl)})
+    for wname, key in (("idle", "latency_idle_p99_us"), ("loaded", "latency_loaded_p99_us")):
+        for src, w in lat.get("windows", {}).get(wname, {}).items():
             v = w.get("p99_us")
-            if v is not None:
-                ok = v != "over" and v <= TARGETS[key]
-                row(f"latency_{name}_p99_us ({src})", v, TARGETS[key], ok, w.get("n"))
+            if v is None or not w.get("n"):
+                met, reason = False, "no_data"
+            else:
+                met = v != "over" and v <= TARGETS[key]
+                reason = "within_limit" if met else "over_limit"
+            rows.append({"target": f"latency_{wname}_p99_us ({src})", "isolation": None, "value": v,
+                         "limit": TARGETS[key], "met": met, "reason": reason, "n": w.get("n")})
     return rows
 
 
@@ -307,7 +359,8 @@ def render_text(res: dict) -> str:
     L.append("")
     L.append("Faults (ms after injection; nearest-rank over RECOVERED trials, detect also over NOT_RECOVERED):")
     for g, s in res["injections"]["summary"].items():
-        L.append(f"  {g}: trials={s['trials']} status={s['status']}")
+        L.append(f"  {g}: trials={s['trials']} status={s['status']} "
+                 f"isolation={ {k: v['trials'] for k, v in s['by_isolation'].items()} }")
         for k in ("detect_ms", "spawn_ms", "ready_ms", "first_sample_ms", "valid_ms", "policy_backoff_ms",
                   "valid_minus_backoff_ms"):
             d = s[k]
@@ -330,7 +383,7 @@ def render_text(res: dict) -> str:
     L.append("")
     L.append("Sample accounting (per reader instance; reader counters as of its last STAT/SUMMARY):")
     for r in res["loss"]["per_reader_instance"]:
-        L.append(f"  {r['role']} inst={r['inst']} ({r['reader_line']}): attempted={r['attempted']} sent={r['sent']} "
+        L.append(f"  [{r['session']}] {r['role']} inst={r['inst']} ({r['reader_line']}): attempted={r['attempted']} sent={r['sent']} "
                  f"drop_disconnected={r['drop_disconnected']} drop_backpressure={r['drop_backpressure']} "
                  f"drop_send_fail={r['drop_send_fail']} delivered={r['delivered_at_hubs']} "
                  f"hub_seq_lost={r['hub_seq_lost']} unaccounted={r['unaccounted']}")
@@ -349,7 +402,10 @@ def render_text(res: dict) -> str:
     L.append("")
     L.append("Targets (DESIGN.md section 6, [TARGET]):")
     for r in res["targets"]:
-        L.append(f"  {r['target']}: value={r['value']} limit={r['limit']} met={r['met']} n={r['n']}")
+        extra = "" if r["isolation"] is None else (f" [{r['isolation']}] trials={r['trials']} excluded={r['excluded']} "
+                                                   f"unclassified={r['unclassified']}")
+        L.append(f"  {r['target']}{extra}: value={r['value']} limit={r['limit']} met={r['met']} "
+                 f"({r['reason']}) n={r['n']}")
     return "\n".join(L) + "\n"
 
 

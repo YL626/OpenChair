@@ -3,6 +3,7 @@ import io
 import json
 import os
 import signal
+import subprocess
 import tempfile
 import unittest
 
@@ -102,6 +103,32 @@ class Summaries(unittest.TestCase):
         self.assertIsNone(s["processes"][0]["cpu_pct"])
 
 
+class FakePidfd:
+    """Records pidfd operations; `on_open` can change the fake /proc to model a
+    PID that is recycled between target choice and pidfd_open."""
+
+    def __init__(self, supported=True, on_open=None, send_error=None):
+        self.supported, self.on_open, self.send_error = supported, on_open, send_error
+        self.sent, self.opened, self.closed = [], [], []
+
+    def available(self):
+        return self.supported
+
+    def open(self, pid):
+        self.opened.append(pid)
+        if self.on_open:
+            self.on_open(pid)
+        return 1000 + pid
+
+    def send(self, fd, sig):
+        if self.send_error:
+            raise self.send_error
+        self.sent.append((fd - 1000, sig))
+
+    def close(self, fd):
+        self.closed.append(fd)
+
+
 class Injector(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -113,11 +140,12 @@ class Injector(unittest.TestCase):
 
     def test_records_identity_before_signal(self):
         mkproc(self.p, 11, 10, start=777, argv=("openchair", "--role", "light", "--instance", "4"))
-        sent = []
+        ops = FakePidfd()
         out = io.StringIO()
-        r = ocinject.inject(10, "light", "hang", "inj-1", "SIMULATED", out, self.p,
-                            kill=lambda pid, sig: sent.append((pid, sig)))
-        self.assertEqual(sent, [(11, signal.SIGSTOP)])
+        r = ocinject.inject(10, "light", "hang", "inj-1", "SIMULATED", out, self.p, pidfd=ops)
+        self.assertEqual(ops.sent, [(11, signal.SIGSTOP)])
+        self.assertEqual(ops.closed, [1011])
+        self.assertEqual(r["via"], "pidfd")
         self.assertTrue(r["ok"])
         self.assertEqual((r["pid"], r["starttime"], r["inst"], r["signal"]), (11, 777, 4, "SIGSTOP"))
         self.assertLessEqual(r["mono_ns"], r["after_mono_ns"])
@@ -135,12 +163,60 @@ class Injector(unittest.TestCase):
     def test_failed_signal_is_failed_injection(self):
         mkproc(self.p, 11, 10, argv=("openchair", "--role", "hub", "--instance", "3"))
 
-        def boom(pid, sig):
-            raise ProcessLookupError(3, "gone")
-        r = ocinject.inject(10, "hub", "crash", "inj-2", "SIMULATED", io.StringIO(), self.p, kill=boom)
+        ops = FakePidfd(send_error=ProcessLookupError(3, "gone"))
+        r = ocinject.inject(10, "hub", "crash", "inj-2", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
         self.assertFalse(r["ok"])
-        r = ocinject.inject(10, "distance", "crash", "inj-3", "SIMULATED", io.StringIO(), self.p)
+        self.assertEqual(ops.closed, [1011])                     # the pidfd is closed on failure too
+        r = ocinject.inject(10, "distance", "crash", "inj-3", "SIMULATED", io.StringIO(), self.p, pidfd=FakePidfd())
         self.assertEqual((r["ok"], r["error"]), (False, "no unique running target"))
+
+    # ---- C4 (review R6): pidfd with verified identity; fail closed
+
+    def test_pid_recycled_before_pidfd_open_is_not_signalled(self):
+        mkproc(self.p, 11, 10, start=777, argv=("openchair", "--role", "light", "--instance", "4"))
+
+        def recycle(pid):          # the target died and an unrelated process got its PID
+            mkproc(self.p, 11, 1, start=999, argv=("bash",))
+        ops = FakePidfd(on_open=recycle)
+        r = ocinject.inject(10, "light", "crash", "inj-4", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "target identity changed before signal")
+        self.assertEqual(ops.sent, [])
+        self.assertEqual(ops.closed, [1011])
+
+    def test_pidfd_unsupported_fails_closed(self):
+        mkproc(self.p, 11, 10, argv=("openchair", "--role", "light", "--instance", "4"))
+        ops = FakePidfd(supported=False)
+        r = ocinject.inject(10, "light", "crash", "inj-5", "SIMULATED", io.StringIO(), self.p, pidfd=ops)
+        self.assertEqual((r["ok"], r["error"]), (False, "pidfd signalling unavailable (fail closed)"))
+        self.assertEqual((ops.opened, ops.sent), ([], []))
+
+    def test_root_identity_checked(self):
+        mkproc(self.p, 11, 10, argv=("openchair", "--role", "light", "--instance", "4"))
+        ops = FakePidfd()
+        r = ocinject.inject(10, "light", "crash", "inj-6", "SIMULATED", io.StringIO(), self.p, pidfd=ops,
+                            root_starttime=4242)                 # the fake root has starttime 1000
+        self.assertEqual((r["ok"], r["error"]), (False, "root identity changed"))
+        self.assertEqual(ops.opened, [])
+
+    def test_real_pidfd_signals_own_child(self):
+        ops = ocinject.PidfdOps()
+        if not ops.available():
+            self.skipTest("pidfd_open/pidfd_send_signal unavailable on this host")
+        child = subprocess.Popen(["sh", "-c", "sleep 30; :", "openchair", "--role", "light", "--instance", "9"])
+        try:
+            for _ in range(200):                                  # wait until sh has parsed its argv
+                if ocmon.read_role(child.pid)[0] == "light":
+                    break
+                os.sched_yield()
+            r = ocinject.inject(os.getpid(), "light", "crash", "inj-7", "SIMULATED", io.StringIO(), pidfd=ops)
+            self.assertTrue(r["ok"], r)
+            self.assertEqual((r["pid"], r["inst"], r["via"]), (child.pid, 9, "pidfd"))
+            self.assertEqual(child.wait(timeout=10), -signal.SIGKILL)
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
 
 
 if __name__ == "__main__":

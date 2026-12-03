@@ -268,9 +268,20 @@ def parse_buckets(payload: str) -> dict[int, int]:
     return out
 
 
+NO_SESSION = "-"
+
+
+def session_of(kv: dict, current: str) -> str:
+    """Supervisor session tracking for role stdout (C3, review R5). Children's
+    report lines carry no session; every READY line does (session=<hex16>),
+    and all processes of one supervisor run share it, so a line belongs to the
+    session of the latest READY before it. Lines before any READY get "-"."""
+    return kv.get("session", current)
+
+
 @dataclasses.dataclass
 class Interval:
-    key: tuple                    # (hub_inst, src, iv)
+    key: tuple                    # (session, hub_inst, src, iv)
     meta: dict
     parts: dict = dataclasses.field(default_factory=dict)   # part number -> payload
     problems: list = dataclasses.field(default_factory=list)
@@ -291,15 +302,18 @@ def collect_latency(lines: Iterable[str]) -> tuple[list[Interval], dict]:
     orphans: dict[tuple, dict] = defaultdict(dict)
     report = {"samplat": 0, "samplatb": 0, "malformed": 0, "duplicates": 0, "orphan_parts": 0, "iv_gaps": [],
               "incomplete": 0, "percentile_mismatch": 0}
+    sess = NO_SESSION
     for line in lines:
         t = parse_tagged(line)
         if t is None:
             continue
         tag, kv = t
+        if tag == "READY":
+            sess = session_of(kv, sess)
         if tag not in ("SAMPLAT", "SAMPLATB"):
             continue
         try:
-            key = (int(kv.get("hub_inst", "0")), kv["src"], int(kv["iv"]))
+            key = (sess, int(kv.get("hub_inst", "0")), kv["src"], int(kv["iv"]))
         except (KeyError, ValueError):
             report["malformed"] += 1
             continue
@@ -364,14 +378,14 @@ def collect_latency(lines: Iterable[str]) -> tuple[list[Interval], dict]:
                 iv.problems.append(f"percentile_mismatch_{f}")
                 report["percentile_mismatch"] += 1
     by_stream: dict[tuple, list[int]] = defaultdict(list)
-    for (hub, src, n) in ivs:
-        by_stream[(hub, src)].append(n)
-    for (hub, src), ns in sorted(by_stream.items()):
+    for (ses, hub, src, n) in ivs:
+        by_stream[(ses, hub, src)].append(n)
+    for (ses, hub, src), ns in sorted(by_stream.items()):
         ns.sort()
         expect = 1
         for n in ns:
             if n != expect:
-                report["iv_gaps"].append([hub, src, expect, n - 1])
+                report["iv_gaps"].append([ses, hub, src, expect, n - 1])
             expect = n + 1
     out = sorted(ivs.values(), key=lambda x: x.key)
     report["incomplete"] = sum(1 for x in out if not x.complete)
@@ -384,7 +398,7 @@ def aggregate_latency(intervals: list[Interval], src: str | None = None, t_from_
     h = LatHist()
     used = excluded_incomplete = straddling = 0
     for iv in intervals:
-        if src is not None and iv.key[1] != src:
+        if src is not None and iv.key[2] != src:
             continue
         a, b = int(iv.meta["first_rx_us"]), int(iv.meta["last_rx_us"])
         if (t_from_us is not None and a < t_from_us) or (t_to_us is not None and b > t_to_us):

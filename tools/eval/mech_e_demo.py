@@ -85,6 +85,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.crashes_per_reader + a.hangs_per_reader > 4 or a.hub_crashes > 4:
         ap.error("more than 4 faults per child would exhaust the restart budget (5 in 10 min)")
+    if a.child_stat_ms < 100:
+        # C2: evaluation needs periodic reports; 0 would leave a killed hub's whole
+        # latency interval unreported, and 1..99 is refused by the supervisor
+        ap.error("--child-stat-ms must be 100..60000 for evaluation runs")
 
     exe = os.path.abspath(a.exe)
     a.out = os.path.abspath(a.out)               # the supervisor requires absolute directories
