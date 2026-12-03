@@ -548,6 +548,12 @@ run on the Pi):
     make soak-smoke              ~3 min SIMULATED process smoke test
     make soakcheck RUN=<dir>     offline verdict (rehearsals never pass as graded)
 
+Mechanism E comparison baseline (S10.5, experiment only; bench/baseline,
+never part of openchair; host-tested, SIMULATED):
+
+    make test-baseline asan-baseline tsan-baseline memcheck-baseline
+    make baseline-compare OUT=<new dir>   ~15 min; method tools/eval/BASELINE.md
+
 Deployment uses deploy/ (launcher with instance lock, env, systemd unit);
 there is no `make deploy` target. Procedure: README.md, tools/soak/README.md.
 
@@ -875,6 +881,11 @@ findings, remaining work, integration gate status); sections 23-26 for detail.
   on 5af8486: REHEARSAL-PASS, about 514 kB/h on the host. Next (not started):
   S10.5 baseline, S10.6 accuracy harness. The graded 48 h soak waits for the
   final integration acceptance gate (E) and a LIVE rehearsal on the Pi.
+  S10.5 (Mechanism E threaded comparison baseline, section 32) IMPLEMENTED
+  HOST-SIDE and awaiting review (uncommitted at the stop point). Carry forward:
+  263 unaccounted samples in the one-hour rehearsal (never claim zero loss);
+  occasional descriptor-count variation; release optimization flags undecided;
+  25 MB storage projection preliminary; LIVE Pi write rates unmeasured.
 
 - Dependencies:
   - #32 (Kacper, VL6180X + oc_position) MERGED into main at b01ebb5 (PR head

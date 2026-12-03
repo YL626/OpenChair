@@ -1,0 +1,1 @@
+python3 tools/eval/baseline_compare.py --mp-exe /home/rauld/projects/OpenChair/build/plain/openchair --bl-exe /home/rauld/projects/OpenChair/build/plain/oc_baseline --out YL626/evidence/s10-5-baseline/compare --trials 5 (seed 370 default)

@@ -1,0 +1,1909 @@
+{
+ "meta": {
+  "tool": "baseline_compare",
+  "evidence_class": "HOST-GENERATED, SIMULATED",
+  "host": "YLSTATION",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "python": "3.14.4",
+  "cpus": 12,
+  "clk_tck": 100,
+  "args": {
+   "mp_exe": "/home/rauld/projects/OpenChair/build/plain/openchair",
+   "bl_exe": "/home/rauld/projects/OpenChair/build/plain/oc_baseline",
+   "out": "/home/rauld/projects/OpenChair/YL626/evidence/s10-5-baseline/compare",
+   "steady_s": 60.0,
+   "trials": 5,
+   "trial_s": 25.0,
+   "fault_at_s": 10.0,
+   "seed": 370
+  },
+  "mp_exe": "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "mp_sha256": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb",
+  "bl_exe": "/home/rauld/projects/OpenChair/build/plain/oc_baseline",
+  "bl_sha256": "bf11c8fc3543699e4005cab77870a23e95d57dad0d1db23ba88a89f75f48d607",
+  "pidfd": true,
+  "start_wall": 1796272344.4300826,
+  "git_head": "0d30b08a2ccab739e731588d4538b08ad1404d91",
+  "plan": [
+   [
+    "steady",
+    "MP",
+    60.0,
+    []
+   ],
+   [
+    "steady",
+    "BL",
+    60.0,
+    []
+   ],
+   [
+    "crash_isolated/t1",
+    "MP",
+    25.0,
+    [
+     [
+      10.124,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t1",
+    "BL",
+    25.0,
+    [
+     [
+      10.124,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t1",
+    "MP",
+    25.0,
+    [
+     [
+      10.83,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t1",
+    "BL",
+    25.0,
+    [
+     [
+      10.83,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "exit_isolated/t1",
+    "BL",
+    25.0,
+    [
+     [
+      10.77,
+      "light",
+      "exit"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t2",
+    "MP",
+    25.0,
+    [
+     [
+      10.592,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t2",
+    "BL",
+    25.0,
+    [
+     [
+      10.592,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t2",
+    "MP",
+    25.0,
+    [
+     [
+      10.279,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t2",
+    "BL",
+    25.0,
+    [
+     [
+      10.279,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "exit_isolated/t2",
+    "BL",
+    25.0,
+    [
+     [
+      10.916,
+      "light",
+      "exit"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t3",
+    "MP",
+    25.0,
+    [
+     [
+      10.285,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t3",
+    "BL",
+    25.0,
+    [
+     [
+      10.285,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t3",
+    "MP",
+    25.0,
+    [
+     [
+      10.608,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t3",
+    "BL",
+    25.0,
+    [
+     [
+      10.608,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "exit_isolated/t3",
+    "BL",
+    25.0,
+    [
+     [
+      10.578,
+      "light",
+      "exit"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t4",
+    "MP",
+    25.0,
+    [
+     [
+      10.945,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t4",
+    "BL",
+    25.0,
+    [
+     [
+      10.945,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t4",
+    "MP",
+    25.0,
+    [
+     [
+      10.011,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t4",
+    "BL",
+    25.0,
+    [
+     [
+      10.011,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "exit_isolated/t4",
+    "BL",
+    25.0,
+    [
+     [
+      10.982,
+      "light",
+      "exit"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t5",
+    "MP",
+    25.0,
+    [
+     [
+      10.673,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_isolated/t5",
+    "BL",
+    25.0,
+    [
+     [
+      10.673,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t5",
+    "MP",
+    25.0,
+    [
+     [
+      10.598,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_isolated/t5",
+    "BL",
+    25.0,
+    [
+     [
+      10.598,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "exit_isolated/t5",
+    "BL",
+    25.0,
+    [
+     [
+      10.295,
+      "light",
+      "exit"
+     ]
+    ]
+   ],
+   [
+    "crash_repeated",
+    "MP",
+    36.0,
+    [
+     [
+      10.549,
+      "light",
+      "crash"
+     ],
+     [
+      16.323,
+      "light",
+      "crash"
+     ],
+     [
+      24.728,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "crash_repeated",
+    "BL",
+    36.0,
+    [
+     [
+      10.549,
+      "light",
+      "crash"
+     ],
+     [
+      16.323,
+      "light",
+      "crash"
+     ],
+     [
+      24.728,
+      "light",
+      "crash"
+     ]
+    ]
+   ],
+   [
+    "hang_repeated",
+    "MP",
+    46.0,
+    [
+     [
+      10.067,
+      "light",
+      "hang"
+     ],
+     [
+      19.381,
+      "light",
+      "hang"
+     ],
+     [
+      30.561,
+      "light",
+      "hang"
+     ]
+    ]
+   ],
+   [
+    "hang_repeated",
+    "BL",
+    46.0,
+    [
+     [
+      10.067,
+      "light",
+      "hang"
+     ],
+     [
+      19.381,
+      "light",
+      "hang"
+     ],
+     [
+      30.561,
+      "light",
+      "hang"
+     ]
+    ]
+   ]
+  ],
+  "end_wall": 1796273255.84347
+ },
+ "steady": {
+  "MP": {
+   "resources": {
+    "window_s": 54.0,
+    "rounds": 108,
+    "processes": 4,
+    "cpu_pct_total": 0.407,
+    "cpu_tick_resolution_pct": 0.019,
+    "rss_kib_total_max": 9476,
+    "pss_kib_total_max": 970,
+    "private_kib_total_max": 488,
+    "threads_total_max": 4,
+    "fds_total_max": 32,
+    "per_process": {
+     "supervisor:538855": {
+      "cpu_pct": 0.0,
+      "rss_kib_max": 2340,
+      "threads": 1,
+      "fds_max": 9
+     },
+     "hub:538858": {
+      "cpu_pct": 0.168,
+      "rss_kib_max": 2400,
+      "threads": 1,
+      "fds_max": 9
+     },
+     "light:538859": {
+      "cpu_pct": 0.168,
+      "rss_kib_max": 2368,
+      "threads": 1,
+      "fds_max": 7
+     },
+     "distance:538860": {
+      "cpu_pct": 0.075,
+      "rss_kib_max": 2368,
+      "threads": 1,
+      "fds_max": 7
+     }
+    }
+   },
+   "latency": {
+    "light": {
+     "n": 3004,
+     "neg": 0,
+     "over": 0,
+     "min_us": 15,
+     "p50_us": 43,
+     "p95_us": 51,
+     "p99_us": 63,
+     "max_us": 434,
+     "intervals_used": 61,
+     "excluded_incomplete": 0,
+     "excluded_straddling_window": 0
+    },
+    "distance": {
+     "n": 1201,
+     "neg": 0,
+     "over": 0,
+     "min_us": 17,
+     "p50_us": 43,
+     "p95_us": 51,
+     "p99_us": 59,
+     "max_us": 103,
+     "intervals_used": 61,
+     "excluded_incomplete": 0,
+     "excluded_straddling_window": 0
+    }
+   },
+   "latency_collection": {
+    "samplat": 122,
+    "samplatb": 122,
+    "malformed": 0,
+    "duplicates": 0,
+    "orphan_parts": 0,
+    "iv_gaps": [],
+    "incomplete": 0,
+    "percentile_mismatch": 0
+   },
+   "accounting": {
+    "per_reader_instance": [
+     {
+      "session": "9c606e8e13f4f0f1",
+      "role": "distance",
+      "inst": 2,
+      "reader_line": "SUMMARY",
+      "attempted": 1201,
+      "sent": 1201,
+      "drop_disconnected": 0,
+      "drop_backpressure": 0,
+      "drop_send_fail": 0,
+      "delivered_at_hubs": 1201,
+      "hub_seq_lost": 0,
+      "unaccounted": 0
+     },
+     {
+      "session": "9c606e8e13f4f0f1",
+      "role": "light",
+      "inst": 1,
+      "reader_line": "SUMMARY",
+      "attempted": 3004,
+      "sent": 3004,
+      "drop_disconnected": 0,
+      "drop_backpressure": 0,
+      "drop_send_fail": 0,
+      "delivered_at_hubs": 3004,
+      "hub_seq_lost": 0,
+      "unaccounted": 0
+     }
+    ],
+    "hub_streams": [
+     {
+      "session": "9c606e8e13f4f0f1",
+      "hub_inst": 3,
+      "src": "distance",
+      "inst": 2,
+      "gen": 1,
+      "accepted": 1201,
+      "lost": 0,
+      "unobs": 0,
+      "dup": 0,
+      "regr": 0,
+      "ts_back": 0,
+      "resets": 0,
+      "conns": 1,
+      "reconn": 0
+     },
+     {
+      "session": "9c606e8e13f4f0f1",
+      "hub_inst": 3,
+      "src": "light",
+      "inst": 1,
+      "gen": 1,
+      "accepted": 3004,
+      "lost": 0,
+      "unobs": 0,
+      "dup": 0,
+      "regr": 0,
+      "ts_back": 0,
+      "resets": 0,
+      "conns": 1,
+      "reconn": 0
+     }
+    ],
+    "totals": {
+     "attempted": 4205,
+     "sent": 4205,
+     "drop_disconnected": 0,
+     "drop_backpressure": 0,
+     "drop_send_fail": 0,
+     "delivered_at_hubs": 4205,
+     "hub_seq_lost": 0,
+     "unaccounted": 0
+    },
+    "note": "Hub side: the last SRC line per (hub process, source, reader instance,\ngeneration); 'lost' are numbers skipped inside a stream, 'unobs' numbers\nbefore an instance's first sample at that hub (not loss by themselves).\nReader side: the last STAT, or the final SUMMARY, of each reader instance:\nattempted reads, sent, and drops by cause (unsent_disc: discarded while not\nconnected, e.g. during a hub outage; bp_drop: backpressure; send_fail)."
+   }
+  },
+  "BL": {
+   "resources": {
+    "window_s": 54.0,
+    "rounds": 108,
+    "processes": 1,
+    "cpu_pct_total": 0.333,
+    "cpu_tick_resolution_pct": 0.019,
+    "rss_kib_total_max": 2428,
+    "pss_kib_total_max": 573,
+    "private_kib_total_max": 528,
+    "threads_total_max": 4,
+    "fds_total_max": 3,
+    "per_process": {
+     "oc_baseline:539547": {
+      "cpu_pct": 0.336,
+      "rss_kib_max": 2428,
+      "threads": 4,
+      "fds_max": 3
+     }
+    }
+   },
+   "latency": {
+    "light": {
+     "n": 3000,
+     "neg": 0,
+     "over": 0,
+     "min_us": 5,
+     "p50_us": 31,
+     "p95_us": 39,
+     "p99_us": 47,
+     "max_us": 2004,
+     "intervals_used": 61,
+     "excluded_incomplete": 0,
+     "excluded_straddling_window": 0
+    },
+    "distance": {
+     "n": 1200,
+     "neg": 0,
+     "over": 0,
+     "min_us": 21,
+     "p50_us": 29,
+     "p95_us": 35,
+     "p99_us": 43,
+     "max_us": 1915,
+     "intervals_used": 61,
+     "excluded_incomplete": 0,
+     "excluded_straddling_window": 0
+    }
+   },
+   "latency_collection": {
+    "samplat": 122,
+    "samplatb": 122,
+    "malformed": 0,
+    "duplicates": 0,
+    "orphan_parts": 0,
+    "iv_gaps": [],
+    "incomplete": 0,
+    "percentile_mismatch": 0
+   },
+   "accounting": {
+    "per_reader_instance": [
+     {
+      "session": "2689fe31944ee3d1",
+      "role": "distance",
+      "inst": 2,
+      "reader_line": "SUMMARY",
+      "attempted": 1200,
+      "sent": 1200,
+      "drop_disconnected": 0,
+      "drop_backpressure": 0,
+      "drop_send_fail": 0,
+      "delivered_at_hubs": 1200,
+      "hub_seq_lost": 0,
+      "unaccounted": 0
+     },
+     {
+      "session": "2689fe31944ee3d1",
+      "role": "light",
+      "inst": 1,
+      "reader_line": "SUMMARY",
+      "attempted": 3000,
+      "sent": 3000,
+      "drop_disconnected": 0,
+      "drop_backpressure": 0,
+      "drop_send_fail": 0,
+      "delivered_at_hubs": 3000,
+      "hub_seq_lost": 0,
+      "unaccounted": 0
+     }
+    ],
+    "hub_streams": [
+     {
+      "session": "2689fe31944ee3d1",
+      "hub_inst": 1,
+      "src": "distance",
+      "inst": 2,
+      "gen": 1,
+      "accepted": 1200,
+      "lost": 0,
+      "unobs": 0,
+      "dup": 0,
+      "regr": 0,
+      "ts_back": 0
+     },
+     {
+      "session": "2689fe31944ee3d1",
+      "hub_inst": 1,
+      "src": "light",
+      "inst": 1,
+      "gen": 1,
+      "accepted": 3000,
+      "lost": 0,
+      "unobs": 0,
+      "dup": 0,
+      "regr": 0,
+      "ts_back": 0
+     }
+    ],
+    "totals": {
+     "attempted": 4200,
+     "sent": 4200,
+     "drop_disconnected": 0,
+     "drop_backpressure": 0,
+     "drop_send_fail": 0,
+     "delivered_at_hubs": 4200,
+     "hub_seq_lost": 0,
+     "unaccounted": 0
+    },
+    "note": "Hub side: the last SRC line per (hub process, source, reader instance,\ngeneration); 'lost' are numbers skipped inside a stream, 'unobs' numbers\nbefore an instance's first sample at that hub (not loss by themselves).\nReader side: the last STAT, or the final SUMMARY, of each reader instance:\nattempted reads, sent, and drops by cause (unsent_disc: discarded while not\nconnected, e.g. during a hub outage; bp_drop: backpressure; send_fail)."
+   }
+  }
+ },
+ "trials": [
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.248471,
+   "valid_ms": 1031.307326,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t1"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 114875619414066,
+   "detect_ms": 0.324635,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1022.060175,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1052.14891,
+   "unaffected_max_gap_ms_lower_bound": 1242.0,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t1"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2108.558922,
+   "valid_ms": 3143.981886,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t1"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 114926491227666,
+   "detect_ms": 2160.086967,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 3180.384887,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t1"
+  },
+  {
+   "arch": "BL",
+   "kind": "exit",
+   "fault_t_ns": 114951489435379,
+   "detect_ms": 0.071985,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 1020.330173,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": false,
+   "isolation": "isolated",
+   "experiment": "exit_isolated",
+   "run": "exit_isolated/t1"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.222782,
+   "valid_ms": 1033.115081,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t2"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115001483559728,
+   "detect_ms": 0.337885,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1021.999023,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1052.063685,
+   "unaffected_max_gap_ms_lower_bound": 1701.9,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t2"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2654.514215,
+   "valid_ms": 3688.939462,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t2"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115051302436772,
+   "detect_ms": 2720.102376,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 3740.377251,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t2"
+  },
+  {
+   "arch": "BL",
+   "kind": "exit",
+   "fault_t_ns": 115077041489364,
+   "detect_ms": 0.068238,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 1020.342691,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": false,
+   "isolation": "isolated",
+   "experiment": "exit_isolated",
+   "run": "exit_isolated/t2"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.259111,
+   "valid_ms": 1032.774034,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t3"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115126558314431,
+   "detect_ms": 0.288097,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1022.126522,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1052.228794,
+   "unaffected_max_gap_ms_lower_bound": 1402.1,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t3"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2329.250966,
+   "valid_ms": 3365.069112,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t3"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115177041147340,
+   "detect_ms": 2380.088642,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 3400.372657,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t3"
+  },
+  {
+   "arch": "BL",
+   "kind": "exit",
+   "fault_t_ns": 115202038030656,
+   "detect_ms": 0.072548,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 1020.407122,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": false,
+   "isolation": "isolated",
+   "experiment": "exit_isolated",
+   "run": "exit_isolated/t3"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.302643,
+   "valid_ms": 1031.569113,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t4"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115252604109604,
+   "detect_ms": 0.372085,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1022.006168,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1052.079126,
+   "unaffected_max_gap_ms_lower_bound": 2061.9,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t4"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2925.346484,
+   "valid_ms": 3959.840179,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t4"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115301841539973,
+   "detect_ms": 2980.092945,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 4000.415111,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t4"
+  },
+  {
+   "arch": "BL",
+   "kind": "exit",
+   "fault_t_ns": 115327859518888,
+   "detect_ms": 0.113294,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 1020.374966,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "abandoned_thread": false,
+   "isolation": "isolated",
+   "experiment": "exit_isolated",
+   "run": "exit_isolated/t4"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.278116,
+   "valid_ms": 1033.385638,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t5"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115377660578150,
+   "detect_ms": 0.340846,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1021.756479,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1051.840227,
+   "unaffected_max_gap_ms_lower_bound": 1781.7,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_isolated",
+   "run": "crash_isolated/t5"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2339.782711,
+   "valid_ms": 3375.337426,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t5"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115427761624048,
+   "detect_ms": 2400.103093,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 3420.40169,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_isolated",
+   "run": "hang_isolated/t5"
+  },
+  {
+   "arch": "BL",
+   "kind": "exit",
+   "fault_t_ns": 115452480228572,
+   "detect_ms": 0.071124,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 1020.369277,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": false,
+   "isolation": "isolated",
+   "experiment": "exit_isolated",
+   "run": "exit_isolated/t5"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 0.278216,
+   "valid_ms": 1034.481401,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "MP",
+   "id": "f2",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "repeated",
+   "fails_in_window": 2,
+   "detect_ms": 0.252388,
+   "valid_ms": 2035.269353,
+   "backoff_ms": 2000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "MP",
+   "id": "f3",
+   "kind": "crash",
+   "status": "RECOVERED",
+   "isolation": "repeated",
+   "fails_in_window": 3,
+   "detect_ms": 0.280231,
+   "valid_ms": 4031.712134,
+   "backoff_ms": 4000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115513868195071,
+   "detect_ms": 0.34768,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 1021.969786,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 1052.050256,
+   "unaffected_max_gap_ms_lower_bound": 1661.9,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "isolated",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115519650118687,
+   "detect_ms": 0.404957,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 2022.482222,
+   "backoff_ms": 2000,
+   "status": "RECOVERED",
+   "fails_in_window": 2,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 2052.67658,
+   "unaffected_max_gap_ms_lower_bound": 2882.6,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "repeated",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "crash",
+   "fault_t_ns": 115528052555108,
+   "detect_ms": 0.364762,
+   "detected_by": "external restarter (waitpid)",
+   "valid_ms": 4022.007091,
+   "backoff_ms": 4000,
+   "status": "RECOVERED",
+   "fails_in_window": 3,
+   "unaffected_source_interrupted": true,
+   "hub_survived": false,
+   "unaffected_outage_ms": 4052.117989,
+   "unaffected_max_gap_ms_lower_bound": 4501.9,
+   "state_lost": "every thread, hub state, session (new session id)",
+   "isolation": "repeated",
+   "experiment": "crash_repeated",
+   "run": "crash_repeated"
+  },
+  {
+   "arch": "MP",
+   "id": "f1",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "isolated",
+   "fails_in_window": 1,
+   "detect_ms": 2873.721718,
+   "valid_ms": 3907.960707,
+   "backoff_ms": 1000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  },
+  {
+   "arch": "MP",
+   "id": "f2",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "repeated",
+   "fails_in_window": 2,
+   "detect_ms": 2575.613616,
+   "valid_ms": 4611.890366,
+   "backoff_ms": 2000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.1,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  },
+  {
+   "arch": "MP",
+   "id": "f3",
+   "kind": "hang",
+   "status": "RECOVERED",
+   "isolation": "repeated",
+   "fails_in_window": 3,
+   "detect_ms": 2404.995716,
+   "valid_ms": 6439.89244,
+   "backoff_ms": 4000,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.2,
+   "hub_survived": true,
+   "via": "pidfd",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115595599810871,
+   "detect_ms": 2920.11417,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 3940.451855,
+   "backoff_ms": 1000,
+   "status": "RECOVERED",
+   "fails_in_window": 1,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "isolated",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115604920221965,
+   "detect_ms": 2600.0894,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 4620.394645,
+   "backoff_ms": 2000,
+   "status": "RECOVERED",
+   "fails_in_window": 2,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "repeated",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  },
+  {
+   "arch": "BL",
+   "kind": "hang",
+   "fault_t_ns": 115616080590013,
+   "detect_ms": 2440.081124,
+   "detected_by": "in-process watchdog (oc_recovery)",
+   "valid_ms": 6460.397963,
+   "backoff_ms": 4000,
+   "status": "RECOVERED",
+   "fails_in_window": 3,
+   "unaffected_source_interrupted": false,
+   "unaffected_max_gap_ms": 50.0,
+   "hub_survived": true,
+   "abandoned_thread": true,
+   "isolation": "repeated",
+   "experiment": "hang_repeated",
+   "run": "hang_repeated"
+  }
+ ],
+ "runs": [
+  {
+   "experiment": "steady",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 4205,
+    "sent": 4205,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 4205,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "steady",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 4200,
+    "sent": 4200,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 4200,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t1",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1694,
+    "sent": 1694,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1703,
+    "hub_seq_lost": 0,
+    "unaccounted": -9
+   }
+  },
+  {
+   "experiment": "crash_isolated/t1",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 2,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1671,
+    "sent": 1671,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1669,
+    "hub_seq_lost": 0,
+    "unaccounted": 2
+   }
+  },
+  {
+   "experiment": "hang_isolated/t1",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1553,
+    "sent": 1553,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1597,
+    "hub_seq_lost": 0,
+    "unaccounted": -44
+   }
+  },
+  {
+   "experiment": "hang_isolated/t1",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1550,
+    "sent": 1550,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1591,
+    "hub_seq_lost": 0,
+    "unaccounted": -41
+   }
+  },
+  {
+   "experiment": "exit_isolated/t1",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1699,
+    "sent": 1699,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1699,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t2",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1671,
+    "sent": 1671,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1703,
+    "hub_seq_lost": 0,
+    "unaccounted": -32
+   }
+  },
+  {
+   "experiment": "crash_isolated/t2",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 2,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1638,
+    "sent": 1638,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1636,
+    "hub_seq_lost": 0,
+    "unaccounted": 2
+   }
+  },
+  {
+   "experiment": "hang_isolated/t2",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1554,
+    "sent": 1554,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1571,
+    "hub_seq_lost": 0,
+    "unaccounted": -17
+   }
+  },
+  {
+   "experiment": "hang_isolated/t2",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1550,
+    "sent": 1550,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1563,
+    "hub_seq_lost": 0,
+    "unaccounted": -13
+   }
+  },
+  {
+   "experiment": "exit_isolated/t2",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1699,
+    "sent": 1699,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1699,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t3",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1687,
+    "sent": 1687,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1704,
+    "hub_seq_lost": 0,
+    "unaccounted": -17
+   }
+  },
+  {
+   "experiment": "crash_isolated/t3",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 2,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1659,
+    "sent": 1659,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1657,
+    "hub_seq_lost": 0,
+    "unaccounted": 2
+   }
+  },
+  {
+   "experiment": "hang_isolated/t3",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1556,
+    "sent": 1556,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1589,
+    "hub_seq_lost": 0,
+    "unaccounted": -33
+   }
+  },
+  {
+   "experiment": "hang_isolated/t3",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1550,
+    "sent": 1550,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1580,
+    "hub_seq_lost": 0,
+    "unaccounted": -30
+   }
+  },
+  {
+   "experiment": "exit_isolated/t3",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1699,
+    "sent": 1699,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1699,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t4",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1704,
+    "sent": 1704,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1704,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t4",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 2,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1613,
+    "sent": 1613,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1611,
+    "hub_seq_lost": 0,
+    "unaccounted": 2
+   }
+  },
+  {
+   "experiment": "hang_isolated/t4",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1556,
+    "sent": 1556,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1559,
+    "hub_seq_lost": 0,
+    "unaccounted": -3
+   }
+  },
+  {
+   "experiment": "hang_isolated/t4",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1550,
+    "sent": 1550,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1550,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "exit_isolated/t4",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1699,
+    "sent": 1699,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1699,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_isolated/t5",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1667,
+    "sent": 1667,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1703,
+    "hub_seq_lost": 0,
+    "unaccounted": -36
+   }
+  },
+  {
+   "experiment": "crash_isolated/t5",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 2,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1633,
+    "sent": 1633,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1631,
+    "hub_seq_lost": 0,
+    "unaccounted": 2
+   }
+  },
+  {
+   "experiment": "hang_isolated/t5",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1554,
+    "sent": 1554,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1587,
+    "hub_seq_lost": 0,
+    "unaccounted": -33
+   }
+  },
+  {
+   "experiment": "hang_isolated/t5",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1550,
+    "sent": 1550,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1579,
+    "hub_seq_lost": 0,
+    "unaccounted": -29
+   }
+  },
+  {
+   "experiment": "exit_isolated/t5",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1699,
+    "sent": 1699,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1699,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   }
+  },
+  {
+   "experiment": "crash_repeated",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 2084,
+    "sent": 2084,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 2170,
+    "hub_seq_lost": 0,
+    "unaccounted": -86
+   }
+  },
+  {
+   "experiment": "crash_repeated",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 4,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 1909,
+    "sent": 1909,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 1903,
+    "hub_seq_lost": 0,
+    "unaccounted": 6
+   }
+  },
+  {
+   "experiment": "hang_repeated",
+   "arch": "MP",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 2425,
+    "sent": 2425,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 2481,
+    "hub_seq_lost": 0,
+    "unaccounted": -56
+   }
+  },
+  {
+   "experiment": "hang_repeated",
+   "arch": "BL",
+   "exit": 0,
+   "incarnations": 1,
+   "stderr_bytes": 0,
+   "accounting": {
+    "attempted": 2420,
+    "sent": 2420,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 2469,
+    "hub_seq_lost": 0,
+    "unaccounted": -49
+   }
+  }
+ ]
+}

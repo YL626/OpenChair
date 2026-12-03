@@ -194,6 +194,72 @@ memcheck-lathist: $(PLAIN)/test_lathist
 test-evaltools:
 	python3 -I -m unittest discover -s tools/eval/tests -t tools/eval -v
 
+# S10.5 (#39): single-process THREADED comparison baseline for Mechanism E.
+# EXPERIMENT ONLY: bench/ is outside src/, so LIB_SRC never includes it and the
+# openchair executable is unchanged. Same compiler flags as the plain build
+# (CFLAGS_PLAIN, as `make release`). tools/eval/BASELINE.md has the method.
+.PHONY: baseline test-baseline asan-baseline tsan-baseline memcheck-baseline baseline-compare
+BASELINE_DIR := bench/baseline
+BASELINE_SRC := $(BASELINE_DIR)/oc_baseline.c $(BASELINE_DIR)/oc_bq.c
+TSAN := $(BUILD)/tsan
+CFLAGS_TSAN := $(CFLAGS_COMMON) -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+TSAN_LIB_OBJ := $(addprefix $(TSAN)/,$(LIB_NAMES))
+BASELINE_TEST := python3 -I -m unittest discover -s $(BASELINE_DIR) -p 'test_baseline*.py' -v
+
+baseline: $(PLAIN)/oc_baseline
+
+$(PLAIN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(BASELINE_DIR) $(BASELINE_SRC) $(PLAIN_LIB_OBJ) -pthread -o $@
+
+$(PLAIN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+$(ASAN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(ASAN_LIB_OBJ) | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(BASELINE_DIR) $(BASELINE_SRC) $(ASAN_LIB_OBJ) -pthread -o $@
+
+$(ASAN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+$(TSAN):
+	mkdir -p $@
+
+$(TSAN)/%.o: $(SRC)/%.c | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -c $< -o $@
+
+$(TSAN)/%.o: $(SRC)/ui/%.c | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -c $< -o $@
+
+$(TSAN)/oc_baseline: $(BASELINE_SRC) $(BASELINE_DIR)/oc_bq.h $(TSAN_LIB_OBJ) | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -fsanitize=thread -I$(BASELINE_DIR) $(BASELINE_SRC) $(TSAN_LIB_OBJ) -pthread -o $@
+
+$(TSAN)/test_bq: $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c $(BASELINE_DIR)/oc_bq.h | $(TSAN)
+	$(CC) $(CFLAGS_TSAN) -fsanitize=thread -I$(BASELINE_DIR) $(BASELINE_DIR)/test_bq.c $(BASELINE_DIR)/oc_bq.c -pthread -o $@
+
+test-baseline: $(PLAIN)/test_bq $(PLAIN)/oc_baseline
+	./$(PLAIN)/test_bq
+	OC_BASELINE_BIN=$(abspath $(PLAIN)/oc_baseline) $(BASELINE_TEST)
+
+asan-baseline: $(ASAN)/test_bq $(ASAN)/oc_baseline
+	$(ASAN_ENV) ./$(ASAN)/test_bq
+	$(ASAN_ENV) OC_BASELINE_BIN=$(abspath $(ASAN)/oc_baseline) OC_BASELINE_SCALE=$(ASAN_SCALE) $(BASELINE_TEST)
+
+tsan-baseline: $(TSAN)/test_bq $(TSAN)/oc_baseline
+	TSAN_OPTIONS=halt_on_error=1:exitcode=66 ./$(TSAN)/test_bq
+	TSAN_OPTIONS=halt_on_error=1:exitcode=66 OC_BASELINE_BIN=$(abspath $(TSAN)/oc_baseline) \
+		OC_BASELINE_SCALE=$(ASAN_SCALE) $(BASELINE_TEST)
+
+memcheck-baseline: $(PLAIN)/test_bq $(PLAIN)/oc_baseline
+	@command -v valgrind >/dev/null || { echo "memcheck-baseline: valgrind not installed" >&2; exit 1; }
+	valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./$(PLAIN)/test_bq
+	OC_BASELINE_BIN=$(abspath $(PLAIN)/oc_baseline) OC_BASELINE_VALGRIND=1 OC_BASELINE_SCALE=$(VALGRIND_SCALE) \
+		$(BASELINE_TEST)
+
+# Short host comparison demonstration (SIMULATED; minutes, not the final campaign).
+baseline-compare: $(PLAIN)/oc_baseline $(PLAIN)/openchair
+	@test -n "$(OUT)" || { echo "usage: make baseline-compare OUT=<new dir>" >&2; exit 2; }
+	python3 tools/eval/baseline_compare.py --mp-exe $(abspath $(PLAIN)/openchair) \
+		--bl-exe $(abspath $(PLAIN)/oc_baseline) --out $(abspath $(OUT))
+
 # S7 controller registry, diagnostic decision, result codec, result storage over a real
 # oc_store in a temporary directory, and the in-hub lifecycle (SYNTHETIC fixtures and the
 # shipped registry; no hardware). Also run by test, asan and memcheck.

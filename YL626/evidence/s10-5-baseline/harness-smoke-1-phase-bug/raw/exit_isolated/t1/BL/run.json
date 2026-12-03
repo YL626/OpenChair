@@ -1,0 +1,19 @@
+{
+ "arch": "BL",
+ "faults": [
+  [
+   6.0,
+   "light",
+   "exit"
+  ]
+ ],
+ "incarnations": [
+  {
+   "pid": 536492,
+   "launch_mono_ns": 114515644985020,
+   "exit_mono_ns": 114533646405159,
+   "returncode": 0
+  }
+ ],
+ "first_launch_mono_ns": 114515644985020
+}

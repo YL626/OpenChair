@@ -1,0 +1,4 @@
+{"mono_ns": 114435445193630, "procs": [{"pid": 535566, "Rss": 2316, "Pss": 459, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 114437451119385, "procs": [{"pid": 535566, "Rss": 2428, "Pss": 571, "Private_Clean": 320, "Private_Dirty": 208}]}
+{"mono_ns": 114439452329086, "procs": [{"pid": 535566, "Rss": 2428, "Pss": 571, "Private_Clean": 320, "Private_Dirty": 208}]}
+{"mono_ns": 114441453458481, "procs": [{"pid": 535566, "Rss": 2428, "Pss": 571, "Private_Clean": 320, "Private_Dirty": 208}]}

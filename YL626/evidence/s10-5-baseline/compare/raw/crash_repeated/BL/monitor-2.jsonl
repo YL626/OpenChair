@@ -1,0 +1,12 @@
+{"type": "header", "tool": "ocmon", "clk_tck": 100, "root_pid": 548156, "interval_s": 0.5, "host": "YLSTATION", "kernel": "6.18.33.2-microsoft-standard-WSL2", "start_mono_ns": 115514869895012}
+{"type": "proc", "mono_ns": 115514869913517, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2316, "fds": 3}
+{"type": "proc", "mono_ns": 115515370052024, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2416, "fds": 3}
+{"type": "proc", "mono_ns": 115515870031195, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115516370031672, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115516870049449, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115517370043392, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115517870046733, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115518370051515, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115518870030518, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "proc", "mono_ns": 115519370030404, "pid": 548156, "starttime": 11551486, "ppid": 538853, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2420, "fds": 3}
+{"type": "footer", "rounds": 10, "vanished": 0, "end_mono_ns": 115519650645618}

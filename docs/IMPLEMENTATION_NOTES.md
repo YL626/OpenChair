@@ -2168,3 +2168,60 @@ Authorized after the section 30 corrections. Raw evidence and full measurements:
   - The release uses the plain `-O0 -g` flags.
   - The latency windows (idle and loaded) were not defined, so the `mech_e` latency targets read `no_data`. This is by design: this was not an evaluation run.
   - One run, not a distribution.
+
+## 32. S10.5: Mechanism E threaded comparison baseline (#39; host-only, SIMULATED)
+
+**Carry-forward check first.** A 12-minute SIMULATED rehearsal on the final S10.4 code (`679fd63`, release `dirty=0`, same binary hash as the one-hour rehearsal) recorded DISK records at 0.2, 300.4 and 600.7 s plus `DISK_FINAL`, at the configured 300 s interval. That confirms the `dec2f7d` fix. Verdict REHEARSAL-PASS; evidence `YL626/evidence/s10-4-diskcheck/` (committed `0d30b08`).
+
+**Carried forward from S10.4:**
+- 263 unaccounted samples in the one-hour rehearsal, across abrupt termination and shutdown, so zero overall loss must never be claimed;
+- occasional descriptor-count variation in single `/proc` samples;
+- the final release optimization configuration is undecided (all builds so far are `-O0 -g`);
+- the 25 MB storage projection is preliminary host evidence;
+- LIVE Pi write rates and storage requirements are unmeasured.
+
+**Scope.** Experiment tooling only, built outside `src/` (`bench/baseline/`), so the `openchair` executable is unchanged: plain build SHA-256 `15639aa7...111dcb`, identical to the accepted release. No production code was modified. Method, fault equivalence and exclusions: `tools/eval/BASELINE.md`.
+
+**Files:**
+- `bench/baseline/oc_bq.{h,c}`: a bounded per-source ring, mutex plus condvar, non-blocking drop-and-count producers.
+- `bench/baseline/oc_baseline.c`: worker threads on `oc_reader_backend` (SIM) with the reader's tick rule, a hub thread using `oc_sample_validate`, `oc_seq` and `oc_lathist`, and a watchdog driving `oc_recovery`, the supervisor's policy module.
+- `bench/baseline/test_bq.c` and `test_baseline_proc.py`.
+- `tools/eval/baseline_compare.py`, `tools/eval/tests/test_baseline_compare.py`, `tools/eval/BASELINE.md`.
+- Makefile targets `baseline`, `test-baseline`, `asan-baseline`, `tsan-baseline` (new `build/tsan` tree), `memcheck-baseline`, `baseline-compare`.
+
+**Design choices** (none deliberately crippling):
+- the same modules, rates, heartbeat, report interval, restart policy, build flags and line formats as MP;
+- hang recovery by abandonment and replacement, because a thread cannot be killed safely;
+- a contained thread exit restarts only that thread;
+- a process-fatal fault ends every thread, so recovery needs an external restarter (the harness, using the policy's backoff sequence).
+
+**Results (host demonstration; 5 isolated trials per kind, one repeated run per kind).** Full tables: `YL626/evidence/s10-5-baseline/README.md`.
+- *Steady state:* MP 0.41 % CPU in total against BL 0.33 %. Summed RSS 9.3 MiB against 2.4 MiB, but private memory 488 KiB against 528 KiB. Descriptors 32 against 3. Sample-to-hub p99 latency 59–63 µs against 43–47 µs; BL maximum about 2 ms against MP 0.4 ms. Accounting exact on both sides.
+- *Process-fatal light fault:*
+  - MP: the reader restarted, valid again after 1.03 s; distance and the hub never interrupted.
+  - BL: everything died. The external restart made light valid after 1.02 s, but distance had a 1.05 s outage and the hub state and session were lost.
+- *Hang:* detection was equivalent (MP 2.1–2.9 s, BL 2.2–3.0 s; same heartbeat rule, random phase), and distance was never interrupted. BL leaves one abandoned thread per hang until it returns.
+- *Contained thread exit (BL only):* detected in 0.1 ms, valid after 1.02 s, distance unaffected.
+- *Repeated faults:* both followed the 2 s and 4 s backoff. BL crashes interrupted distance every time (outages 2.05 s and 4.05 s).
+
+**Benefits and overheads of process isolation, as measured.**
+- *Benefit:* fault containment for process-fatal faults. The unaffected sensor and hub state survive and no external restarter is needed.
+- *Cost:* about 22 % more CPU at this load (0.41 % vs 0.33 % of one CPU); more descriptors; higher, though still sub-0.1 ms, p99 latency from IPC; and RSS that looks 4x larger only because shared pages are counted per process (private memory is similar).
+- *Equivalent:* recovery from hangs and contained errors when the threaded design has a watchdog.
+
+**Verification** (`YL626/evidence/s10-5-baseline/`):
+- `make test-baseline`, `asan-baseline`, `tsan-baseline` and `memcheck-baseline` all pass (rc 0; the process tests require empty stderr);
+- `make test-evaltools` 60 OK;
+- the baseline sources compile at `-O2 -Werror`.
+
+The first harness run is preserved: it found fault times in phase with the BL heartbeat, which is now fixed with a seeded jitter shared by both architectures. No application or supervisor suites were rerun; no production code changed.
+
+**Limitations.**
+- Host x86_64, not the Pi 3B+.
+- Idle CPU only (no loaded condition).
+- Few trials.
+- Cooperative stall instead of a real uninterruptible hang.
+- The BL restarter is Python.
+- Hub faults are not compared.
+- Latency excludes sensor conversion.
+- Accounting across kills is inexact on both sides.

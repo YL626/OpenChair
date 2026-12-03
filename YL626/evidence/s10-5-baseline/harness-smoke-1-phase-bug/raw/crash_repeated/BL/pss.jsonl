@@ -1,0 +1,13 @@
+{"mono_ns": 114565739403595, "procs": [{"pid": 537057, "Rss": 2316, "Pss": 459, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 114567748581172, "procs": [{"pid": 537057, "Rss": 2436, "Pss": 579, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 114569749712247, "procs": [{"pid": 537057, "Rss": 2436, "Pss": 579, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 114572742266745, "procs": [{"pid": 537148, "Rss": 2312, "Pss": 458, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 114574751210138, "procs": [{"pid": 537148, "Rss": 2432, "Pss": 577, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 114576752436717, "procs": [{"pid": 537148, "Rss": 2432, "Pss": 578, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 114579744958596, "procs": [{"pid": 537236, "Rss": 2320, "Pss": 463, "Private_Clean": 212, "Private_Dirty": 208}]}
+{"mono_ns": 114581753800203, "procs": [{"pid": 537236, "Rss": 2432, "Pss": 575, "Private_Clean": 320, "Private_Dirty": 212}]}
+{"mono_ns": 114583754935233, "procs": [{"pid": 537236, "Rss": 2432, "Pss": 575, "Private_Clean": 320, "Private_Dirty": 212}]}
+{"mono_ns": 114589747420711, "procs": [{"pid": 537358, "Rss": 2312, "Pss": 458, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 114591755914147, "procs": [{"pid": 537358, "Rss": 2396, "Pss": 542, "Private_Clean": 292, "Private_Dirty": 208}]}
+{"mono_ns": 114593757031925, "procs": [{"pid": 537358, "Rss": 2396, "Pss": 542, "Private_Clean": 292, "Private_Dirty": 208}]}
+{"mono_ns": 114595758165347, "procs": [{"pid": 537358, "Rss": 2396, "Pss": 542, "Private_Clean": 292, "Private_Dirty": 208}]}
