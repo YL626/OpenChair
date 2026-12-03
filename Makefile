@@ -196,11 +196,12 @@ memcheck-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
 	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
 		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
 
-# S8 display model, debounced input and list navigation (host-only: memory/text
-# display backends, SIMULATED button levels; no GPIO, no PiTFT). Also run by
-# test, asan and memcheck.
+# S8 display model, debounced input and list navigation, and the S9.1 UI state
+# machine oc_app (host-only: memory/text display backends, SIMULATED button
+# levels, real oc_dsess/oc_diag_manual behind a fake hub; no GPIO, no PiTFT).
+# Also run by test, asan and memcheck.
 .PHONY: test-ui asan-ui memcheck-ui
-UI_TESTS := test_disp test_input test_ui_list
+UI_TESTS := test_disp test_input test_ui_list test_app test_hub_ui
 
 test-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
 	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
@@ -212,6 +213,34 @@ memcheck-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
 	@command -v valgrind >/dev/null || { echo "memcheck-ui: valgrind not installed" >&2; exit 1; }
 	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
 		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
+
+# S9.2 host-only measurement: start-up history scan over a full evidence stream,
+# store reopen, forced-sync append. Same flags as openchair. Not a test; not Pi evidence.
+.PHONY: bench-hist
+bench-hist: $(PLAIN)/bench_hist
+	./$<
+
+$(PLAIN)/bench_hist: $(TEST)/bench_hist.c $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
+
+# S9.2 UI in the real hub (--ui cli; keys on stdin, SCREEN lines on stdout) with
+# SIMULATED readers; one --input live hub without readers. Dedicated suite, not
+# part of `make test`. Valgrind relaxes timing-dependent outcomes.
+.PHONY: test-ui-mp asan-ui-mp memcheck-ui-mp
+test-ui-mp: $(PLAIN)/test_multiproc_ui
+	timeout $(MP_TIMEOUT) ./$<
+
+asan-ui-mp: $(ASAN)/test_multiproc_ui
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$<
+
+memcheck-ui-mp: $(PLAIN)/test_multiproc_ui $(PLAIN)/openchair
+	@command -v valgrind >/dev/null || { echo "memcheck-ui-mp: valgrind not installed" >&2; exit 1; }
+	rm -f $(BUILD)/valgrind-uimp-*.log
+	OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=$(VALGRIND_SCALE) timeout $$(( $(MP_TIMEOUT) * 4 )) \
+		valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+		--trace-children=yes --child-silent-after-fork=no --log-file=$(BUILD)/valgrind-uimp-%p.log \
+		./$(PLAIN)/test_multiproc_ui
+	@echo "memcheck-ui-mp: no errors; logs in $(BUILD)/valgrind-uimp-*.log"
 
 # S6.2 position-gated capture through the real hub (three processes, SIMULATED,
 # SYNTHETIC test profile; not hardware or controller evidence). Dedicated suite,
@@ -583,7 +612,7 @@ $(PLAIN)/openchair: $(PLAIN)/main.o $(PLAIN_LIB_OBJ)
 
 # S3C multiprocess suites exec the real openchair binary (OPENCHAIR_BIN) and
 # are given the openchair target as a prerequisite so it is always current.
-$(PLAIN)/test_multiproc $(PLAIN)/test_multiproc_stress $(PLAIN)/test_multiproc_capture $(PLAIN)/test_multiproc_live $(PLAIN)/test_multiproc_fusion $(PLAIN)/test_ctl_child: $(PLAIN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(PLAIN)/openchair $(PLAIN_LIB_OBJ) | $(PLAIN)
+$(PLAIN)/test_multiproc $(PLAIN)/test_multiproc_stress $(PLAIN)/test_multiproc_capture $(PLAIN)/test_multiproc_live $(PLAIN)/test_multiproc_fusion $(PLAIN)/test_multiproc_ui $(PLAIN)/test_ctl_child: $(PLAIN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(PLAIN)/openchair $(PLAIN_LIB_OBJ) | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) -DOPENCHAIR_BIN='"./$(PLAIN)/openchair"' $< $(PLAIN_LIB_OBJ) -o $@
 
 $(PLAIN)/test_smoke: $(TEST)/test_smoke.c $(PLAIN_LIB_OBJ) | $(PLAIN)
@@ -602,7 +631,7 @@ $(ASAN)/openchair: $(ASAN)/main.o $(ASAN_LIB_OBJ)
 $(ASAN)/test_smoke: $(TEST)/test_smoke.c $(ASAN_LIB_OBJ) | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' $< $(ASAN_LIB_OBJ) -o $@
 
-$(ASAN)/test_multiproc $(ASAN)/test_multiproc_stress $(ASAN)/test_multiproc_capture $(ASAN)/test_multiproc_live $(ASAN)/test_multiproc_fusion $(ASAN)/test_ctl_child: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(ASAN)/openchair $(ASAN_LIB_OBJ) | $(ASAN)
+$(ASAN)/test_multiproc $(ASAN)/test_multiproc_stress $(ASAN)/test_multiproc_capture $(ASAN)/test_multiproc_live $(ASAN)/test_multiproc_fusion $(ASAN)/test_multiproc_ui $(ASAN)/test_ctl_child: $(ASAN)/test_%: $(TEST)/test_%.c $(TEST)/mp_harness.h $(ASAN)/openchair $(ASAN_LIB_OBJ) | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) $(LDFLAGS_ASAN) -DOPENCHAIR_BIN='"./$(ASAN)/openchair"' $< $(ASAN_LIB_OBJ) -o $@
 
 # --- oc_store test binaries (LDWRAP is set per target for fault injection) ---

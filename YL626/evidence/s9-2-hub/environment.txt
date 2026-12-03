@@ -1,0 +1,34 @@
+date: 2026-12-02T15:05:06-07:00
+branch: YL626-S9-app
+HEAD: e6694aba6ea48af498774b055499ea6ac5f4064f (S9.1 e6694ab; S9.2 changes uncommitted)
+gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind: valgrind-3.26.0
+uname: Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+/tmp: tmpfs   build/: ext4
+
+source sha256:
+fd439697fe88f27f9abeafa321a294319cfec3e8b5375da2522661704777d868  include/oc_hub_ui.h
+c8c0412815ec0a83bd926930ff32b6f2f2eb9f562cd3ffb535d08025bb344582  src/oc_hub_ui.c
+81a50b561236d3ac2d79ec728ace39b28c5827a15ffd8e2dfc8af8dfc2fb26e3  src/oc_role_hub.c
+31490c156ffbbbebc2d8b12436057ba0b36869a2f523bfde99ebc0b51f2e3b9c  src/oc_role.c
+78057f6754d52eeea6f5232b6e96ede3f0eac59219c8f8a4aa96eaa8a9c1127b  include/oc_role.h
+79328258c2484710ab07da8c7574a369eeda08da9bb65d9e2bc4f9714e106540  include/oc_app.h
+43aa18eec1d77265315587a44c8287a63c9232deae6dc3f523f9383fbbabaa04  src/ui/oc_app.c
+7eca4b4aabf1f38082fef79be0c59471b343b6d1c2d3a2351fb7d2f044efbc42  include/oc_input.h
+8a68d08fc13f8e86b2d6cba213c505953087c18891e715704e456ccb4c48eb94  src/ui/oc_input.c
+e10e19bc1e8a41b9e1aad64dc9ed7f35fba1c55741fa91ccb6992762c86e4bf9  tests/test_hub_ui.c
+b31f36246674b32e05a5691f8267cbf677d34ba45a297e9d31d4ed3910a4ffbb  tests/test_multiproc_ui.c
+132f8cc6faf502bc0ba143ab34ec86bbbdb46b6c98cdcb91ae42cf596b9b2ef9  tests/mp_harness.h
+6c9b8ed7bf4c82c57edfab93a90398175cd98cb23f14fd3a5b10e1b6edd0a597  tests/test_app.c
+447915d9d62a4fe08e9ac4d8d8690f86306c8a63eb03e0dd4dc051e557c2a710  tests/test_input.c
+49d5d93be5d8497c5e2b38c511ef521de01567955052865d79350438d7871ffd  tests/test_role_args.c
+16bc8125d53b2060b02cc77f811dd95a0c2d30f07d0b2a1f90078aa8b6faa968  tests/bench_hist.c
+ed031258031797457d1e8f1313c06fc594b33b0c66d74c0fb4edc5e2b000ce05  Makefile
+
+binaries:
+2026-12-02 14:59:03.547198655 build/asan/openchair
+2026-12-02 14:59:04.222221903 build/asan/test_multiproc_ui
+2026-12-02 14:52:17.663528012 build/plain/bench_hist
+2026-12-02 14:58:17.723115248 build/plain/openchair
+2026-12-02 14:58:26.962091683 build/plain/test_hub_ui
+2026-12-02 14:58:37.784404393 build/plain/test_multiproc_ui

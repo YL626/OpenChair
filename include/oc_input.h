@@ -98,6 +98,12 @@ int oc_input_init(struct oc_input *in, const struct oc_input_cfg *cfg);
  * error after a fault. */
 int oc_input_level(struct oc_input *in, uint8_t btn, bool pressed, uint64_t now_ns);
 
+/* A discrete logical press from a source that has no switch bounce (S9.2:
+ * the CLI keys). Queued like a settled press: same queue, overflow counting
+ * and fault rules; no level state is touched. 0, -EINVAL (NULL, btn out of
+ * range), -ENODEV (button not present), or the latched error after a fault. */
+int oc_input_inject(struct oc_input *in, uint8_t btn);
+
 /* Settles pending levels at now_ns without a new raw level. Same returns. */
 int oc_input_tick(struct oc_input *in, uint64_t now_ns);
 

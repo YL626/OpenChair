@@ -30,7 +30,7 @@ enum opt_id {
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
     O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
-    O_COUNT
+    O_UI, O_COUNT
 };
 
 struct optdef {
@@ -71,6 +71,7 @@ static const struct optdef OPTS[] = {
     {"--fusion-test-begin-ms", true, R_HUB, O_FUS_BEGIN},
     {"--fusion-test-attempts", true, R_HUB, O_FUS_ATTEMPTS},
     {"--store-dir", true, R_HUB, O_STORE_DIR},
+    {"--ui", true, R_HUB, O_UI},
 };
 
 static int fail(char *err, size_t cap, const char *what, const char *detail)
@@ -279,6 +280,14 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
             return fail(err, errcap, "--store-dir must be an absolute path", val);
         o->store_dir = val;
         return 0;
+    case O_UI:
+        if (val != nullptr && strcmp(val, "cli") == 0)
+            o->ui = OC_UI_CLI;
+        else if (val != nullptr && strcmp(val, "cli3") == 0)
+            o->ui = OC_UI_CLI3;
+        else
+            return fail(err, errcap, "--ui must be cli or cli3", val);
+        return 0;
     case O_COUNT:
         break;
     }
@@ -360,6 +369,10 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
         if (seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
             return fail(err, errcap, "--fusion-test-begin-ms requires --unsupervised-test", nullptr);
+        if (seen[O_UI])
+            return fail(err, errcap,
+                        "--ui is not yet available under the supervisor (option forwarding: #42)",
+                        nullptr);
         if (seen[O_UNSUP] || seen[O_LIGHT_INST] || seen[O_DIST_INST])
             return fail(err, errcap,
                         "--supervised excludes --unsupervised-test, --light-instance and "
@@ -392,6 +405,10 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         if (seen[O_STORE_DIR] && oc_role_paths_overlap(o->store_dir, o->runtime_dir))
             return fail(err, errcap, "--store-dir must be separate from --runtime-dir",
                         o->store_dir);
+        if (seen[O_UI] && (seen[O_FUS_BEGIN] || seen[O_CAP_DIR]))
+            return fail(err, errcap,
+                        "--ui excludes --fusion-test-begin-ms and --capture-dir (the UI owns the "
+                        "capture session)", nullptr);
         if (seen[O_FUS_ATTEMPTS] && !seen[O_FUS_BEGIN])
             return fail(err, errcap, "--fusion-test-attempts requires --fusion-test-begin-ms",
                         nullptr);
@@ -492,6 +509,8 @@ void oc_role_usage(FILE *out)
           "                 [--fusion-test-begin-ms N [--fusion-test-attempts N]]   (sim only:\n"
           "                  position-gated captures with the SYNTHETIC test definition)\n"
           "                 [--store-dir DIR]   (S7.2: keep diagnostic results; not with --capture-dir)\n"
+          "                 [--ui cli|cli3]   (S9.2: text UI; keys u/d/b/e on stdin, SCREEN lines on\n"
+          "                  stdout; cli3 = three buttons, no BACK key; not supervised yet: #42)\n"
           "       openchair --role light|distance (--input sim|live | --simulate)\n"
           "                 --runtime-dir DIR --session-id HEX --instance N\n"
           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"

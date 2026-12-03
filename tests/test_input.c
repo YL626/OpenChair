@@ -297,6 +297,24 @@ static void test_deterministic(void)
     CHECK(a.st.events == na);
 }
 
+static void test_inject(void)
+{
+    struct oc_input in;
+    uint8_t ev[16];
+    mk(&in, OC_INPUT_MASK_3);
+    CHECK(oc_input_inject(&in, OC_BTN_BACK) == -ENODEV);          /* absent in three-button mode */
+    CHECK(oc_input_inject(&in, OC_BTN_COUNT) == -EINVAL);
+    CHECK(oc_input_inject(nullptr, OC_BTN_UP) == -EINVAL);
+    CHECK(oc_input_inject(&in, OC_BTN_UP) == 0 && oc_input_inject(&in, OC_BTN_ENTER) == 0);
+    CHECK(drain(&in, ev, 16) == 2 && ev[0] == OC_BTN_UP && ev[1] == OC_BTN_ENTER);
+    for (unsigned i = 0; i < OC_INPUT_QCAP + 3; i++)
+        CHECK(oc_input_inject(&in, OC_BTN_DOWN) == 0);
+    CHECK(in.st.dropped == 3 && drain(&in, ev, 16) == OC_INPUT_QCAP);   /* same overflow rule */
+    CHECK(oc_input_inject(&in, OC_BTN_ENTER) == 0);
+    oc_input_fault(&in, -EIO);
+    CHECK(oc_input_inject(&in, OC_BTN_ENTER) == -EIO && drain(&in, ev, 16) == 0);
+}
+
 int main(void)
 {
     RUN(test_cfg);
@@ -309,6 +327,7 @@ int main(void)
     RUN(test_fault);
     RUN(test_three_button);
     RUN(test_deterministic);
+    RUN(test_inject);
     if (failures != 0) {
         fprintf(stderr, "test_input: %d failure(s) [SIMULATED levels]\n", failures);
         return 1;

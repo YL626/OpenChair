@@ -79,6 +79,8 @@ enum oc_input_mode {
 #define OC_I2C_DEV_DEFAULT "/dev/i2c-1"
 #define OC_PERIOD_LIVE_DISTANCE_MS 150   /* conservative starting value, unmeasured [MEASURE] */
 
+enum oc_ui_kind : uint8_t { OC_UI_OFF = 0, OC_UI_CLI = 1, OC_UI_CLI3 = 2 };
+
 struct oc_role_opts {
     enum oc_role_kind role;
     enum oc_input_mode input;        /* always SIM or LIVE after a successful parse */
@@ -117,6 +119,8 @@ struct oc_role_opts {
     uint32_t fusion_test_attempts;   /* hub: attempts to run, N ms apart (default 1) */
     /* S7.2: hub-owned result store (evidence stream), mutually exclusive with capture_dir */
     const char *store_dir;           /* NULL = results are shown but not stored */
+    /* S9.2: hub user interface; OFF = headless (default) */
+    uint8_t ui;                      /* enum oc_ui_kind */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

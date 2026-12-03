@@ -1624,3 +1624,133 @@ Not touched: the hub, `oc_dsess`, `oc_diag*`, `oc_store`, the supervisor, IPC. N
 - Two independent features (start-up held buttons and fault handling) both reduce to one rule: an event needs evidence of a fresh press, so the debouncer starts UNKNOWN and a fault drops the queue rather than draining it.
 - A rejected timestamp caught a bug in the test script itself (arming at t = 0 after ticking to 30 ms): the strict rule was right and the script was fixed, not the rule.
 - Enumerator names are global in C: `OC_LVL_*` already existed in `oc_pulse.h`, hence `OC_BTN_LVL_*`.
+
+## 21. S9.1: the diagnostic UI state machine `oc_app` (host-only)
+
+**Scope** (issue #37, slice 1 of 2; the user-facing part of #51). New: `include/oc_app.h`, `src/ui/oc_app.c` (screens, transitions, commands, results, history ring) and `src/ui/oc_app_text.c` (wording). Not touched: the hub, `oc_dsess`, `oc_diag*`, `oc_store`, the supervisor, IPC, the S8 modules. Nothing calls `oc_app` in production yet; S9.2 wires it into the hub.
+
+**Base.** `YL626-S9-app` from `YL626-S8-ui` `864c4a1` (S8 draft PR #55, which stacks on #54 / #53 and the local merge of #50, #52, #32).
+
+**Design.** `oc_app` draws into an `oc_disp` and drains an `oc_input` it does not own, and does no other I/O. The hub (S9.2) executes its commands, reports acknowledgements and results, and passes a view snapshot and the time into each step.
+- **Commands**, one in flight: `SELECT_CTRL` (ack rc = `oc_dsess_init`'s, so the controller/input rules stay in `oc_dsess`), `BEGIN` (ack carries session and attempt), `CANCEL` (`-EALREADY` accepted), `MANUAL` (answered by a result with the command's seq, or a negative ack). Each has an ack timeout (5 s default); an abandoned `BEGIN` is followed by `CANCEL`, because it may have started. Acks with another seq are ignored and counted.
+- **Capture lifecycle.** Start shows "Starting..." and the attempt counts as active only after a 0 ack. A failed `BEGIN` ack shows "Capture not started". ARMING / CAPTURING / CLOSING come from the view when its attempt matches. Cancel: BACK (four buttons) or ENTER on the only item, Cancel (three buttons); during STARTING a cancel waits for the ack and then cancels. An attempt is active only while the capture or cancelling screen is shown, except after an ack timeout, where it is abandoned.
+- **Results.** Every result enters the 16-entry ring. It becomes current only if it matches what the UI waits for: AUTO by controller (id, rev), session and attempt of the acked BEGIN; MANUAL by the command's seq. Results from older attempts, another controller or another session are history only. Leaving the result screen, Retry, starting manual lookup and selecting a controller all clear the current result.
+- **Input rules per step.** (1) If `oc_input` dropped anything since the last step, the whole batch is discarded ("Keys lost, retry"). (2) If the screen changed since its last flush (e.g. a result arrived), the batch is discarded: those presses were made against a screen the user no longer sees. (3) Once an event changes the screen, the rest of the batch is discarded, so a queued ENTER never confirms on an unseen screen. Status text inside a screen is not a screen change, so Cancel stays valid through STARTING, ARMING, CAPTURING and CLOSING. Result screens default to Done, never Retry.
+- **UI failure.** If the display flush or the input fails, `oc_app` first cancels: a queued BEGIN is dropped, an active attempt gets `CANCEL`, an in-flight BEGIN is cancelled when acked. Then it goes headless (no drawing, no input; commands, acks and results continue). An input failure with a working display shows "Buttons failed. UI stopped. Sensing continues." once.
+- **History.** Durable entries show `#seq`; unsaved ones show "unsaved", carry no store seq (any value passed is dropped) and say "Not saved; lost at restart". The ring is filled once from the start-up readback (`oc_app_history_load`) and then by each result; `oc_app` never scans the store.
+- **Controller status.** Non-DOCUMENTED tables list codes as "Code N" with no meaning; manual results come from `oc_diag_manual` (`MANUAL_UNVERIFIED` for SHARK today) and the screen says "Table not approved: no meaning shown". DOCUMENTED meanings appear with "Category only" / "Documented fault", "(not a root cause)" and the citation. SYNTHETIC definitions are listed only with SIMULATED input, tagged `[TEST]`. Every screen title carries the input origin (`[LIVE]`, `[SIM]`, `[REPLAY]`); results carry their own origin or MAN.
+- **Guidance (#51)** maps the view's `not_ready`, position state and optic flags to one line, sensors first, then position, then optics. Optical problems say "Reposition or shield the LED"; out of range says "Reposition the reader"; nothing says "closer" or names ambient light (checked over every flag combination).
+- **Layout.** Title row with the origin tag, body (word-wrapped), action list, footer (notice or saved state). Works from 16 x 6 to 40 x 15; the 20 x 10 default stays PROVISIONAL.
+
+**Tests** (`tests/test_app.c`, 17 groups; a fake hub over the real `oc_dsess` and `oc_diag_manual`, real `oc_input`, memory display; the DOCUMENTED table is a test fixture): init rules; navigation in three- and four-button modes; controller filtering for SIM / LIVE / REPLAYED; SHARK unavailable from `oc_dsess`'s own `-EPERM` and PROPOSED manual lookup without meaning; DOCUMENTED manual lookup, unsaved, in history without a seq; cancel and retry (four buttons) and cancel (three buttons) over real attempts, including an arming-timeout RETRY; BEGIN failure and not-active-before-ack; ack timeout and a late ack; stale results (attempt, controller, session, unrequested manual); queued ENTERs across transitions and across a result arrival; overflow discarding; display and input failure during a capture, during an in-flight BEGIN and with no capture; ring bound and saved/unsaved ordering; guidance wording; three grid sizes.
+
+**Verification on the final code** (`YL626/evidence/s9-1-app/`): fail-first against `-ENOSYS` stubs (exit 139); `make all` (`-Wall -Wextra -Werror -pedantic`); `test-ui`, `asan-ui`, `memcheck-ui` (S8 tests plus `test_app`); `test-diag`. The first ASan/UBSan run found a real defect, `memcpy` from NULL with length 0 in `act_list` (kept as `asan-ui-first-run-ubsan-null-memcpy.*`); fixed with a guard, then every check above was rerun. Six targeted hand mutants (no transition discard, no stale discard, no cancel on UI failure, AUTO current ignoring the attempt, overflow not discarded, unsaved keeping a store seq) were run before that one-line fix; the last survived at first because the fake hub always passed seq 0 for unsaved results, so the test now passes a bogus seq and the mutant is caught. **Not run, by agreement:** `make test` / `asan` / `memcheck`, supervisor and multiprocess suites (the hub is unchanged), a campaign, a fresh-context review.
+
+**Carried to S9.2.**
+- Hub wiring: `ui_service(now)` per loop pass; `oc_dsess` init per `SELECT_CTRL` (replacing the fusion-test trigger only when `--ui` is used, which excludes `--fusion-test-*`); `diag_report`'s results passed to `oc_app_result` with saved/unsaved; view from `oc_hub_source_status`, the validity window and `oc_fusion_status`.
+- `--ui cli`: nonblocking stdin keys; `SCREEN` lines through the nonblocking runlog. A dropped or partial write must only lose screen output (counted), never block or disturb sensing.
+- Measure: the start-up `oc_diag_history` scan over a full evidence stream (against the 10 s ready timeout), forced-sync append latency per result, and `ui_service` duration; report them as host numbers until measured on the Pi.
+- Supervisor forwarding of `--ui` / `--store-dir` is deferred to #42, but supervised operation of the final UI and result store is mandatory before feature freeze. Until then the device is **not** integrated.
+
+**Learning notes.**
+- Making the UI a pure state machine with commands and acknowledgements made "not active until confirmed" and "cancel after an unconfirmed start" simple states, and let one test drive the real `oc_dsess` through a ten-line fake hub.
+- Discarding presses is the safe answer to every kind of uncertainty (overflow, stale screen, transition); the cost is an occasional repeated press, never a wrong action.
+- A surviving mutant exposed a test that could not tell "the app dropped the seq" from "the hub never sent one".
+- UBSan caught `memcpy(dst, NULL, 0)`, which is undefined even with length 0.
+
+## 22. S9.2: the UI in the hub (`--ui cli|cli3`, host-tested, SIMULATED)
+
+**Scope** (issue #37, slice 2 of 2; the user-facing part of #51). New: `include/oc_hub_ui.h`, `src/oc_hub_ui.c` (UI adapter in the hub process), `tests/test_hub_ui.c`, `tests/test_multiproc_ui.c`, `tests/bench_hist.c`. Changed: `src/oc_role_hub.c` (command callbacks, view, loop wiring, result timing, start-up history cache), `src/oc_role.c` / `include/oc_role.h` (`--ui`), `src/ui/oc_input.c` (`oc_input_inject`), `src/ui/oc_app.c` (CANCEL carries its attempt; headless cancel retry), `tests/mp_harness.h` (child stdin/stderr routing, UI line capture), `tests/test_role_args.c`, `tests/test_input.c`, `tests/test_app.c`. Not changed: `oc_dsess`, `oc_fusion`, `oc_diag*`, `oc_store`, the supervisor, IPC. Base: `YL626-S9-app` at `e6694ab` (S9.1).
+
+**Design.**
+- `oc_hub_ui` owns `oc_disp`, `oc_input` and `oc_app` and executes the app's commands through five hub callbacks; the hub keeps its one `oc_dsess`, its `diag_report` (persistence + `DIAGRESULT`) and its loop. No algorithm or lifecycle state is duplicated.
+- **SELECT_CTRL** → `ui_bind`: refuses with `-EBUSY` while an attempt is ARMING / CAPTURING / CLOSING; otherwise `oc_dsess_init` decides (SHARK → `-EPERM`; LIVE → refused for everything; SYNTHETIC only with SIMULATED), plus the existing SIMULATED-generator check. On success the fresh `oc_fusion` is told which sources are already up (a `SOURCE_UP` built from `oc_hub_source_status`: instance and generation); on failure the old binding is dropped (`fus_on = false`). Logged as `EVENT ev=UI_BIND`.
+- **BEGIN** → `oc_dsess_begin`, acked with (session, attempt). **CANCEL** carries the attempt it targets; the adapter refuses a nonzero attempt that is not the current one with `-ESTALE`, so a late cancel never touches a newer attempt. **MANUAL** → `oc_diag_manual` → `diag_report` once → `oc_app_result` with the command's seq. **AUTO** results: `fusion_service` polls `oc_dsess` (as before), reports once, then passes the result to the UI. Each result is persisted and listed exactly once.
+- **History**: the single start-up `oc_diag_history` scan now reads up to 16 (with `--ui`) into the UI's ring; `DIAGHIST` gains `cached=` and `scan_us=` (still at most 8 `DIAGHIST_ENTRY` lines). Nothing scans the store afterwards.
+- **CLI**: keys `u/k d/j b/h e/l` on stdin (whitespace ignored, others counted); `cli3` has no BACK key. Keys are injected as discrete events (`oc_input_inject`: same queue, overflow and fault rules; CLI keys have no bounce). At most 64 bytes are read per pass. EOF or a read error is an input failure: the capture is cancelled, the UI goes headless, stdin leaves the poll set (no busy loop).
+- **Screen output on its own descriptor (stderr)**, through a private nonblocking `oc_runlog` (O_NONBLOCK set and verified at init). A full pipe drops the line (counted) and the whole screen is resent at most every 250 ms; EPIPE / EBADF is a display failure (capture cancelled, headless). The first version wrote SCREEN lines to stdout; the fresh-context review showed that a stalled or vanished display consumer could then make a CRITICAL report line time out or fail and stop the hub. Moving the display to its own descriptor removes that coupling (scenario U6). Both descriptors' flags are restored at exit (before stdout's, in case they share a description); a SIGKILLed hub leaves them nonblocking, as `oc_runlog` already does for stdout.
+- **Loop**: the UI descriptor is the last poll entry (-1 when absent, after EOF or headless); the UI asks for a pass every 250 ms while active (live status, resync, ack timeouts). Order per pass: dispatch → `fusion_service` (results) → `store_service` → `ui_service` (keys, commands, step, commands queued by the step).
+- **Option rules**: `--ui` is hub-only, excludes `--fusion-test-begin-ms` and `--capture-dir` (one owner of the session / one store), and is refused under `--supervised` (forwarding: #42). `--ui` with `--input live` is allowed: `oc_dsess` still refuses every automatic capture.
+- **Review fix (finding 2)**: while headless with an attempt still active and no CANCEL queued, `oc_app_step` queues one; not reachable today (defensive).
+
+**Measurements (HOST ONLY, WSL2; nothing here predicts the Raspberry Pi).** The openchair binary is built `-O0 -g`; `bench_hist` uses the same flags.
+
+| What | Where | Result |
+|---|---|---|
+| Start-up history scan, cap 16, nearly full evidence stream (290 000 RESULT records; the stream refuses appends at ~294 000) | `bench_hist`, tmpfs `/tmp` | median 542 ms (540-544, 5 runs) |
+| same | `bench_hist`, ext4 (`build/`) | median 610 ms (604-621) |
+| Store reopen (recovery) of that stream | tmpfs / ext4 | 454 ms / 548 ms |
+| Forced-sync `oc_diag_append` | tmpfs (fsync is free) / ext4 | ~2 us / median 1057 us (990-1226) |
+| same, inside the hub | e2e U1-U3 (`append_us`, tmpfs) | 5-13 us |
+| `ui_service` per pass | e2e U1 (`UISTAT`) | mean 5 us, max 370 us; 1876 of 1877 passes < 100 us |
+| Screen flushes / frames | U1 | 39 / 39, 117 lines, 0 dropped |
+| Full display pipe | U6 | 20 flushes all dropped, 9 resyncs, 0 effect on stdout reports |
+| Input drops / overflow-discarded batches | all scenarios | 0 / 0 (overflow is covered by unit tests) |
+
+The scan runs before the loop and before `READY`; under the supervisor it will count against the 10 s ready timeout. On the Pi's SD card it must be measured [MEASURE] before freeze; if too slow, bound it (e.g. scan only the newest segments). The forced-sync append runs inside the loop pass at human rate (one per result); its SD-card latency is [MEASURE] and is not bounded.
+
+**Tests and verification on the final code** (`YL626/evidence/s9-2-hub/`):
+- Fail-first: `test_hub_ui` against `-ENOSYS` stubs (229 failures).
+- Units: `test_hub_ui` (8 groups, real pipes, real `oc_dsess`: init checks and flag restore, keys and three-button mode, output backpressure and resync, consumer gone during a capture, input EOF during a capture, cancellation identity, failed BEGIN, exactly-once results), `test_app` (+ stale CANCEL ack), `test_input` (+ inject), `test_role_args` (+ `--ui`).
+- End-to-end `test_multiproc_ui` (7 scenarios): U1 SIM capture → saved → History; U2 SHARK unavailable → manual, no meaning (three buttons); U2L `--input live` hub; U3 real EFBIG → `[UNSAVED]`, sensing continues; U4 light reader killed → Status `[FAIL]` → recovered; U5 key EOF during capture → cancel, UI_FAIL; U6 display pipe full then closed during a capture → stdout unaffected, cancel, clean exit with every CRITICAL line.
+- Regressions: `make all`; `test-ui` / `asan-ui` / `memcheck-ui`; `test-diag`, `test-roles`, `test-fusion`, `test-capture`; `test-ui-mp` / `asan-ui-mp` / `memcheck-ui-mp`; `test-fusion-mp` / `asan-fusion-mp`; `test-m3a`; `test-multiproc`; `test-live`; `test-ctl-child` (supervised hub over the control channel). Not run, by agreement: `make test` / `asan` / `memcheck` and the other supervisor suites, mutation campaigns.
+- One fresh-context review of S9 (lifecycle, blocking, provenance, failure isolation): 1 MAJOR (SCREEN on the report channel; fixed as above, U6), 2 MINOR (headless cancel retry: fixed; forced sync in the loop: existing design, measured, Pi [MEASURE]), 1 NIT (flags after SIGKILL: documented). No lifecycle or provenance defect found.
+
+**Limitations.**
+- Host-only; SIMULATED and a reader-less LIVE hub only. No PiTFT, GPIO or hardware verification; the 20 x 10 grid is provisional.
+- **Supervisor forwarding of `--ui` / `--store-dir` is deferred to #42 and is MANDATORY before final feature freeze. Until the supervised hub runs the UI and the result store, the device is not integrated.**
+- `DIAGRESULT origin=?` is printed for manual results and for AUTO attempts cancelled before streams were bound (origin NONE); this is the S7 log format, unchanged here (the stored provenance and the UI labels are correct).
+- The start-up history scan and the forced-sync append are measured only on the host.
+- CLI mode puts the display on stderr, so the hub's own stderr diagnostics share it and are nonblocking while the UI runs.
+
+**Learning notes.**
+- The review caught what the tests could not: a display sharing the report channel inherits that channel's "undelivered critical line is fatal" rule. Separate failure domains need separate descriptors.
+- The UI's stale-screen rule caught two of my own test scripts that sent keys before the screen they targeted was shown (once by waiting for text already on screen, once because `pump()` returns on any output). The product was right both times.
+- `/tmp` here is tmpfs: a 2 us "fsync" measures nothing. Measurements must name their filesystem.
+- A Python script that truncated a file before reading it showed why edits go through a fail-safe path; the file was restored from git and no work was lost.
+
+## 23. Resume point (2026-12-02): application development complete host-side
+
+**Phase change.** All nine application software stages (S1-S9) are implemented and host-tested. Work now moves from application feature development to **final integration, evaluation and submission preparation**. No new application features are planned. Hardware installation remains a priority, but its temporary unavailability does not block hardware-independent integration and evaluation preparation.
+
+**Branches, commits and PRs** (reviewer kacperm37 everywhere; never merge, rebase or force-push without approval; never modify `kacperm37-*`):
+
+| Stage | Branch | Tip / key commits | PR | Base |
+|---|---|---|---|---|
+| main | `main` | `16afc6b` | - | - |
+| S4 supervisor | `YL626-S4-supervisor` | `48a89ae` | #50 (open, no review) | main |
+| S5 optical | `YL626-S5-optical` | `6e9a19e` | #52 (open, no review) | main |
+| Kacper VL6180X | `kacperm37-vl6180x-full` | `c9bf978` | #32 (CHANGES_REQUESTED) | main |
+| merge base | `local/s6-base` | `1072a5c` (local only, never pushed) | - | main + #50 + #52 + #32 |
+| S6 fusion | `YL626-S6-fusion` | `48956d6` | #53 draft | main |
+| S7 lookup/results | `YL626-S7-lookup` | `7dfae97` | #54 draft | S6 |
+| S8 display/input | `YL626-S8-ui` | `d344866` S8, `ced602b` docs, `864c4a1` transcript evidence | #55 draft | S7 |
+| S9 UI | `YL626-S9-app` | `e6694ab` S9.1, `ceb84bd` S9.2, then resume docs and transcript evidence | #56 draft | S8 |
+
+After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S9 commits onto main in order (`local/s6-base` marks where S6 starts), confirm slice-only diffs, run the full integrated regression (below), then retarget the drafts. If #32 changes first, check the shared-API impact (`oc_position`, `oc_sample`), rebuild the base and replay.
+
+**Outstanding team approvals (Kacper).** Shared interfaces (`oc_sample` status 7 IO_ERR, `oc_position` API and defaults, its use in the hub); the provisional result storage format (emitters 3/4, manual = SYSTEM / origin NONE, 192-byte payload v1); SHARK DOCUMENTED status; the optional fourth BACK button (DESIGN.md); the `oc_input_inject` addition and the DIAGRESULT/DIAGHIST log additions. Restart-policy values and the control-channel byte layouts remain [REVIEW] (CLAUDE.md).
+
+**Verification so far** (raw evidence per slice under `YL626/evidence/`): every slice ran its targeted unit tests, ASan/UBSan and Valgrind; S9.2 also ran the multiprocess UI suite (plain/ASan/Valgrind, 7/7) and the hub regressions (`test-fusion-mp`/`asan-fusion-mp`, `test-m3a`, `test-multiproc`, `test-live`, `test-ctl-child`). **Not yet run on the merged code:** `make test` / `make asan` / `make memcheck` including the S4 supervisor suites and `test_supervisor`, the full multiprocess Valgrind run (`memcheck-supervisor`), and a fresh-context review of the integrated base.
+
+**Limitations and facts to keep.**
+- Host-only: SIMULATED readers and a reader-less LIVE hub. Nothing is hardware-verified.
+- The "storage failure" scenarios (S7 F6, S9 U3) inject **EFBIG via RLIMIT_FSIZE** (`--test-fsize-limit`): a file-size-limit failure, not ENOSPC. A real full disk (ENOSPC) has not been exercised end to end.
+- **Supervised operation of the UI and the result store is mandatory before feature freeze** (#42): the supervisor does not forward `--ui` / `--store-dir`, and `--ui` is refused under `--supervised`. Until then the device is not integrated.
+- Not implemented: PiTFT display backend (driver configuration, font, cell size) and GPIO button backend. The 20 x 10 grid and the 30 ms debounce are provisional / [MEASURE].
+- SHARK is PROPOSED: DOCUMENTED approval, timing profile, group-gap band, applicability, optical isolation and device calibration outstanding. **Automatic LIVE diagnosis stays disabled** (`oc_dsess` refuses it).
+- Measurements are host-only. Outstanding evaluation measurements: **p99 UI service latency** (only mean/max and a 5-bucket histogram exist), the start-up history scan and SD-card forced-sync latency on the Pi (host: median 542-610 ms and ~1 ms), loaded-CPU timing, RSS over the soak.
+- DIAGRESULT prints `origin=?` for MANUAL results and for AUTO attempts cancelled before streams were bound (S7 log format; stored provenance and UI labels are correct).
+- DP-1/DP-2 (section 10): queued datagrams are lost at a reader's exit; still open. Other open items: no offline history reader (no store opener lock), wall time not stored, per-attempt raw-sample persistence deferred, the F6/U3 hubs have no Valgrind verdict (covered by ASan).
+
+**Remaining work.**
+- #39 Mechanism E evaluation (supervisor vs single-process baseline, crash/hang detection latency, RSS/CPU).
+- #40 Mechanism D evaluation (storage batching/fsync policy, recovery after interrupted writes).
+- #41 Diagnostic accuracy evaluation.
+- #42 Final integration and fault testing, including supervised UI and result store (mandatory before freeze).
+- #43 Mandatory 48-hour unattended soak on live hardware.
+- #44-#49 EVALUATION.md, as-built documentation, individual process evidence (prompt logs, reflections, transcripts), submission and defense.
+- Hardware: physical installation, PiTFT and button bring-up (#36 hardware criteria), enclosure, optical shroud (#38), optical and distance calibration (#11, #12), shared-I2C coexistence (#13), real-controller timing.
+- DP-1/DP-2 and the other documented integration defects above.
+
+**Transcripts.** Session `cbd70a98-911a-4769-aa4b-27f3c32c9654` (S8-S9) is committed as evidence at this stop point; the original in `~/.claude/projects/` stays authoritative, and the closing turn after that snapshot exists only there until copied again. Session `01f71c22-...` (S6/S7) is committed complete.
