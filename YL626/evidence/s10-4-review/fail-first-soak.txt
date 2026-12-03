@@ -1,0 +1,103 @@
+test_modified_tracked_file_is_a_build_problem (tests.test_review_fixes.CheckoutModified.test_modified_tracked_file_is_a_build_problem) ... FAIL
+test_leftover_tmp_link_is_kept_as_evidence (tests.test_review_fixes.CollectorLeftover.test_leftover_tmp_link_is_kept_as_evidence) ... FAIL
+test_exception_in_a_tick_is_recorded_and_the_run_still_stops (tests.test_review_fixes.LoopResilience.test_exception_in_a_tick_is_recorded_and_the_run_still_stops) ... FAIL
+test_stop_sent_requires_a_delivered_signal (tests.test_review_fixes.LoopResilience.test_stop_sent_requires_a_delivered_signal) ... ERROR
+test_undelivered_stop_is_retried_not_marked_sent (tests.test_review_fixes.LoopResilience.test_undelivered_stop_is_retried_not_marked_sent) ... FAIL
+test_operator_stop_is_visible (tests.test_review_fixes.OperatorStop.test_operator_stop_is_visible) ... /home/rauld/projects/OpenChair/tools/soak/tests/synth.py:48: ResourceWarning: unclosed file <_io.FileIO name='/tmp/tmpzervsw7p/run/raw/runner.jsonl' mode='ab' closefd=True>
+  def ev(self, t, ev, comp="supervisor", inst=None, pid=None, msg="x", origin="NONE"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/rauld/projects/OpenChair/tools/soak/tests/synth.py:48: ResourceWarning: unclosed file <_io.FileIO name='/tmp/tmpzervsw7p/run/raw/injections.jsonl' mode='ab' closefd=True>
+  def ev(self, t, ev, comp="supervisor", inst=None, pid=None, msg="x", origin="NONE"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/rauld/projects/OpenChair/tools/soak/tests/synth.py:48: ResourceWarning: unclosed file <_io.FileIO name='/tmp/tmpzervsw7p/run/raw/monitor.jsonl' mode='ab' closefd=True>
+  def ev(self, t, ev, comp="supervisor", inst=None, pid=None, msg="x", origin="NONE"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+FAIL
+/usr/lib/python3.14/threading.py:1028: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpyx6t93a1/run/raw/runner.jsonl' mode='a' encoding='UTF-8'>
+  del self._target, self._args, self._kwargs
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.14/threading.py:1028: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpyx6t93a1/run/raw/injections.jsonl' mode='a' encoding='UTF-8'>
+  del self._target, self._args, self._kwargs
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.14/threading.py:1028: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpyx6t93a1/run/raw/monitor.jsonl' mode='a' encoding='UTF-8'>
+  del self._target, self._args, self._kwargs
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_plan_refuses_without_pidfd (tests.test_review_fixes.PidfdPreflight.test_plan_refuses_without_pidfd) ... FAIL
+
+======================================================================
+ERROR: test_stop_sent_requires_a_delivered_signal (tests.test_review_fixes.LoopResilience.test_stop_sent_requires_a_delivered_signal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 135, in test_stop_sent_requires_a_delivered_signal
+    self.assertFalse(ocsoak.stop_delivered(recs))
+                     ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'ocsoak' has no attribute 'stop_delivered'
+
+======================================================================
+FAIL: test_modified_tracked_file_is_a_build_problem (tests.test_review_fixes.CheckoutModified.test_modified_tracked_file_is_a_build_problem)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 195, in test_modified_tracked_file_is_a_build_problem
+    self.assertTrue(any("modified" in p for p in ocsoak.build_problems(exe, info, repo)))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_leftover_tmp_link_is_kept_as_evidence (tests.test_review_fixes.CollectorLeftover.test_leftover_tmp_link_is_kept_as_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 171, in test_leftover_tmp_link_is_kept_as_evidence
+    self.assertIn(ino, kept)
+    ~~~~~~~~~~~~~^^^^^^^^^^^
+AssertionError: 359515 not found in set()
+
+======================================================================
+FAIL: test_exception_in_a_tick_is_recorded_and_the_run_still_stops (tests.test_review_fixes.LoopResilience.test_exception_in_a_tick_is_recorded_and_the_run_still_stops)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 103, in test_exception_in_a_tick_is_recorded_and_the_run_still_stops
+    self.assertEqual(err, [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^
+AssertionError: Lists differ: [OSError(28, 'No space left on device')] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+OSError(28, 'No space left on device')
+
+- [OSError(28, 'No space left on device')]
++ []
+
+======================================================================
+FAIL: test_undelivered_stop_is_retried_not_marked_sent (tests.test_review_fixes.LoopResilience.test_undelivered_stop_is_retried_not_marked_sent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 123, in test_undelivered_stop_is_retried_not_marked_sent
+    self.assertFalse(hung, "loop did not finish")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : loop did not finish
+
+======================================================================
+FAIL: test_operator_stop_is_visible (tests.test_review_fixes.OperatorStop.test_operator_stop_is_visible)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 203, in test_operator_stop_is_visible
+    self.assertEqual(status(res, "runner_continuity_and_disk"), "REVIEW")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'PASS' != 'REVIEW'
+- PASS
++ REVIEW
+
+
+======================================================================
+FAIL: test_plan_refuses_without_pidfd (tests.test_review_fixes.PidfdPreflight.test_plan_refuses_without_pidfd)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/rauld/projects/OpenChair/tools/soak/tests/test_review_fixes.py", line 149, in test_plan_refuses_without_pidfd
+    with self.assertRaises(ValueError) as cm:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 7 tests in 20.084s
+
+FAILED (failures=6, errors=1)

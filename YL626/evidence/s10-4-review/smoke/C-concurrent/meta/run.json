@@ -1,0 +1,64 @@
+{
+ "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+ "build_problems": [
+  "BUILDINFO missing (build with `make release`)"
+ ],
+ "buildinfo": null,
+ "collector_same_filesystem": true,
+ "disk": {
+  "free_at_start": 3651833856,
+  "needed_at_start": 67248674
+ },
+ "env_source": "/tmp/ocsoak-smoke.zam9zbke/smoke.env",
+ "env_source_sha256": "04dba7c709df7c634cd4bab596b84e3390c9761f18a585e0e0da0ece1cdf5c10",
+ "exe": "/home/rauld/projects/OpenChair/build/plain/openchair",
+ "exe_sha256": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb",
+ "expected_bytes_per_hour": 8388608,
+ "expected_rate_measured": false,
+ "format": "ocsoak-run-1",
+ "graded": false,
+ "hb_log_ms": 2000,
+ "headless_approved": false,
+ "host": {
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "model": null,
+  "net": [
+   "docker0",
+   "eth0",
+   "lo"
+  ],
+  "net_up": [
+   "eth0"
+  ],
+  "node": "YLSTATION",
+  "os_release": "Ubuntu 26.04.1 LTS",
+  "pidfd": true,
+  "python": "3.14.4"
+ },
+ "input": "sim",
+ "launcher": "/home/rauld/projects/OpenChair/deploy/openchair-run.sh",
+ "launcher_sha256": "734944b59f3f8833890739a68b7cec471ec90cf1e1bb83820ed53dcda5141fe1",
+ "lock": "/tmp/ocs.849g4wde/instance.lock",
+ "max_postpone_s": 20.0,
+ "min_duration_s": 30.0,
+ "mode": "rehearsal",
+ "monitor_interval_s": 1.0,
+ "origin": "SIMULATED",
+ "planned_duration_s": 30.0,
+ "reserve_bytes": 67108864,
+ "run_id": "6147fa1841914a589bf9fe1ea3b5005f",
+ "schedule": [
+  [
+   "f1",
+   "light",
+   "crash",
+   10.0
+  ]
+ ],
+ "settle_s": 3.0,
+ "start_mono_ns": 108788328980851,
+ "start_wall": 1796266412.5717814,
+ "store_dir": "/tmp/ocs.849g4wde/store",
+ "ui": null
+}

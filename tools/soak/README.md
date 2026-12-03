@@ -28,7 +28,7 @@ acceptance review.
 | Input | `OC_INPUT=live` required | any (host: `sim`) |
 | Plan | fixed: stop 48 h 30 min after `STARTUP_COMPLETE`; pass needs >= 48 h | `--duration-s` (default 1 h) |
 | Faults | 8 h light SIGKILL, 20 h distance SIGKILL, 32 h light SIGSTOP, 40 h hub SIGKILL | default 10, 25, 40, 50 min (same kinds), or `--schedule comp:kind:s,...` |
-| Build | identified clean build required (`BUILDINFO`: `dirty=0`, binary hash, checkout at the same commit) | recorded; problems reported |
+| Build | identified clean build required (`BUILDINFO`: `dirty=0`, binary hash, checkout at the same commit with no modified tracked files) | recorded; problems reported |
 | Storage rate | `--expected-bytes-per-hour` required (measured in a rehearsal) | default 8 MiB/h placeholder |
 | UI | `OC_UI` set (integrated physical UI); headless only with `--headless-approved` | headless allowed |
 | Verdict | `PASS` / `FAIL` / `INCOMPLETE` / `REVIEW` | always `REHEARSAL-...` |
@@ -45,7 +45,8 @@ supervisor's 10-minute restart window, so each is an isolated failure.
 - **Survives the runner.** The supervisor runs in its own session. Its stdout and stderr are appended directly to `raw/supervisor.{stdout,stderr}`, so a runner crash or hangup neither signals it nor blocks its output. Direct file output avoids pipe backpressure, but it does not remove disk I/O latency or failure.
 - **Clock.** All durations use CLOCK_MONOTONIC of one boot. The graded duration is measured from the fallback log's `STARTUP_COMPLETE` to `SUPERVISOR_STOPPING`, never from runner launch.
 - **Run identity.** `meta/run.json` (written once) records run ID, boot ID, build facts, binary and launcher hashes, host facts and the plan. Each runner generation (`gen`) writes a monitor header carrying the boot ID.
-- **Signals.** Every signal to the supervisor or a child goes through a pidfd after the identity is re-checked. Without pidfd support the injector and the runner fail closed.
+- **Signals.** Every signal to the supervisor or a child goes through a pidfd after the identity is re-checked. Without pidfd support the injector fails closed and `start` refuses the run.
+- **Runner errors.** Each loop step (collection, faults, monitor, disk, heartbeat, stop) is guarded on its own. A failure is recorded as `RUNNER_ERROR` (best effort) and the loop continues, so the planned stop still happens; the verdict lists runner errors as REVIEW.
 
 ## Run directory
 
@@ -77,7 +78,9 @@ RUN/runner.lock           one runner per run
   - a reboot is recorded as `DISCONTINUITY` and the run FAILS;
   - a supervisor that is already gone is recorded with an unavailable exit status.
 - **Repeats.** An `ATTEMPT` record is written and fsynced before each injection, and a fault with an `ATTEMPT` is never injected again. An `ATTEMPT` with no outcome record is `FAULT_OUTCOME_UNKNOWN`, and the verdict reports it INCOMPLETE.
-- **One runner per run.** `RUN/runner.lock` admits a single runner. A STOP that was already sent is not sent again, because a second SIGTERM would force the supervisor's shutdown.
+- **One runner per run.** `RUN/runner.lock` admits a single runner.
+- **Stop.** STOP is recorded once; its SIGTERM is retried every 5 s until delivered. A delivered STOP is never sent again after a resume, because a second SIGTERM would force the supervisor's shutdown; a recorded but undelivered one is re-sent (`STOP_NOT_DELIVERED`). An operator stop (`ocsoak.py stop`) is shown as REVIEW.
+- **Interrupted collection.** A `.tmp-` link left by a runner killed between link and rename is adopted at resume, never deleted.
 - **Exit status.** A resumed runner is not the supervisor's parent, so it cannot observe the exit status. It records `source=unavailable`, never an invented value, and the verdict's orderly-end check is INCOMPLETE. In practice, an interrupted runner turns a graded run INCOMPLETE.
 
 ## Disk guard (risk mitigation, not a guarantee)
@@ -118,7 +121,7 @@ never treated as a healthy one.
 | `all_planned_faults` | every planned fault delivered exactly once and recovered as above. Duplicate, skipped, failed or not attempted: FAIL. Unknown outcome: INCOMPLETE |
 | `no_unexplained_restarts` | every `SPAWN` during the run is a planned fault's replacement (otherwise REVIEW); no `RESTART_EXHAUSTED` |
 | `monitor_coverage` | supervisor `/proc` samples cover both ends within 15 min; gaps over 5 min listed; a gap over 60 min: INCOMPLETE |
-| `runner_continuity_and_disk` | no disk-guard stop (FAIL); no collector error or unknown fault outcome (INCOMPLETE); resumes listed (REVIEW) |
+| `runner_continuity_and_disk` | no disk-guard stop (FAIL); no collector error or unknown fault outcome (INCOMPLETE); resumes, operator stops and runner errors listed (REVIEW) |
 
 **Performance targets and warnings** (never change the verdict): RSS against
 DESIGN limits (readers 8 MiB, hub 32 MiB), CPU per sample, supervisor fd and

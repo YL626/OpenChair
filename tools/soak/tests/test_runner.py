@@ -171,7 +171,12 @@ class BuildIdentity(unittest.TestCase):
         self.exe = os.path.join(self.tmp.name, "openchair")
         with open(self.exe, "wb") as f:
             f.write(b"binary")
-        self.head = subprocess.run(["git", "-C", ocsoak.REPO, "rev-parse", "HEAD"], capture_output=True,
+        # a private clean checkout, so the result does not depend on this working tree's state
+        self.repo = os.path.join(self.tmp.name, "repo")
+        g = ["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        subprocess.run(g + ["commit", "-q", "--allow-empty", "-m", "c"], check=True)
+        self.head = subprocess.run(["git", "-C", self.repo, "rev-parse", "HEAD"], capture_output=True,
                                    text=True, check=True).stdout.strip()
 
     def tearDown(self):
@@ -184,19 +189,19 @@ class BuildIdentity(unittest.TestCase):
         return d
 
     def test_identified_build(self):
-        self.assertEqual(ocsoak.build_problems(self.exe, self.info()), [])
+        self.assertEqual(ocsoak.build_problems(self.exe, self.info(), self.repo), [])
 
     def test_refusals(self):
-        self.assertIn("BUILDINFO missing", ocsoak.build_problems(self.exe, None)[0])
-        self.assertTrue(any("does not match" in p for p in ocsoak.build_problems(self.exe, self.info(binary_sha256="0"))))
-        self.assertTrue(any("dirty" in p for p in ocsoak.build_problems(self.exe, self.info(dirty="1"))))
-        self.assertTrue(any("BUILDINFO commit" in p for p in ocsoak.build_problems(self.exe, self.info(commit="0" * 40))))
+        self.assertIn("BUILDINFO missing", ocsoak.build_problems(self.exe, None, self.repo)[0])
+        self.assertTrue(any("does not match" in p for p in ocsoak.build_problems(self.exe, self.info(binary_sha256="0"), self.repo)))
+        self.assertTrue(any("dirty" in p for p in ocsoak.build_problems(self.exe, self.info(dirty="1"), self.repo)))
+        self.assertTrue(any("BUILDINFO commit" in p for p in ocsoak.build_problems(self.exe, self.info(commit="0" * 40), self.repo)))
 
     def test_rebuilt_binary_makes_buildinfo_stale(self):
         info = self.info()
         with open(self.exe, "ab") as f:
             f.write(b"rebuilt")
-        self.assertTrue(any("does not match" in p for p in ocsoak.build_problems(self.exe, info)))
+        self.assertTrue(any("does not match" in p for p in ocsoak.build_problems(self.exe, info, self.repo)))
 
 
 class Disk(unittest.TestCase):

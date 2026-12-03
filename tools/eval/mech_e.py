@@ -337,7 +337,9 @@ def check_targets(inj: dict, lat: dict) -> list[dict]:
                          "met": met, "reason": reason, "n": len(ok), "trials": len(ts),
                          "excluded": dict(excluded), "unclassified": len(uncl)})
     for wname, key in (("idle", "latency_idle_p99_us"), ("loaded", "latency_loaded_p99_us")):
-        for src, w in lat.get("windows", {}).get(wname, {}).items():
+        got = lat.get("windows", {}).get(wname, {})
+        for src in sorted(set(READERS) | set(got)):   # an absent window or source is an unmet row
+            w = got.get(src, {})
             v = w.get("p99_us")
             if v is None or not w.get("n"):
                 met, reason = False, "no_data"

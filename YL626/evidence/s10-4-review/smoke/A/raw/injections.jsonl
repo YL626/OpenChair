@@ -1,0 +1,4 @@
+{"comp": "light", "due_mono_ns": 108802987900000, "id": "f1", "kind": "crash", "mono_ns": 108803212997106, "type": "ATTEMPT"}
+{"type": "injection", "id": "f1", "kind": "crash", "comp": "light", "origin": "SIMULATED", "root_pid": 478033, "via": "pidfd", "root_starttime": 10878793, "pid": 478037, "starttime": 10878793, "inst": 1, "signal": "SIGKILL", "mono_ns": 108803214051637, "ok": true, "after_mono_ns": 108803214081474}
+{"comp": "hub", "due_mono_ns": 108827987900000, "id": "f2", "kind": "crash", "mono_ns": 108828263536503, "type": "ATTEMPT"}
+{"type": "injection", "id": "f2", "kind": "crash", "comp": "hub", "origin": "SIMULATED", "root_pid": 478033, "via": "pidfd", "root_starttime": 10878793, "pid": 478036, "starttime": 10878793, "inst": 3, "signal": "SIGKILL", "mono_ns": 108828264688860, "ok": true, "after_mono_ns": 108828264716372}

@@ -2117,3 +2117,24 @@ No issue was found in descriptor ownership and UI isolation, bounded stale-input
 **Verification on the final code** (raw output in `YL626/evidence/s10-4-soak/`): `make test-soaktools`, `make test-evaltools`, `make soak-smoke` (final run `smoke-3`), `make release` (BUILDINFO, `dirty=1` correctly reported for the uncommitted tree), `sh -n` of the shell scripts. No C code changed in S10.4, so no C suites were run for it.
 
 **Not done / hardware-dependent.** No one-hour rehearsal (needs approval of this report). Nothing installed or run on the Pi: pidfd support, `flock`, `systemd-run`, the service user's device permissions, SD-card write rate and latency, the LIVE storage rate, network-down operation and the physical UI configuration are unverified. The graded soak waits for acceptance gate E.
+
+## 30. S10.4 fresh-context review and corrections (2026-12-02; host-only)
+
+One focused independent review of S10.4 and C1-C5 (commits fe5a3b2, 94e3dbb). **No false-PASS path was found.** Areas reported sound: descriptor inheritance (the launcher's lock fd 9 reaches the supervisor by design and is closed in every hub/reader child by `oc_spawn.c` `close_from_4_except`, so the S4 "no orphaned fds across restart" guarantee holds; `runner.lock` is O_CLOEXEC and never reaches the launcher); log isolation (fresh `app-log` per run, more than one session FAILs); ATTEMPT-before-signal and never repeated; pidfd with starttime re-check for every signal; resume identity; exit-status handling; verdict aggregation; C1-C4.
+
+| # | Severity | Finding | Action |
+|---|---|---|---|
+| R1 | major (reliability) | The runner loop had no exception handling: one OSError (e.g. ENOSPC on `runner.jsonl`, a failing `statvfs` or rename) ended the runner while the supervisor ran on, with no planned stop, no further collection and no finalization | Fixed: each loop step (collect, faults, monitor, disk, heartbeat, stop) is guarded separately; a failure is recorded as `RUNNER_ERROR` (best effort, at most 100 per generation, then counted) and the loop goes on, so the planned stop still happens. A disk measurement that fails is recorded and retried at the next check (no stop). The verdict lists runner errors (REVIEW) |
+| R2 | minor | A planned STOP whose SIGTERM was not delivered (pidfd failure) was treated as sent; the runner then never finalized. No pidfd preflight | Fixed: STOP is recorded once and SIGTERM is retried every 5 s until delivered (`result=ok`); only a delivered signal starts the stop timeout. A resumed runner re-sends a recorded but undelivered STOP (`STOP_NOT_DELIVERED`), never a delivered one. `plan()` refuses any run on a host without pidfd |
+| R3 | minor (plausible) | A runner killed between `link` and `rename` left `.tmp-<name>`; on resume it was unlinked, possibly the last link to a rotated inode (seq gap, INCOMPLETE) | Fixed: leftover tmp links are adopted under their final name at start-up, never unlinked blindly |
+| R4 | minor | Build identity did not cover tracked files changed after `make release` at the same commit (launcher, runner, verdict) | Fixed: `build_problems` reports modified tracked files (graded runs refuse). `launcher_sha256` remains recorded |
+| R5 | minor | `mech_e.check_targets` dropped latency rows for an absent window or reader | Fixed: idle and loaded rows always exist for light and distance; absent means `no_data`, not met |
+| R6 | nit | Duration is CLOCK_MONOTONIC only (excludes suspend) | Kept and documented: Pi OS does not suspend; the wall field stays in the raw log |
+| R7 | nit | `OPERATOR_STOP` was not visible in the verdict | Fixed: REVIEW in `runner_continuity_and_disk` |
+| R8 | nit | Heartbeat lead and tail may each approach 1 h | Kept: meets "at least hourly" literally; the 2x-interval regularity check warns |
+| R9 | nit | 60 s start-up timeout vs an unmeasured Pi history scan | Kept (fails closed as `STARTUP_MISSING`); re-check after the Pi measurement |
+| R10 | nit | No SIGKILL escalation for a hung supervisor | Kept: the run stays INCOMPLETE (never PASS); a hung supervisor is a finding to investigate, not to mask |
+
+**Fail-first.** `tools/soak/tests/test_review_fixes.py` (7 tests: 6 failures and 1 error before the fixes) and `test_mech_e.Targets.test_missing_latency_window_or_source_is_an_unmet_row` (failed before). `BuildIdentity` tests now use a private temporary git checkout, because the new check correctly flagged this working tree's own uncommitted edits.
+
+**Verification on the corrected code** (`YL626/evidence/s10-4-review/`): `make test-soaktools` 66 OK, `make test-evaltools` 55 OK, `make soak-smoke`. No C code changed; no C suites run.

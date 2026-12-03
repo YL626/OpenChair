@@ -243,6 +243,17 @@ class Targets(unittest.TestCase):
         self.assertTrue(rows[("latency_idle_p99_us (light)", None)]["met"])
         self.assertFalse(rows[("latency_loaded_p99_us (light)", None)]["met"])
 
+    def test_missing_latency_window_or_source_is_an_unmet_row(self):
+        # S10.4 review finding 5: an absent window/source must not silently drop its row
+        rows = rows_of([trial(tid="a")], {"windows": {"idle": {"light": {"p99_us": 59, "n": 100}}}})
+        for key in ("latency_idle_p99_us (distance)", "latency_loaded_p99_us (light)",
+                    "latency_loaded_p99_us (distance)"):
+            self.assertIn((key, None), rows)
+            self.assertFalse(rows[(key, None)]["met"])
+            self.assertEqual(rows[(key, None)]["reason"], "no_data")
+        self.assertTrue(rows[("latency_idle_p99_us (light)", None)]["met"])
+        self.assertFalse(rows_of([trial(tid="a")])[("latency_idle_p99_us (light)", None)]["met"])
+
     # ---- C1 (S10.1-S10.3 review R1): no false passes from excluded trials
 
     def test_not_detected_trial_fails_detection_target(self):

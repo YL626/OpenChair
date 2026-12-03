@@ -1,0 +1,3 @@
+{"boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "exit": 75, "gen": 0, "locked": true, "mono_ns": 108788380044825, "run_id": "6147fa1841914a589bf9fe1ea3b5005f", "type": "LAUNCH_FAILED", "wall": 1796266412.6228454}
+{"boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "free": 3651817472, "gen": 0, "mono_ns": 108788380573794, "run_id": "6147fa1841914a589bf9fe1ea3b5005f", "type": "DISK_FINAL", "used": 2318, "wall": 1796266412.6233742}
+{"binary_sha256_end": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb", "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "flog_inodes": 0, "gen": 0, "mono_ns": 108788381278545, "run_id": "6147fa1841914a589bf9fe1ea3b5005f", "type": "FINALIZED", "wall": 1796266412.6240785}

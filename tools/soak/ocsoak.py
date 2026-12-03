@@ -63,6 +63,7 @@ sudden growth spike is recorded as a warning.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import fcntl
 import hashlib
@@ -103,6 +104,8 @@ DISK_S = 60.0
 RUNNER_HB_S = 300.0
 STARTUP_TIMEOUT_S = 60.0
 STOP_TIMEOUT_S = 60.0
+STOP_RETRY_S = 5.0                 # an undelivered STOP SIGTERM is retried at this interval
+ERROR_LOG_MAX = 100                # RUNNER_ERROR records kept per runner generation (then counted only)
 
 
 # ------------------------------------------------------------------ helpers
@@ -215,6 +218,12 @@ def build_problems(exe: str, info: dict | None, repo: str = REPO) -> list[str]:
                               check=True).stdout.strip()
         if head != info.get("commit"):
             p.append(f"source checkout is at {head[:12]}, BUILDINFO commit is {str(info.get('commit'))[:12]}")
+        mod = subprocess.run(["git", "-C", repo, "status", "--porcelain", "--untracked-files=no"],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+        mod = [x[3:] for x in mod if x.strip()]
+        if mod:
+            p.append("checkout has modified tracked files (launcher, tools or sources differ from the "
+                     f"commit): {', '.join(mod[:5])}")
     except (OSError, subprocess.CalledProcessError):
         p.append("source commit not verifiable (no git checkout)")
     return p
@@ -342,10 +351,30 @@ class FlogCollector:
         self.inodes: dict[int, str] = {}
         self.offsets: dict[str, int] = {}             # link name -> bytes already parsed
         for name in sorted(os.listdir(dest)):          # resume: links made by an earlier runner
+            if name.startswith(".tmp-"):              # interrupted collection: adopted below
+                continue
             try:
                 self.inodes[os.lstat(os.path.join(dest, name)).st_ino] = name
             except OSError:
                 pass
+        for name in sorted(os.listdir(dest)):          # a runner died between link and rename: the
+            if name.startswith(".tmp-"):              # tmp may be the only link left to its inode
+                self._adopt(os.path.join(dest, name), name[5:])
+                fsync_dir(dest)
+
+    def _adopt(self, tmp: str, name: str) -> bool:
+        """Gives a linked inode its final name; drops it if already kept. True if new."""
+        ino = os.lstat(tmp).st_ino
+        if ino in self.inodes:
+            os.unlink(tmp)
+            return False
+        final = f"{len(self.inodes) + 1:04d}-ino{ino}"
+        os.rename(tmp, os.path.join(self.dest, final))
+        self.inodes[ino] = final
+        if self.out:
+            self.out.put({"type": "FLOG_LINKED", "mono_ns": mono_ns(), "name": name, "inode": ino,
+                          "link": final}, sync=False)
+        return True
 
     def same_filesystem(self) -> bool:
         return os.stat(self.logdir).st_dev == os.stat(self.dest).st_dev
@@ -360,24 +389,14 @@ class FlogCollector:
                 os.link(src, tmp)                     # links whatever inode holds the name now
             except FileNotFoundError:
                 continue
-            except FileExistsError:
-                os.unlink(tmp)
+            except FileExistsError:                   # cannot happen after __init__'s adoption; never
+                new += self._adopt(tmp, name)         # unlink it blindly: it may be the only link
                 continue
             except OSError as e:
                 if self.out:
                     self.out.put({"type": "COLLECT_ERROR", "mono_ns": mono_ns(), "name": name, "errno": e.errno})
                 continue
-            ino = os.lstat(tmp).st_ino
-            if ino in self.inodes:
-                os.unlink(tmp)
-                continue
-            final = f"{len(self.inodes) + 1:04d}-ino{ino}"
-            os.rename(tmp, os.path.join(self.dest, final))
-            self.inodes[ino] = final
-            new += 1
-            if self.out:
-                self.out.put({"type": "FLOG_LINKED", "mono_ns": mono_ns(), "name": name, "inode": ino,
-                              "link": final}, sync=False)
+            new += self._adopt(tmp, name)
         if new:
             fsync_dir(self.dest)
         return new
@@ -452,7 +471,9 @@ class Runner:
         self.startup_mono = None
         self.gen = 0
         self.stop_reason = None
-        self.stop_sent_t: float | None = None        # time.monotonic() of the (first) SIGTERM
+        self.stop_sent_t: float | None = None        # time.monotonic() of the first DELIVERED STOP SIGTERM
+        self.stop_recorded = False                    # the STOP record is written once per run
+        self.errors = 0                               # RUNNER_ERROR count of this generation
         self.disk_hist: list[tuple[int, int]] = []
         self.recent: list = []                        # fallback-log events of the last settle window
         self.last_state = None                        # latest SYSTEM_STATE event
@@ -591,47 +612,92 @@ class Runner:
         return d, {"free": free, "used": used, "rate_bph": round(rate, 1), "decision": d}
 
     # -- main loop
+    def error(self, where: str, e: BaseException) -> None:
+        """Records a failed tick (best effort: the record itself may hit the same
+        failure, e.g. ENOSPC). The loop goes on, so the planned stop still happens."""
+        self.errors += 1
+        if self.errors > ERROR_LOG_MAX:
+            return
+        try:
+            self.put("RUNNER_ERROR", where=where, error=f"{type(e).__name__}: {e}",
+                     errno=getattr(e, "errno", None), count=self.errors)
+        except Exception as e2:                        # noqa: BLE001 - nothing else can record it
+            print(f"ocsoak: RUNNER_ERROR in {where}: {e!r}; recording failed: {e2!r}", file=sys.stderr)
+
     def loop(self, faults: list[Fault]) -> None:
-        nxt = {"collect": 0.0, "mon": 0.0, "disk": 0.0, "hb": time.monotonic() + RUNNER_HB_S}
-        stop_at = self.startup_mono + int(self.meta["planned_duration_s"] * 1e9)
-        last_disk = None
-        forced = False
+        st = {"nxt": {"collect": 0.0, "mon": 0.0, "disk": 0.0, "hb": time.monotonic() + RUNNER_HB_S},
+              "stop_at": self.startup_mono + int(self.meta["planned_duration_s"] * 1e9),
+              "last_disk": None, "forced": False, "next_stop_try": 0.0}
         while True:
-            t = time.monotonic()
-            if t >= nxt["collect"]:
+            try:
+                if self.tick(faults, st):
+                    break
+            except Exception as e:                     # noqa: BLE001 - one bad tick must not end the soak
+                self.error("loop", e)
+            time.sleep(0.2)
+
+    def send_stop(self, st: dict) -> None:
+        """Records STOP once, then sends SIGTERM until it is delivered (retried every
+        STOP_RETRY_S); only a delivered signal counts as sent."""
+        if not self.stop_recorded:
+            self.put("STOP", reason=self.stop_reason)
+            self.stop_recorded = True
+        if time.monotonic() < st["next_stop_try"]:
+            return
+        st["next_stop_try"] = time.monotonic() + STOP_RETRY_S
+        if self.signal(signal.SIGTERM, self.stop_reason) == "ok":
+            self.stop_sent_t = time.monotonic()
+
+    def tick(self, faults: list[Fault], st: dict) -> bool:
+        """One pass of the main loop; True when the supervisor is gone. Each step is
+        guarded on its own, so a failing step (collection, monitor, disk, records)
+        never blocks the others, in particular the planned stop."""
+        nxt, stop_at = st["nxt"], st["stop_at"]
+        t = time.monotonic()
+        if t >= nxt["collect"]:
+            nxt["collect"] = t + COLLECT_S
+            with self.guard("collect"):
                 self.collector.collect()
                 self.absorb()
-                nxt["collect"] = t + COLLECT_S
-                if self.stop_sent_t is None:
+            if self.stop_sent_t is None and not self.stop_reason:
+                with self.guard("faults"):
                     self.run_faults(faults)
-            if t >= nxt["mon"]:
-                nxt["mon"] = t + self.meta["monitor_interval_s"]
+        if t >= nxt["mon"]:
+            nxt["mon"] = t + self.meta["monitor_interval_s"]
+            with self.guard("monitor"):
                 if not self.monitor_round() and not alive_same(self.pid, self.starttime):
-                    break
-            if t >= nxt["disk"]:
-                nxt["disk"] = t + DISK_S
+                    return True
+        if t >= nxt["disk"]:
+            nxt["disk"] = t + DISK_S
+            with self.guard("disk"):                   # unmeasurable: recorded, retried next check
                 d, info = self.disk_check(max(0.0, (stop_at - mono_ns()) / 1e9))
-                if d != last_disk or t >= nxt["hb"]:
-                    self.put("DISK", **info)
-                    last_disk = d
                 if d == "guard" and self.stop_sent_t is None:
                     self.stop_reason = "DISK_GUARD"
-            if t >= nxt["hb"]:
-                nxt["hb"] = t + RUNNER_HB_S
+                if d != st["last_disk"] or t >= nxt["hb"]:
+                    st["last_disk"] = d
+                    self.put("DISK", **info)
+        if t >= nxt["hb"]:
+            nxt["hb"] = t + RUNNER_HB_S
+            with self.guard("heartbeat"):
                 os.fsync(self.mon.f.fileno())
-                self.put("RUNNER_HB", pending=[f.fid for f in faults if f.state == "PENDING"])
-            if self.stop_sent_t is None and (mono_ns() >= stop_at or self.stop_reason):
-                self.stop_reason = self.stop_reason or "PLANNED"
-                self.put("STOP", reason=self.stop_reason)
-                self.signal(signal.SIGTERM, self.stop_reason)
-                self.stop_sent_t = time.monotonic()
-            if self.stop_sent_t is not None and not forced and time.monotonic() - self.stop_sent_t > STOP_TIMEOUT_S:
-                forced = True                              # once: the supervisor's own forced stop
+                self.put("RUNNER_HB", pending=[f.fid for f in faults if f.state == "PENDING"], errors=self.errors)
+        if self.stop_sent_t is None and (mono_ns() >= stop_at or self.stop_reason):
+            self.stop_reason = self.stop_reason or "PLANNED"
+            with self.guard("stop"):
+                self.send_stop(st)
+        if self.stop_sent_t is not None and not st["forced"] and time.monotonic() - self.stop_sent_t > STOP_TIMEOUT_S:
+            st["forced"] = True                        # once: the supervisor's own forced stop
+            with self.guard("stop"):
                 self.put("STOP_TIMEOUT")
                 self.signal(signal.SIGTERM, "second SIGTERM (supervisor force stop)")
-            if self.proc is not None and self.proc.poll() is not None:
-                break
-            time.sleep(0.2)
+        return self.proc is not None and self.proc.poll() is not None
+
+    @contextlib.contextmanager
+    def guard(self, where: str):
+        try:
+            yield
+        except Exception as e:                         # noqa: BLE001 - recorded; the soak goes on
+            self.error(where, e)
 
     def finish(self) -> None:
         if self.proc is not None:
@@ -685,6 +751,9 @@ def parse_schedule(text: str) -> list[tuple]:
 def plan(a) -> dict:
     """Validated run plan; raises ValueError with the reason a run is refused."""
     graded = a.mode == "graded"
+    if not ocinject.PidfdOps().available():
+        raise ValueError("pidfd signalling is unavailable on this host: faults and the stop could not be "
+                         "delivered safely (fail closed)")
     env = parse_env(a.env)
     for k in ("OC_EXE", "OC_RUNTIME_DIR", "OC_STORE_DIR", "OC_LOCK"):
         if not env.get(k, "").startswith("/"):
@@ -797,6 +866,13 @@ def load_run(run: str) -> tuple[dict, list[dict]]:
     return meta, read_jsonl(os.path.join(run, "raw", "runner.jsonl"))
 
 
+def stop_delivered(recs: list[dict]) -> bool:
+    """Whether a STOP SIGTERM (not a launch refusal) was delivered (result ok)."""
+    stop = next((x for x in recs if x.get("type") == "STOP"), None)
+    return stop is not None and any(x.get("type") == "SIGNAL_SENT" and x.get("result") == "ok"
+                                    and x.get("why") == stop.get("reason") for x in recs)
+
+
 def cmd_resume(a) -> int:
     run = os.path.abspath(a.run)
     lock = take_lock(os.path.join(run, "runner.lock"))
@@ -835,10 +911,13 @@ def cmd_resume(a) -> int:
         if f.state == "ATTEMPTED":
             r.put("FAULT_OUTCOME_UNKNOWN", id=f.fid, note="ATTEMPT recorded without an outcome; not repeated")
     stop = next((x for x in recs if x["type"] == "STOP"), None)
-    if stop is not None:                               # never a second SIGTERM by accident
-        r.stop_reason = stop["reason"]
-        r.stop_sent_t = time.monotonic()
-        r.put("STOP_ALREADY_SENT", reason=stop["reason"])
+    if stop is not None:
+        r.stop_reason, r.stop_recorded = stop["reason"], True
+        if stop_delivered(recs):                       # never a second SIGTERM by accident
+            r.stop_sent_t = time.monotonic()
+            r.put("STOP_ALREADY_SENT", reason=stop["reason"])
+        else:                                          # recorded but never delivered: send it now
+            r.put("STOP_NOT_DELIVERED", reason=stop["reason"])
     r.loop(faults)
     r.finish()
     os.close(lock)

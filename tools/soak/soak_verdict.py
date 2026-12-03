@@ -366,9 +366,13 @@ def evaluate(run: str) -> dict:
     guard = [r for r in runner if r.get("type") == "STOP" and r.get("reason") == "DISK_GUARD"]
     unknown_out = [r for r in runner if r.get("type") == "FAULT_OUTCOME_UNKNOWN"]
     collect_err = [r for r in runner if r.get("type") == "COLLECT_ERROR"]
-    rst = "FAIL" if guard else ("INCOMPLETE" if collect_err or unknown_out else ("REVIEW" if attaches else "PASS"))
+    op_stop = [r for r in runner if r.get("type") == "OPERATOR_STOP"]
+    run_err = [r for r in runner if r.get("type") == "RUNNER_ERROR"]
+    rst = "FAIL" if guard else ("INCOMPLETE" if collect_err or unknown_out else
+                                ("REVIEW" if attaches or op_stop or run_err else "PASS"))
     ck.add("runner_continuity_and_disk", "project", rst,
            {"resumes": attaches, "disk_guard": guard, "collect_errors": collect_err[:20],
+            "operator_stops": op_stop, "runner_errors": run_err[:20], "runner_error_count": len(run_err),
             "disk_records": [r for r in runner if r.get("type") in ("DISK", "DISK_REFUSED")][-5:]})
 
     # ---- performance targets and warnings (never change the verdict)
