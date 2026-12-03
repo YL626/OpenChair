@@ -4,7 +4,7 @@
 
 ## 1. Architecture
 
-An ALS-PT19 via an ADS1115 (I2C `0x48`, A0) captures the controller's diagnostic LED; a VL6180X (I2C `0x29`) validates placement; our pipeline decodes the pattern and the PiTFT shows it (UP / DOWN / ENTER). A capture is accepted only while the distance stream shows the reader in range and stable. One executable, `openchair`, runs as four processes chosen by role **[REVIEW]**; the UI is a hub module, so a UI fault is a hub fault.
+An ALS-PT19 via an ADS1115 (I2C `0x48`, A0) captures the controller's diagnostic LED; a VL6180X (I2C `0x29`) validates placement; our pipeline decodes the pattern and the PiTFT shows it. Navigation uses logical UP / DOWN / ENTER, plus an optional fourth BACK (the PiTFT #2315's four on-board switches, unverified); every list also offers a selectable "< Back" item when only three buttons are present, so three-button operation stays fully supported **[REVIEW: Kacper, optional BACK; S8, IMPLEMENTATION_NOTES §20]**. A capture is accepted only while the distance stream shows the reader in range and stable. One executable, `openchair`, runs as four processes chosen by role **[REVIEW]**; the UI is a hub module, so a UI fault is a hub fault.
 
 ```
   ADS1115 (I2C)               VL6180X (I2C)             PiTFT + buttons (SPI/GPIO)

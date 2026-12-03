@@ -1,0 +1,27 @@
+date: 2026-12-02T13:32:23-07:00
+branch: YL626-S8-ui
+HEAD: 7dfae97048479c804386ce0af5081ca2f89d72c6 (S7 7dfae97; changes uncommitted)
+gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind: valgrind-3.26.0
+uname: Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+
+source sha256:
+bc9faab31d58a80ef6e78ecdfd3ca6bbc42f754bc6f978c800013cae077e3e91  include/oc_disp.h
+b6cdec57b9ac4c93ee959befeb9470d216a5238cdf6712c0f4a4253d8207bb73  include/oc_input.h
+d89757ae33bd2bf765a1dfec1dfba42583c37fe54ea57b6c7c6f7a29dcfe1b53  include/oc_ui_list.h
+cb319605a62d7faf5428dd66417513e9aefc29201cb57384f2f2377e247d0a60  src/ui/oc_disp.c
+25dc58d84a748d6094e9bb6b228bc834290968d0a9d50d26d0246467fba660cb  src/ui/oc_input.c
+307a7d81d30445b426a552b78fec0a2a94edb21244823c27ca474d65ce48c1af  src/ui/oc_ui_list.c
+3244c9c4f43fca0e6ef5d8d35a898116b2181379953d7e27c3c3bd6eff52dee5  tests/test_disp.c
+c194d8b3c4d64cc3367731a48d2287f5ab2d74127b9ebf0baf528e8889858eeb  tests/test_input.c
+db52633bb7be97389fc56838feee135e7950ee47c22bf52c53e9f60841d891b1  tests/test_ui_list.c
+68834c1f1b49059e253042c0b0a5ef95dcf1cc58079274c834bb079abbccdd5e  Makefile
+
+binaries:
+2026-12-02 13:31:13.560905070 build/asan/test_disp
+2026-12-02 13:31:13.581673336 build/asan/test_input
+2026-12-02 13:31:13.560719368 build/asan/test_ui_list
+2026-12-02 13:31:12.248989429 build/plain/openchair
+2026-12-02 13:31:12.366721725 build/plain/test_disp
+2026-12-02 13:31:12.470849305 build/plain/test_input
+2026-12-02 13:31:12.568876790 build/plain/test_ui_list

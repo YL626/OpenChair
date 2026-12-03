@@ -11,8 +11,13 @@ BUILD := build
 SRC := src
 TEST := tests
 
-LIB_SRC := $(filter-out $(SRC)/main.c,$(wildcard $(SRC)/*.c))
+# src/ui (S8 display/input model) is part of the library; its objects share the
+# flat build trees, so ui file names must not collide with src/*.c names.
+LIB_SRC := $(filter-out $(SRC)/main.c,$(wildcard $(SRC)/*.c)) $(wildcard $(SRC)/ui/*.c)
 LIB_NAMES := $(notdir $(LIB_SRC:.c=.o))
+ifneq ($(words $(LIB_NAMES)),$(words $(sort $(LIB_NAMES))))
+$(error duplicate object name between src/ and src/ui/)
+endif
 
 # Plain (uninstrumented) and ASan/UBSan builds live in separate trees and are never mixed.
 PLAIN := $(BUILD)/plain
@@ -54,7 +59,7 @@ test: $(PLAIN)/test_smoke $(PLAIN)/test_sample $(PLAIN)/test_light $(PLAIN)/test
 		$(PLAIN)/test_capture_fmt $(PLAIN)/test_capture $(PLAIN)/test_capture_faults \
 		$(PLAIN)/test_distance $(PLAIN)/test_position $(PLAIN)/test_reader_backend $(PLAIN)/test_multiproc_live \
 		$(PLAIN)/distance_probe $(PLAIN)/light_probe $(PLAIN)/openchair \
-		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion test-diag
+		$(addprefix $(PLAIN)/,$(SPAWN_TESTS)) $(PLAIN)/test_fallback_log $(PLAIN)/test_ctl_msg $(PLAIN)/test_ctl_chan $(PLAIN)/test_recovery $(PLAIN)/test_ctl_child $(PLAIN)/test_supervisor test-store test-optic test-fusion test-diag test-ui
 	./$(PLAIN)/test_smoke
 	./$(PLAIN)/test_sample
 	./$(PLAIN)/test_light
@@ -87,7 +92,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 		$(ASAN)/test_backoff $(ASAN)/test_role_args $(ASAN)/test_multiproc \
 		$(ASAN)/test_capture_fmt $(ASAN)/test_capture $(ASAN)/test_capture_faults \
 		$(ASAN)/test_distance $(ASAN)/test_position $(ASAN)/test_reader_backend $(ASAN)/test_multiproc_live \
-		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion asan-diag
+		$(ASAN)/openchair $(addprefix $(ASAN)/,$(SPAWN_TESTS)) $(ASAN)/test_fallback_log $(ASAN)/test_ctl_msg $(ASAN)/test_ctl_chan $(ASAN)/test_recovery $(ASAN)/test_ctl_child $(ASAN)/test_supervisor asan-store asan-optic asan-fusion asan-diag asan-ui
 	ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		./$(ASAN)/test_smoke
 	$(ASAN_ENV) ./$(ASAN)/test_sample
@@ -118,7 +123,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 
 
 
-memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion memcheck-diag
+memcheck: $(PLAIN)/test_smoke $(PLAIN)/openchair memcheck-store memcheck-optic memcheck-fusion memcheck-diag memcheck-ui
 	@command -v valgrind >/dev/null || { echo "memcheck: valgrind not installed" >&2; exit 1; }
 	valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,possible \
 		--trace-children=yes --log-file=$(BUILD)/valgrind-%p.log ./$(PLAIN)/test_smoke
@@ -188,6 +193,23 @@ asan-diag: $(addprefix $(ASAN)/,$(DIAG_TESTS))
 
 memcheck-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
 	@command -v valgrind >/dev/null || { echo "memcheck-diag: valgrind not installed" >&2; exit 1; }
+	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
+		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
+
+# S8 display model, debounced input and list navigation (host-only: memory/text
+# display backends, SIMULATED button levels; no GPIO, no PiTFT). Also run by
+# test, asan and memcheck.
+.PHONY: test-ui asan-ui memcheck-ui
+UI_TESTS := test_disp test_input test_ui_list
+
+test-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
+	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
+
+asan-ui: $(addprefix $(ASAN)/,$(UI_TESTS))
+	@rc=0; for t in $^; do $(ASAN_ENV) ./$$t || rc=1; done; exit $$rc
+
+memcheck-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
+	@command -v valgrind >/dev/null || { echo "memcheck-ui: valgrind not installed" >&2; exit 1; }
 	@rc=0; for t in $^; do valgrind -q --error-exitcode=99 --leak-check=full \
 		--errors-for-leak-kinds=definite,possible ./$$t || rc=1; done; exit $$rc
 
@@ -553,6 +575,9 @@ clean:
 $(PLAIN)/%.o: $(SRC)/%.c | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) -c $< -o $@
 
+$(PLAIN)/%.o: $(SRC)/ui/%.c | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) -c $< -o $@
+
 $(PLAIN)/openchair: $(PLAIN)/main.o $(PLAIN_LIB_OBJ)
 	$(CC) $^ -o $@
 
@@ -566,6 +591,9 @@ $(PLAIN)/test_smoke: $(TEST)/test_smoke.c $(PLAIN_LIB_OBJ) | $(PLAIN)
 
 # --- ASan/UBSan build ---
 $(ASAN)/%.o: $(SRC)/%.c | $(ASAN)
+	$(CC) $(CFLAGS_ASAN) -c $< -o $@
+
+$(ASAN)/%.o: $(SRC)/ui/%.c | $(ASAN)
 	$(CC) $(CFLAGS_ASAN) -c $< -o $@
 
 $(ASAN)/openchair: $(ASAN)/main.o $(ASAN_LIB_OBJ)
