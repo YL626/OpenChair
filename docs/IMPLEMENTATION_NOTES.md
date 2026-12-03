@@ -1927,3 +1927,63 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - A spawned process is not a recovered service. The event log already separated SPAWN, READY, PIPELINE_UP and SENSOR_VALID; the tooling's job was to refuse to collapse them.
 - Measuring exposed the policy, not just the mechanism: the backoff schedule, not process restart, sets the recovery numbers.
 - Re-checking my own evidence found the "49 sources" error in the S10.2 report (the count included an extra `-O3` line). It is corrected in section 25, CLAUDE.md and the PR #57 description. The pushed `11c413d` commit message still says 49, and that cannot be changed without a force-push.
+
+## 27. Resume point (2026-12-03): S10.1-S10.3 complete host-side
+
+**Status.** Application stages S1-S9 and the integration and evaluation slices S10.1 (supervised UI and result store), S10.2 (DP-1/DP-2, `-O2`) and S10.3 (Mechanism E instrumentation and tools) are implemented, verified and approved, all host-side on SIMULATED input. Nothing is hardware-verified. S10.4 has not started.
+
+**Branches, commits and PRs.**
+- `YL626-S10-integration` (draft PR #57 → `YL626-S9-app`, reviewer kacperm37):
+  - S10.1 `ab6627f`, docs `b982683`, transcripts `26a5ca5`;
+  - S10.2 `11c413d`, F4a test fix `35bc65d`, docs `5d2845c`, transcript `266f316`;
+  - S10.3 `a94c42a`;
+  - followed by this resume commit and a transcript commit.
+- Below it: #56 S9 → #55 S8 → #54 S7 → #53 S6 → `main`.
+- `local/s6-base` `1072a5c` (local only, preserved) is old main `16afc6b` + #50 + #52 + #32@`c9bf978`. The S6–S10 stack was built and verified on it.
+
+**Dependencies.**
+- **#32** (Kacper: VL6180X reader, `oc_position`) was merged into `main` at `b01ebb5` (PR head `2eff020`). `c9bf978`, the head the stack was verified against, is kept for reproducibility. The revised `oc_position` interface is approved but not yet used by the hub. Physical VL6180X verification is mandatory before feature freeze.
+- **#50** (S4 supervisor, `48a89ae`) and **#52** (S5 optical, `6e9a19e`) remain integration dependencies. On 2026-12-03 both were OPEN with no review decision. Re-check their GitHub status before acting.
+- No replay, rebase, merge or force-push until #50 and #52 are approved and merged. Then replay S6..S10 onto `main` in order, run the full integrated regression and retarget the drafts.
+
+**Corrections kept on record.**
+- **Source count:** S10.2 compiled **48** C sources at `-O2 -Werror`; S10.3 compiles **49** (`oc_lathist.c` added). The `11c413d` commit message says 49. That is wrong and is deliberately not rewritten; it would need a force-push.
+- **F4a:** the stale-FUSSTAT test race was corrected test-only (`35bc65d`, section 25 addendum). The original failing run (`memcheck-fusion-mp.txt`) and the six A/B Valgrind runs (`f4a-valgrind-head-vs-s10-2.txt`) are preserved in `YL626/evidence/s10-2-dataplane/`. F4a under Valgrind is to be re-checked at final integration.
+
+**S10.3 verification and host limitations.** See section 26:
+- All 20 targeted targets passed on the final code, including the full `test-supervisor` and `asan-supervisor`.
+- The host demonstration recovered 9 of 9 trials.
+- Limitations: host-only and SIMULATED; latency excludes sensor conversion; a killed hub loses its open interval; kill-boundary accounting has one-tick resolution; CPU resolution is 10 ms ticks; the monitor cannot see the post-exec fd set.
+
+**Evaluation rules to preserve (from S10.3).**
+1. **Backoff.** Restart backoff dominates recovery latency during repeated failures (1, 2, 4, 8 s within the 10-minute policy window; the demo's hang trials took 10.2–10.6 s because of an 8 s backoff).
+2. **Trial design.** Evaluate isolated failures (spaced beyond the policy window, or with a fresh supervisor) and repeated failures separately.
+3. **Reporting.** Report detection time, policy backoff and total time to valid service as separate quantities, each a distribution.
+4. **No subtraction.** Never claim a recovery target is met by subtracting policy-imposed delays. `valid_minus_backoff_ms` is diagnostic only; targets are judged on total recovery time under the stated trial design.
+5. **Latency at kills.** The last histogram interval can be lost when a hub is terminated abruptly (≤ one `--child-stat-ms` tick).
+6. **Accounting at kills.** Sample accounting across abrupt termination is not yet exact (per-instance `unaccounted` was −21 to +18 in the demo).
+7. **Uncertainty.** Keep uncertainty and missing observations visible. Never report "zero unexplained loss" when the method cannot show it.
+8. **Latency scope.** Latency runs from the reader's read return to hub receipt; it excludes sensor conversion time.
+9. **Evidence class.** Host results are not final Pi evidence. Final numbers come from the Pi on the integrated build.
+
+**Remaining work.**
+- S10.4: deployment, soak automation and verdict tooling (#43).
+- S10.5: minimal single-process comparison baseline (#39).
+- S10.6: ground-truth accuracy harness (#41).
+- One focused fresh-context review of S10.1–S10.3 (outstanding).
+- Final clean integration after the upstream merges (#42): replay, full `make test` / `asan` / `memcheck` including `memcheck-supervisor`, and the F4a Valgrind re-check.
+- Physical display (PiTFT) and GPIO button adapters.
+- Sensor calibration and physical validation: ALS-PT19/ADS1115, VL6180X (mandatory before freeze), SHARK timing, LED emulator path labelled as such.
+- Final mechanism evaluations on the Pi: Mechanism E (#39, campaign of ≥ 30 trials per fault, 100 restarts, idle/loaded) and Mechanism D (#40, Kacper's).
+- The mandatory 48-hour unattended soak on the final approved build (#43).
+- Documentation and individual deliverables (#44–#49): EVALUATION.md, README deployment, PROMPTLOG/REFLECTION per partner, transcripts, submission and defense.
+
+**Final integration acceptance gate.**
+- **Status: MISSING TEXT.** The explicit gate supplied earlier by ChatGPT was not found. On 2026-12-03 I searched every saved transcript of this project (`fe3c255c`, `cbd70a98`, `01f71c22`, `29dcb133`, `37bfde3f`) and the repository documents; the only occurrence of the phrase is the request to record it. It must be pasted and recorded here verbatim before final integration is declared complete.
+- **Conditions actually stated in earlier instructions.** Recorded here so they are not lost. They are NOT a substitute for the gate:
+  - "Do not declare final integration complete until the corrected dependencies have been reviewed and incorporated." (S6 session; #32 now merged; #50 and #52 pending.)
+  - Replay S6..S10 onto `main` in order, then a full integrated regression, then retarget the drafts (resume notes since S6).
+  - The soak must run on the final approved and integrated build (S10 planning prompt).
+  - Issues stay open, without closing keywords, while their hardware acceptance criteria remain outstanding.
+  - Automatic LIVE diagnosis stays disabled until the required validation is complete (SHARK DOCUMENTED approval, timing profile, calibration).
+  - Physical VL6180X verification before feature freeze.

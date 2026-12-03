@@ -857,59 +857,64 @@ forcing a diagnosis.
 
 
 
-## Current status and resume point (2026-12-02, end of application development)
+## Current status and resume point (2026-12-03, S10.1-S10.3 complete host-side)
 
-Full record: docs/IMPLEMENTATION_NOTES.md section 23 (branch/PR map, approvals,
-verification, limitations, remaining work). In short:
+Full record: docs/IMPLEMENTATION_NOTES.md section 27 (resume point, evaluation
+findings, remaining work, integration gate status); sections 23-26 for detail.
 
-- PHASE CHANGE: all nine application software stages (S1-S9) are implemented
-  HOST-SIDE. Next: final integration, evaluation and submission preparation
-  (#39-#49), plus hardware installation whenever the hardware is available.
-  Hardware stays a priority; its absence does not block hardware-independent
-  integration and evaluation preparation. No new application features.
+- PHASE: application stages S1-S9 and integration/evaluation slices S10.1-S10.3
+  are complete HOST-SIDE (SIMULATED only; nothing hardware-verified). No new
+  application features. Next slice when authorized: S10.4 (deployment, soak
+  automation, verdict tooling). Not started.
 
-- Stacked branches / draft PRs (reviewer kacperm37; never merge, rebase or
-  force-push without approval; never modify kacperm37-* branches):
-  #50 S4 YL626-S4-supervisor 48a89ae | #52 S5 YL626-S5-optical 6e9a19e |
-  #32 Kacper VL6180X MERGED into main 2026-12-03 (merge b01ebb5, head 2eff020;
-  the stack was built on the old #32 head c9bf978, kept for reproducibility) |
-  local/s6-base 1072a5c (local only: old main 16afc6b + #50 + #52 + #32@c9bf978) | #53 S6 YL626-S6-fusion 48956d6 -> main |
-  #54 S7 YL626-S7-lookup 7dfae97 -> S6 | #55 S8 YL626-S8-ui 864c4a1 -> S7 |
-  #56 S9 YL626-S9-app (S9.1 e6694ab, S9.2 ceb84bd, then docs/evidence) -> S8 |
-  #57 S10.1/S10.2 YL626-S10-integration (S10.1 ab6627f, S10.2 11c413d + F4a
-  test fix 35bc65d) -> S9.
-  Do NOT replay/rebase yet: wait until #50 and #52 are also approved and merged;
-  then replay S6..S10 onto main (now including #32@2eff020) in order, full
-  integrated regression, then retarget the drafts.
+- Dependencies:
+  - #32 (Kacper, VL6180X + oc_position) MERGED into main at b01ebb5 (PR head
+    2eff020). The S6-S10 stack was built and verified on the earlier head
+    c9bf978, kept as the reproducibility reference (local/s6-base 1072a5c =
+    old main 16afc6b + #50 + #52 + #32@c9bf978; local only, preserved).
+  - #50 (S4 YL626-S4-supervisor 48a89ae) and #52 (S5 YL626-S5-optical 6e9a19e)
+    remain integration dependencies: both OPEN, no review decision as of
+    2026-12-03. Re-check their GitHub status before acting.
+  - Do NOT replay/rebase/merge/force-push. After #50 and #52 merge: replay
+    S6..S10 onto main (with #32@2eff020) in order, full integrated regression,
+    retarget the drafts.
 
-- S10.1 (#42, IMPLEMENTATION_NOTES section 24): branch YL626-S10-integration,
-  ab6627f, draft PR #57 -> YL626-S9-app (reviewer kacperm37): the supervisor forwards --store-dir and --ui/--ui-in/--ui-out
-  to every hub instance; the hub opens dedicated FIFO UI endpoints itself and discards
-  stale input after recovery. Host-tested only; the device is integrated host-side,
-  not physically (no PiTFT/GPIO backend). Carried limitations: FIFO endpoints
-  only; UI_FAIL is on hub stdout, not the fallback log (soak tooling must keep
-  stdout); history-scan and forced-sync latency need Pi measurements; single
-  store ownership rests on reap-before-replace. Next roadmap slices (approved as roadmap
-  only): DP-1/DP-2 + -O2, Mechanism E tooling, soak automation, baseline, accuracy.
+- Stacked draft PRs (reviewer kacperm37; never modify kacperm37-* branches):
+  #53 S6 YL626-S6-fusion 48956d6 -> main | #54 S7 YL626-S7-lookup 7dfae97 -> S6 |
+  #55 S8 YL626-S8-ui 864c4a1 -> S7 | #56 S9 YL626-S9-app -> S8 |
+  #57 S10 YL626-S10-integration -> S9: S10.1 ab6627f, S10.2 11c413d + F4a
+  test fix 35bc65d, S10.3 a94c42a (+ docs/transcript commits).
 
-- S10.2 (IMPLEMENTATION_NOTES section 25): approved; DP-1, DP-2 and the
-  oc_ipc.c -O2 `now` fix committed (11c413d), all 48 sources (not 49 as first reported) compile at
-  -O2 -Werror (default build unchanged). memcheck-fusion-mp failed once (F4a
-  stale FUSSTAT; no Valgrind errors); fixed test-only in 35bc65d (fresh-status
-  rule). Re-verify F4a under Valgrind at final integration.
+- S10.1 (#42, section 24): supervisor forwards --store-dir and the UI (FIFO
+  endpoints opened by the hub); stale input discarded after recovery.
+- S10.2 (section 25): DP-1/DP-2 fixed; -O2 mono_now error path fixed. S10.2
+  compiled 48 C sources at -O2 -Werror (the 11c413d commit message says 49:
+  wrong, deliberately NOT rewritten). F4a stale-FUSSTAT race fixed test-only
+  (35bc65d); the original failure and 3+3 A/B runs are preserved.
+- S10.3 (#39, section 26): oc_lathist + hub SAMPLAT lines, supervisor
+  --child-stat-ms, tools/eval (parser, /proc monitor, injector, analyzer,
+  demo). S10.3 compiles 49 C sources at -O2 -Werror. Host demo only.
 
-- S10.3 (#39, IMPLEMENTATION_NOTES section 26): Mechanism E tooling, UNCOMMITTED
-  pending review: oc_lathist + hub SAMPLAT lines, supervisor --child-stat-ms,
-  tools/eval (parser, /proc monitor, injector, analyzer, host demo). Host
-  demo only (SIMULATED); campaign, baseline and soak runner not started.
-
-- Not implemented: PiTFT display backend/font and GPIO button backend.
-- SHARK (docs/controllers/shark.md) is PROPOSED: DOCUMENTED approval, timing
-  profile and device calibration outstanding. Automatic LIVE diagnosis DISABLED.
-- Awaiting Kacper: shared interfaces (IO_ERR), the provisional
-  result storage format, SHARK DOCUMENTED status, the optional fourth BACK button.
-- Outstanding measurements: p99 UI service latency, start-up history scan and
-  SD-card forced-sync latency on the Pi (host numbers only so far).
+- Evaluation rules carried forward (section 27): report detection, backoff and
+  total recovery separately; evaluate isolated and repeated failures
+  separately; never claim a recovery target by subtracting policy delay; the
+  last latency interval of an abruptly killed hub is lost; sample accounting
+  across abrupt termination is not exact; latency excludes sensor conversion;
+  host results are not Pi evidence.
+- Outstanding: one fresh-context review of S10.1-S10.3; final clean
+  integration; PiTFT/GPIO adapters; sensor calibration and physical validation
+  (VL6180X physical verification mandatory before feature freeze); final
+  Mechanism E/D evaluations (D is Kacper's); S10.5 baseline; S10.6 accuracy
+  harness; 48-hour soak; documentation and individual deliverables.
+- FINAL INTEGRATION ACCEPTANCE GATE: the explicit gate text supplied earlier by
+  ChatGPT was NOT found in any saved transcript or repository document
+  (searched 2026-12-03). It must be pasted and recorded in section 27 before
+  final integration is declared complete. Section 27 lists only the
+  conditions earlier instructions actually stated.
+- SHARK is PROPOSED; automatic LIVE diagnosis DISABLED. Awaiting Kacper: IO_ERR,
+  the provisional result storage format, SHARK DOCUMENTED status, the optional
+  BACK button. Outstanding Pi measurements: p99 UI service latency, start-up
+  history scan, SD-card forced-sync latency.
 - Test note: the "storage failure" scenarios (F6, U3) inject EFBIG through
   RLIMIT_FSIZE (a file-size-limit failure), not ENOSPC.
 
