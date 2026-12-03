@@ -1835,3 +1835,12 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
 - On `SOCK_SEQPACKET`, "0 bytes" and `ECONNRESET` are both *reports*, not states. A zero-length datagram and EOF look the same, and a reset is reported once and then cleared. A correct end-of-stream test asks the kernel what is still queued instead of trusting the first signal. The control channel already did this; the data plane now matches it.
 - The `-O2` warning was a real bug: `-errno` is not guaranteed nonzero, so an error path could return success with the output unset. Fixing the error contract removed the warning; initializing `now` would only have hidden it.
 - One intermittent failure, a status line read too early, was investigated with an A/B run against the committed code before deciding what it was, and is reported as a failure rather than rerun until it passed.
+
+**Status and dependency update (2026-12-03).**
+- S10.2 was approved on the report, committed as `11c413d`, with the F4a test-only correction in `35bc65d`. It was pushed to `YL626-S10-integration` (draft PR #57). F4a under Valgrind stays a final-integration re-check.
+- Kacper's PR #32 (VL6180X reader, `oc_position`) was merged into `main` by Alan: merge commit `b01ebb57a0b4d0c14cb2062bc032bdc0902d10ce`, PR head `2eff020bcea2c4d659005e5800e5b23e6e379643`, previous main `16afc6b`.
+  - The head is four commits ahead of the old dependency `c9bf978`, on which `local/s6-base` (`1072a5c`) and the S6–S10 stack were built and verified. `c9bf978` is kept as the reproducibility reference for that stack.
+  - The four commits: FACTORY offset provenance and SET-to-FACTORY behaviour; the `oc_position` input domain, arithmetic and invalid-window handling; `m3_demo.sh` exit-status propagation, CAPRESULT checks and cleanup; PROMPTLOG.
+  - The three software review findings are resolved, and the revised `oc_position` interface is approved and compatible with S6. It is still not wired into the hub.
+  - Physical VL6180X verification on the Pi remains mandatory before feature freeze.
+- The S6–S10 stack is **not** replayed or rebased. That waits until #50 and #52 are approved and merged; then S6..S10 are replayed onto the new `main` in order, followed by a full integrated regression.

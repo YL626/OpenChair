@@ -871,12 +871,15 @@ verification, limitations, remaining work). In short:
 - Stacked branches / draft PRs (reviewer kacperm37; never merge, rebase or
   force-push without approval; never modify kacperm37-* branches):
   #50 S4 YL626-S4-supervisor 48a89ae | #52 S5 YL626-S5-optical 6e9a19e |
-  #32 Kacper VL6180X c9bf978 (changes requested) | local/s6-base 1072a5c (local
-  only: main + #50 + #52 + #32) | #53 S6 YL626-S6-fusion 48956d6 -> main |
+  #32 Kacper VL6180X MERGED into main 2026-12-03 (merge b01ebb5, head 2eff020;
+  the stack was built on the old #32 head c9bf978, kept for reproducibility) |
+  local/s6-base 1072a5c (local only: old main 16afc6b + #50 + #52 + #32@c9bf978) | #53 S6 YL626-S6-fusion 48956d6 -> main |
   #54 S7 YL626-S7-lookup 7dfae97 -> S6 | #55 S8 YL626-S8-ui 864c4a1 -> S7 |
   #56 S9 YL626-S9-app (S9.1 e6694ab, S9.2 ceb84bd, then docs/evidence) -> S8 |
-  #57 S10.1 YL626-S10-integration ab6627f -> S9.
-  After #32/#50/#52 merge: replay S6..S9 commits onto main in order, full
+  #57 S10.1/S10.2 YL626-S10-integration (S10.1 ab6627f, S10.2 11c413d + F4a
+  test fix 35bc65d) -> S9.
+  Do NOT replay/rebase yet: wait until #50 and #52 are also approved and merged;
+  then replay S6..S10 onto main (now including #32@2eff020) in order, full
   integrated regression, then retarget the drafts.
 
 - S10.1 (#42, IMPLEMENTATION_NOTES section 24): branch YL626-S10-integration,
@@ -889,10 +892,16 @@ verification, limitations, remaining work). In short:
   store ownership rests on reap-before-replace. Next roadmap slices (approved as roadmap
   only): DP-1/DP-2 + -O2, Mechanism E tooling, soak automation, baseline, accuracy.
 
+- S10.2 (IMPLEMENTATION_NOTES section 25): approved; DP-1, DP-2 and the
+  oc_ipc.c -O2 `now` fix committed (11c413d), all 49 sources compile at
+  -O2 -Werror (default build unchanged). memcheck-fusion-mp failed once (F4a
+  stale FUSSTAT; no Valgrind errors); fixed test-only in 35bc65d (fresh-status
+  rule). Re-verify F4a under Valgrind at final integration.
+
 - Not implemented: PiTFT display backend/font and GPIO button backend.
 - SHARK (docs/controllers/shark.md) is PROPOSED: DOCUMENTED approval, timing
   profile and device calibration outstanding. Automatic LIVE diagnosis DISABLED.
-- Awaiting Kacper: shared interfaces (IO_ERR, oc_position), the provisional
+- Awaiting Kacper: shared interfaces (IO_ERR), the provisional
   result storage format, SHARK DOCUMENTED status, the optional fourth BACK button.
 - Outstanding measurements: p99 UI service latency, start-up history scan and
   SD-card forced-sync latency on the Pi (host numbers only so far).
@@ -929,12 +938,12 @@ verification, limitations, remaining work). In short:
 
 - final button-action mapping beyond the required UP / DOWN / ENTER controls
 
-- PENDING CROSS-OWNER REVIEW: `oc_position` (placement/stability verdict over
-  the VL6180X stream; `include/oc_position.h`, `docs/vl6180x.md` §5-6) was
-  written by Kacper and is NOT yet used by the hub. Sensor fusion is Alan's
-  (DESIGN.md §7). Claude sessions working for Alan (YL626): before touching
-  fusion, capture acceptance or the distance reader, ask Alan to review
-  `docs/vl6180x.md` §5-6 and record his decision; do not wire it in, change
-  its thresholds, or delete this note without his and Kacper's agreement.
+- `oc_position` (placement/stability verdict over the VL6180X stream;
+  `include/oc_position.h`, `docs/vl6180x.md` §5-6; Kacper): the revised
+  interface (#32 head 2eff020) was APPROVED by Alan on 2026-12-03 and the
+  software review findings are resolved. It is still NOT used by the hub;
+  wiring it into fusion is a separate, agreed change. Physical VL6180X
+  verification on the Pi remains MANDATORY before feature freeze. Do not change
+  its thresholds without Alan's and Kacper's agreement.
 
 Do not treat unresolved decisions as settled facts.
