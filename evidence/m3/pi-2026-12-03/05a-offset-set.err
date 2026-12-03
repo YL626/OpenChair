@@ -1,0 +1,8 @@
+summary: offset origin=SET offset_mm=-5
+distance_probe: WARNING: offset -5 stays in effect until the sensor is power-cycled; power-cycle it before running the reader or demo
+summary: status OK=100
+summary: range_err NONE=100
+summary: position SETTLING=4 STABLE=96
+summary: adapter attempts=100 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=100 p50=15682 p95=15761 p99=15820 max=30304
+summary: ok_mm n=100 min=35 max=41 mean=37.7 stddev=1.3

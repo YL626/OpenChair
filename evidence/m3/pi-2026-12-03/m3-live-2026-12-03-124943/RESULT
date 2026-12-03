@@ -1,0 +1,7 @@
+end=2026-12-03T12:50:19-07:00
+hub_rc=137 light_rc=timeout distance_rc=0
+reason: hub exit status 137 (see m3-live-2026-12-03-124943/hub.err)
+reason: light reader exit status timeout (see m3-live-2026-12-03-124943/light.err)
+reason: expected exactly one CAPRESULT line, found 0
+reason: light reader printed no SUMMARY
+RESULT FAIL exit=1

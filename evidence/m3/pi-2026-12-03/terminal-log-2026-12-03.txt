@@ -1,0 +1,2187 @@
+kacper@fedora:~$ ssh openchair@127.0.1.1
+ssh: connect to host 127.0.1.1 port 22: Connection refused
+kacper@fedora:~$ ssh openchair@127.0.1.1
+ssh: connect to host 127.0.1.1 port 22: Connection refused
+kacper@fedora:~$ ssh openchair@127.0.1.1
+ssh: connect to host 127.0.1.1 port 22: Connection refused
+kacper@fedora:~$ ssh openchair@192.168.68.61
+The authenticity of host '192.168.68.61 (192.168.68.61)' can't be established.
+ED25519 key fingerprint is: SHA256:08WkUXIWF8yc/3xUCs1PvbSAKuw9FiP5zt6HiaoPe4c
+This host key is known by the following other names/addresses:
+    ~/.ssh/known_hosts:4: 192.168.10.170
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '192.168.68.61' (ED25519) to the list of known hosts.
+openchair@192.168.68.61's password: 
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+Last login: Fri Oct 30 11:50:51 2026 from 192.168.10.64
+openchair@openchair-pi:~ $ cd ~/OpenChair
+git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	distance.out
+	hub.out
+	light.out
+
+nothing added to commit but untracked files present (use "git add" to track)
+openchair@openchair-pi:~/OpenChair $ git pull
+make clean
+make -j2
+remote: Enumerating objects: 1921, done.
+remote: Counting objects: 100% (1565/1565), done.
+remote: Compressing objects: 100% (726/726), done.
+remote: Total 1921 (delta 940), reused 1367 (delta 784), pack-reused 356 (from 1)
+Receiving objects: 100% (1921/1921), 13.13 MiB | 6.93 MiB/s, done.
+Resolving deltas: 100% (1134/1134), completed with 36 local objects.
+From https://github.com/YL626/OpenChair
+   16afc6b..b01ebb5  main                   -> origin/main
+ * [new branch]      YL626-S10-integration  -> origin/YL626-S10-integration
+ * [new branch]      YL626-S4-supervisor    -> origin/YL626-S4-supervisor
+ * [new branch]      YL626-S5-optical       -> origin/YL626-S5-optical
+ * [new branch]      YL626-S6-fusion        -> origin/YL626-S6-fusion
+ * [new branch]      YL626-S7-lookup        -> origin/YL626-S7-lookup
+ * [new branch]      YL626-S8-ui            -> origin/YL626-S8-ui
+ * [new branch]      YL626-S9-app           -> origin/YL626-S9-app
+ * [new branch]      kacperm37-vl6180x-full -> origin/kacperm37-vl6180x-full
+Updating 16afc6b..b01ebb5
+Fast-forward
+ CLAUDE.md                    |   8 +++
+ Makefile                     |  22 +++++++--
+ README.md                    |   5 +-
+ docs/IMPLEMENTATION_NOTES.md |  22 ++++++++-
+ docs/vl6180x.md              | 172 ++++++++++++++++++++++++++++++++++++++++++++++++---------------
+ include/oc_distance.h        |  36 ++++++++++++--
+ include/oc_position.h        | 159 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ include/oc_vl6180x.h         | 178 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++---------
+ kacperm37/PROMPTLOG.md       | 234 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ m3_demo.sh                   | 205 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/oc_distance.c            |  54 +++++++++++++++++---
+ src/oc_position.c            | 187 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/oc_vl6180x.c             | 178 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ tests/fake_vl6180x.h         |  24 +++++++--
+ tests/test_distance.c        | 365 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+ tests/test_position.c        | 477 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tools/distance_probe.c       | 352 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++---------------------
+ 17 files changed, 2524 insertions(+), 154 deletions(-)
+ create mode 100644 include/oc_position.h
+ create mode 100755 m3_demo.sh
+ create mode 100644 src/oc_position.c
+ create mode 100644 tests/test_position.c
+rm -rf build
+mkdir -p build/plain
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/main.c -o build/plain/main.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/crc32.c -o build/plain/crc32.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ads1115.c -o build/plain/oc_ads1115.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_backoff.c -o build/plain/oc_backoff.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture.c -o build/plain/oc_capture.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture_fmt.c -o build/plain/oc_capture_fmt.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_clock.c -o build/plain/oc_clock.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_distance.c -o build/plain/oc_distance.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub.c -o build/plain/oc_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub_seq.c -o build/plain/oc_hub_seq.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_i2c_linux.c -o build/plain/oc_i2c_linux.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc.c -o build/plain/oc_ipc.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc_msg.c -o build/plain/oc_ipc_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_light.c -o build/plain/oc_light.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_position.c -o build/plain/oc_position.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_reader_backend.c -o build/plain/oc_reader_backend.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role.c -o build/plain/oc_role.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_hub.c -o build/plain/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_reader.c -o build/plain/oc_role_reader.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_runlog.c -o build/plain/oc_runlog.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sample.c -o build/plain/oc_sample.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sim_source.c -o build/plain/oc_sim_source.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store.c -o build/plain/oc_store.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store_format.c -o build/plain/oc_store_format.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_vl6180x.c -o build/plain/oc_vl6180x.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/version.c -o build/plain/version.o
+gcc build/plain/main.o build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/openchair
+openchair@openchair-pi:~/OpenChair $ E=~/pi-evidence-$(date +%F) # one folder for everything below
+mkdir -p "$E"
+git rev-parse HEAD > "$E/commit.txt"; uname -a >> "$E/commit.txt"
+make clean && make && make probe
+make test 2>&1 | tee "$E/00-make-test.txt"; echo "make test exit=${PIPESTATUS[0]}" |
+tee -a "$E/00-make-test.txt"
+rm -rf build
+mkdir -p build/plain
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/main.c -o build/plain/main.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/crc32.c -o build/plain/crc32.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ads1115.c -o build/plain/oc_ads1115.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_backoff.c -o build/plain/oc_backoff.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture.c -o build/plain/oc_capture.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture_fmt.c -o build/plain/oc_capture_fmt.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_clock.c -o build/plain/oc_clock.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_distance.c -o build/plain/oc_distance.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub.c -o build/plain/oc_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub_seq.c -o build/plain/oc_hub_seq.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_i2c_linux.c -o build/plain/oc_i2c_linux.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc.c -o build/plain/oc_ipc.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc_msg.c -o build/plain/oc_ipc_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_light.c -o build/plain/oc_light.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_position.c -o build/plain/oc_position.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_reader_backend.c -o build/plain/oc_reader_backend.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role.c -o build/plain/oc_role.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_hub.c -o build/plain/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_reader.c -o build/plain/oc_role_reader.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_runlog.c -o build/plain/oc_runlog.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sample.c -o build/plain/oc_sample.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sim_source.c -o build/plain/oc_sim_source.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store.c -o build/plain/oc_store.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store_format.c -o build/plain/oc_store_format.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_vl6180x.c -o build/plain/oc_vl6180x.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/version.c -o build/plain/version.o
+gcc build/plain/main.o build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/openchair
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/distance_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/distance_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_smoke.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_smoke
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_sample.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_sample
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_light.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_light
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_i2c_linux.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=ioctl -o build/plain/test_i2c_linux
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc_msg.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/plain/test_ipc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub_seq.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_hub_seq
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=send -o build/plain/test_hub
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_backoff.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_backoff
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_role_args.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_role_args
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_fmt.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_capture_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_distance.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_distance
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_position.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_position
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_reader_backend.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_reader_backend
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_live.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc_live
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/light_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/light_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_store_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_kill.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store_kill
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+./build/plain/test_smoke
+smoke tests passed
+./build/plain/test_sample
+== test_constants
+== test_sample_golden_encode
+== test_sample_golden_decode
+== test_sample_roundtrip_all_valid_enums
+== test_sample_boundaries
+== test_sample_signed_value_bytes
+== test_sample_encode_rejects_invalid
+== test_sample_validate
+== test_sample_encode_args_and_capacity
+== test_sample_decode_rejects
+== test_sample_decode_lengths_and_args
+== test_header_golden
+== test_header_little_endian_length
+== test_header_encode_rejects
+== test_header_decode_rejects
+== test_msg_sample_golden
+== test_msg_sample_encode_errors
+== test_msg_sample_decode_rejects
+== test_no_fabricated_reading_on_error
+test_sample: all passed
+./build/plain/test_light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+./build/plain/test_i2c_linux
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+./build/plain/test_ipc_msg
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+./build/plain/test_ipc
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+FAIL tests/test_ipc.c:1172: m.type == OC_MSG_SAMPLE && memcmp(&m.u.sample, &s1, sizeof s1) == 0
+FAIL tests/test_ipc.c:1176: m.type == OC_MSG_SAMPLE && memcmp(&m.u.sample, &s2, sizeof s2) == 0
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+test_ipc: 2 FAILURE(S)
+make: *** [Makefile:54: test] Error 1
+make test exit=2
+openchair@openchair-pi:~/OpenChair $ git log --oneline 5
+fatal: ambiguous argument '5': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+openchair@openchair-pi:~/OpenChair $ git log --oneline -5
+b01ebb5 (HEAD -> main, origin/main, origin/HEAD) Merge pull request #32 from YL626/kacperm37-vl6180x-full
+2eff020 (origin/kacperm37-vl6180x-full) M3: PROMPTLOG — PR #32 review fixes and Pi test directions
+a312258 M3: m3_demo.sh — fail unless hub, both readers and CAPRESULT PASS succeed (PR #32 review)
+dbb2185 M3: oc_position — reject out-of-domain distances; rejected input forces FAULT (PR #32 review)
+706e9f3 M3: VL6180X FACTORY offset — document carry-over, report offset origin (PR #32 review)
+openchair@openchair-pi:~/OpenChair $ git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	distance.out
+	hub.out
+	light.out
+
+nothing added to commit but untracked files present (use "git add" to track)
+openchair@openchair-pi:~/OpenChair $ git pull
+remote: Enumerating objects: 6, done.
+remote: Counting objects: 100% (6/6), done.
+remote: Compressing objects: 100% (2/2), done.
+remote: Total 6 (delta 4), reused 5 (delta 4), pack-reused 0 (from 0)
+Unpacking objects: 100% (6/6), 2.53 KiB | 144.00 KiB/s, done.
+From https://github.com/YL626/OpenChair
+   b01ebb5..3a80f9a  main                          -> origin/main
+ * [new branch]      kacperm37-test-sample-padding -> origin/kacperm37-test-sample-padding
+Updating b01ebb5..3a80f9a
+Fast-forward
+ tests/test_ipc.c     | 14 ++++++++++++--
+ tests/test_ipc_msg.c | 12 +++++++++++-
+ 2 files changed, 23 insertions(+), 3 deletions(-)
+openchair@openchair-pi:~/OpenChair $ make -k test
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc_msg.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/plain/test_ipc
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+./build/plain/test_smoke
+smoke tests passed
+./build/plain/test_sample
+== test_constants
+== test_sample_golden_encode
+== test_sample_golden_decode
+== test_sample_roundtrip_all_valid_enums
+== test_sample_boundaries
+== test_sample_signed_value_bytes
+== test_sample_encode_rejects_invalid
+== test_sample_validate
+== test_sample_encode_args_and_capacity
+== test_sample_decode_rejects
+== test_sample_decode_lengths_and_args
+== test_header_golden
+== test_header_little_endian_length
+== test_header_encode_rejects
+== test_header_decode_rejects
+== test_msg_sample_golden
+== test_msg_sample_encode_errors
+== test_msg_sample_decode_rejects
+== test_no_fabricated_reading_on_error
+test_sample: all passed
+./build/plain/test_light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+./build/plain/test_i2c_linux
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+./build/plain/test_ipc_msg
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+./build/plain/test_ipc
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+test_ipc: all passed
+./build/plain/test_hub_seq
+== test_in_order_from_zero
+== test_first_nonzero_is_prefix_not_loss
+== test_gaps
+== test_rejects_do_not_advance
+== test_wraparound
+== test_half_range_boundary
+== test_timestamps
+== test_timestamp_on_gap_sample
+== test_reset_clears_everything
+== test_null_and_consistency
+== test_randomized_against_model
+test_hub_seq: all passed
+./build/plain/test_hub
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 100 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: all passed
+./build/plain/test_backoff
+test_backoff: all passed
+./build/plain/test_role_args
+test_role_args: all passed
+./build/plain/test_multiproc
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-KtuzdQ
+== T1 light reader with no hub: bounded backoff, no busy loop
+  T1 elapsed=1603 ms connect_attempts=5 attempted=301 unsent_disc=301
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=1944 light=1943 distance=1945 (harness=1942)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=202 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=924 sent=247 bp_drop=57 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 57
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 200 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 1943, inst 7; reader attempted 944->1004 unsent_disc 620->640; hub last_seq 943->1003 lost 57->77 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=184 frozen; light accepted 328 -> 428; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=428 attempted=1125 (bp_drop=57 unsent_disc=640) | hub accepted=428 lost=77 unobs=620
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 731 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+./build/plain/test_capture_fmt
+test_capture_fmt: all passed
+./build/plain/test_capture
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_open_failure_is_honest
+== test_flags_str
+test_capture: all passed
+./build/plain/test_capture_faults
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+test_capture_faults: all passed
+./build/plain/test_distance
+== test_init_validates_before_hardware
+== test_setup_fresh_device
+== test_setup_not_fresh
+== test_setup_wrong_model_id
+== test_setup_bus_errors_pass_through
+== test_setup_writes_and_verifies_ranging_config
+== test_setup_readback_mismatch_is_eproto
+== test_setup_fresh_flag_must_clear
+== test_fresh_out_of_reset_reads_flag
+== test_range_error_names
+== test_offset_factory_writes_nothing
+== test_offset_set_written_and_verified
+== test_offset_set_then_factory_without_reset
+== test_offset_suggest
+== test_range_transactions
+== test_range_uses_configured_address
+== test_range_waits_for_new_sample
+== test_no_duplicate_samples
+== test_stale_result_is_not_returned
+== test_range_error_code_is_reported
+== test_range_timeout_never_completes
+== test_range_timeout_device_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_range_bus_errors_pass_through_each_step
+== test_range_clock_failure_stops_before_bus
+== test_status_mapping
+== test_distance_init_validation
+== test_distance_ok_sample
+== test_distance_range_error
+== test_distance_failures_map_and_zero_value
+== test_distance_seq_counts_attempts
+== test_distance_unplug_and_replug_recovers
+== test_distance_origin_fixed_at_init
+== test_distance_clock_failure_is_not_fabricated
+== test_distance_samples_survive_the_wire
+== test_distance_silent_reset_detected
+== test_distance_fresh_check_precedes_range
+== test_distance_system_error_forces_setup
+== test_distance_stats_count_outcomes
+test_distance: all passed
+./build/plain/test_position
+== test_init_validation
+== test_push_rejects_invalid
+== test_push_rejects_out_of_domain
+== test_extreme_values_never_stable
+== test_rejection_breaks_stable_window
+== test_settling_then_stable
+== test_window_slides
+== test_moving
+== test_out_of_range
+== test_median
+== test_range_errors
+== test_bus_failures_unavailable
+== test_freshness
+== test_discontinuities_reset_window
+== test_seq_wrap
+== test_origin
+== test_reset
+== test_state_names
+test_position: all passed [SIMULATED]
+./build/plain/test_reader_backend
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+timeout 300 ./build/plain/test_multiproc_live
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-0axYVM
+== L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+openchair: reader light: HELLO rejected permanently (BAD_ORIGIN)
+PASS L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+== L2 LIVE reader with a missing I2C device refuses to run
+openchair: reader light: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+openchair: reader distance: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+PASS L2 LIVE reader with a missing I2C device refuses to run
+== L3 LIVE reader on a file that is not an I2C adapter refuses to run
+openchair: reader light: cannot open the LIVE input /dev/null: Inappropriate ioctl for device
+PASS L3 LIVE reader on a file that is not an I2C adapter refuses to run
+== L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+PASS L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+== L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+  L5 light: next_seq 22 -> 55, hub accepted 30 -> 50, reconn=1 lost=11
+PASS L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+== L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+[capture dir /tmp/oc-s3c-cap-4nKm3p]
+  L6 CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=2000 have_seq=1 first_store_seq=0 last_store_seq=404 appended=405 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=405 uncertain=0 durable_seq=404 finish_ms=19
+PASS L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+test_multiproc_live: 6/6 scenarios passed, 0 failed check(s) [SIMULATED]
+openchair@openchair-pi:~/OpenChair $ git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	distance.out
+	hub.out
+	light.out
+
+nothing added to commit but untracked files present (use "git add" to track)
+openchair@openchair-pi:~/OpenChair $ git pull
+Already up to date.
+openchair@openchair-pi:~/OpenChair $ E=~/pi-evidence-$(date +%F) # one folder for everything below
+mkdir -p "$E"
+git rev-parse HEAD > "$E/commit.txt"; uname -a >> "$E/commit.txt"
+make clean && make && make probe
+make test 2>&1 | tee "$E/00-make-test.txt"; echo "make test exit=${PIPESTATUS[0]}" |
+tee -a "$E/00-make-test.txt"
+rm -rf build
+mkdir -p build/plain
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/main.c -o build/plain/main.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/crc32.c -o build/plain/crc32.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ads1115.c -o build/plain/oc_ads1115.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_backoff.c -o build/plain/oc_backoff.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture.c -o build/plain/oc_capture.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_capture_fmt.c -o build/plain/oc_capture_fmt.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_clock.c -o build/plain/oc_clock.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_distance.c -o build/plain/oc_distance.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub.c -o build/plain/oc_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_hub_seq.c -o build/plain/oc_hub_seq.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_i2c_linux.c -o build/plain/oc_i2c_linux.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc.c -o build/plain/oc_ipc.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_ipc_msg.c -o build/plain/oc_ipc_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_light.c -o build/plain/oc_light.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_position.c -o build/plain/oc_position.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_reader_backend.c -o build/plain/oc_reader_backend.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role.c -o build/plain/oc_role.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_hub.c -o build/plain/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_role_reader.c -o build/plain/oc_role_reader.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_runlog.c -o build/plain/oc_runlog.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sample.c -o build/plain/oc_sample.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_sim_source.c -o build/plain/oc_sim_source.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store.c -o build/plain/oc_store.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_store_format.c -o build/plain/oc_store_format.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/oc_vl6180x.c -o build/plain/oc_vl6180x.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -c src/version.c -o build/plain/version.o
+gcc build/plain/main.o build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/openchair
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/distance_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/distance_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_smoke.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_smoke
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_sample.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_sample
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_light.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_light
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_i2c_linux.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=ioctl -o build/plain/test_i2c_linux
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc_msg.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ipc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/plain/test_ipc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub_seq.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_hub_seq
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_hub.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=send -o build/plain/test_hub
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_backoff.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_backoff
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_role_args.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_role_args
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_fmt.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_capture
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_capture_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_capture_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_distance.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_distance
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_position.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_position
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_reader_backend.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_reader_backend
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_live.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc_live
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tools/light_probe.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/light_probe
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_store_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_kill.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_distance.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_reader_backend.o build/plain/oc_role.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_store_kill
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+./build/plain/test_smoke
+smoke tests passed
+./build/plain/test_sample
+== test_constants
+== test_sample_golden_encode
+== test_sample_golden_decode
+== test_sample_roundtrip_all_valid_enums
+== test_sample_boundaries
+== test_sample_signed_value_bytes
+== test_sample_encode_rejects_invalid
+== test_sample_validate
+== test_sample_encode_args_and_capacity
+== test_sample_decode_rejects
+== test_sample_decode_lengths_and_args
+== test_header_golden
+== test_header_little_endian_length
+== test_header_encode_rejects
+== test_header_decode_rejects
+== test_msg_sample_golden
+== test_msg_sample_encode_errors
+== test_msg_sample_decode_rejects
+== test_no_fabricated_reading_on_error
+test_sample: all passed
+./build/plain/test_light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+./build/plain/test_i2c_linux
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+./build/plain/test_ipc_msg
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+./build/plain/test_ipc
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+test_ipc: all passed
+./build/plain/test_hub_seq
+== test_in_order_from_zero
+== test_first_nonzero_is_prefix_not_loss
+== test_gaps
+== test_rejects_do_not_advance
+== test_wraparound
+== test_half_range_boundary
+== test_timestamps
+== test_timestamp_on_gap_sample
+== test_reset_clears_everything
+== test_null_and_consistency
+== test_randomized_against_model
+test_hub_seq: all passed
+./build/plain/test_hub
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 100 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: all passed
+./build/plain/test_backoff
+test_backoff: all passed
+./build/plain/test_role_args
+test_role_args: all passed
+./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-AClJJy
+  T1 elapsed=1604 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=1 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=2270 light=2269 distance=2271 (harness=2268)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=202 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=945 sent=265 bp_drop=60 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 60
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 200 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 2269, inst 7; reader attempted 965->1026 unsent_disc 620->640; hub last_seq 965->1025 lost 60->80 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=193 frozen; light accepted 346 -> 446; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=446 attempted=1146 (bp_drop=60 unsent_disc=640) | hub accepted=446 lost=80 unobs=620
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 20870 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+./build/plain/test_capture_fmt
+test_capture_fmt: all passed
+./build/plain/test_capture
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_open_failure_is_honest
+== test_flags_str
+test_capture: all passed
+./build/plain/test_capture_faults
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+test_capture_faults: all passed
+./build/plain/test_distance
+== test_init_validates_before_hardware
+== test_setup_fresh_device
+== test_setup_not_fresh
+== test_setup_wrong_model_id
+== test_setup_bus_errors_pass_through
+== test_setup_writes_and_verifies_ranging_config
+== test_setup_readback_mismatch_is_eproto
+== test_setup_fresh_flag_must_clear
+== test_fresh_out_of_reset_reads_flag
+== test_range_error_names
+== test_offset_factory_writes_nothing
+== test_offset_set_written_and_verified
+== test_offset_set_then_factory_without_reset
+== test_offset_suggest
+== test_range_transactions
+== test_range_uses_configured_address
+== test_range_waits_for_new_sample
+== test_no_duplicate_samples
+== test_stale_result_is_not_returned
+== test_range_error_code_is_reported
+== test_range_timeout_never_completes
+== test_range_timeout_device_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_range_bus_errors_pass_through_each_step
+== test_range_clock_failure_stops_before_bus
+== test_status_mapping
+== test_distance_init_validation
+== test_distance_ok_sample
+== test_distance_range_error
+== test_distance_failures_map_and_zero_value
+== test_distance_seq_counts_attempts
+== test_distance_unplug_and_replug_recovers
+== test_distance_origin_fixed_at_init
+== test_distance_clock_failure_is_not_fabricated
+== test_distance_samples_survive_the_wire
+== test_distance_silent_reset_detected
+== test_distance_fresh_check_precedes_range
+== test_distance_system_error_forces_setup
+== test_distance_stats_count_outcomes
+test_distance: all passed
+./build/plain/test_position
+== test_init_validation
+== test_push_rejects_invalid
+== test_push_rejects_out_of_domain
+== test_extreme_values_never_stable
+== test_rejection_breaks_stable_window
+== test_settling_then_stable
+== test_window_slides
+== test_moving
+== test_out_of_range
+== test_median
+== test_range_errors
+== test_bus_failures_unavailable
+== test_freshness
+== test_discontinuities_reset_window
+== test_seq_wrap
+== test_origin
+== test_reset
+== test_state_names
+test_position: all passed [SIMULATED]
+./build/plain/test_reader_backend
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+timeout 300 ./build/plain/test_multiproc_live
+== L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+openchair: reader light: HELLO rejected permanently (BAD_ORIGIN)
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-PJ02mI
+PASS L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+== L2 LIVE reader with a missing I2C device refuses to run
+openchair: reader light: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+openchair: reader distance: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+PASS L2 LIVE reader with a missing I2C device refuses to run
+== L3 LIVE reader on a file that is not an I2C adapter refuses to run
+openchair: reader light: cannot open the LIVE input /dev/null: Inappropriate ioctl for device
+PASS L3 LIVE reader on a file that is not an I2C adapter refuses to run
+== L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+PASS L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+== L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+  L5 light: next_seq 22 -> 55, hub accepted 30 -> 50, reconn=1 lost=11
+PASS L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+== L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+[capture dir /tmp/oc-s3c-cap-5CPJtW]
+  L6 CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=2000 have_seq=1 first_store_seq=0 last_store_seq=403 appended=404 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=404 uncertain=0 durable_seq=403 finish_ms=19
+PASS L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+test_multiproc_live: 6/6 scenarios passed, 0 failed check(s) [SIMULATED]
+make test exit=0
+openchair@openchair-pi:~/OpenChair $ E=~/pi-evidence-2026-12-03 # after the reboot: set E again (see step 0)
+ls -l /dev/i2c-* | tee "$E/01-i2c-devices.txt"
+i2cdetect -y 1 | tee "$E/01-i2cdetect.txt"
+crw-rw---- 1 root i2c 89, 1 Oct 30 12:09 /dev/i2c-1
+crw-rw---- 1 root i2c 89, 2 Oct 30 12:09 /dev/i2c-2
+     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+00:                         -- -- -- -- -- -- -- -- 
+10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+20: -- -- -- -- -- -- -- -- -- 29 -- -- -- -- -- -- 
+30: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+40: -- -- -- -- -- -- -- -- 48 -- -- -- -- -- -- -- 
+50: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+60: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+70: -- -- -- -- -- -- -- --                         
+openchair@openchair-pi:~/OpenChair $ Read from remote host 192.168.68.61: Connection reset by peer
+Connection to 192.168.68.61 closed.
+client_loop: send disconnect: Broken pipe
+kacper@fedora:~$ ssh openchair@192.168.68.61
+openchair@192.168.68.61's password: 
+Connection closed by 192.168.68.61 port 22
+kacper@fedora:~$ ssh openchair@192.168.68.61
+openchair@192.168.68.61's password: 
+Permission denied, please try again.
+openchair@192.168.68.61's password: 
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+Last login: Thu Dec  3 01:41:29 2026 from 192.168.68.62
+openchair@openchair-pi:~ $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03 # after the power-on: set E again (see step 0)
+./build/plain/distance_probe /dev/i2c-1 50 100 2> "$E/02-readback.err" | tee "$E/02-
+readback.csv"
+cat "$E/02-readback.err"
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=50 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+337956789372,0,DISTANCE,LIVE,OK,66,0x03,NONE,SETTLING,54237,0
+338023199706,1,DISTANCE,LIVE,OK,70,0x03,NONE,SETTLING,20564,0
+338121731854,2,DISTANCE,LIVE,OK,64,0x03,NONE,SETTLING,19082,0
+338222209233,3,DISTANCE,LIVE,OK,64,0x03,NONE,SETTLING,19557,0
+338321958212,4,DISTANCE,LIVE,OK,65,0x03,NONE,MOVING,19279,0
+338421688800,5,DISTANCE,LIVE,OK,67,0x03,NONE,MOVING,19056,0
+338522203065,6,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19565,0
+338622228170,7,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19570,0
+338722294481,8,DISTANCE,LIVE,OK,69,0x03,NONE,STABLE,19603,0
+338822185715,9,DISTANCE,LIVE,OK,64,0x03,NONE,STABLE,19523,0
+338922251167,10,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19600,0
+339022271033,11,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19631,0
+339122220878,12,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19585,0
+339222206671,13,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19561,0
+339322232163,14,DISTANCE,LIVE,OK,67,0x03,NONE,STABLE,19586,0
+339422187322,15,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19534,0
+339522245689,16,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19606,0
+339622214446,17,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19553,0
+339722213700,18,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19566,0
+339822229590,19,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19573,0
+339922172333,20,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19521,0
+340022180043,21,DISTANCE,LIVE,OK,64,0x03,NONE,STABLE,19526,0
+340122192234,22,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19552,0
+340222194578,23,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19539,0
+340322256627,24,DISTANCE,LIVE,OK,64,0x03,NONE,STABLE,19589,0
+340422120233,25,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19473,0
+340522175144,26,DISTANCE,LIVE,OK,62,0x03,NONE,MOVING,19514,0
+340622176081,27,DISTANCE,LIVE,OK,68,0x03,NONE,MOVING,19512,0
+340722160684,28,DISTANCE,LIVE,OK,69,0x03,NONE,MOVING,19504,0
+340822161409,29,DISTANCE,LIVE,OK,65,0x03,NONE,MOVING,19520,0
+340922189381,30,DISTANCE,LIVE,OK,65,0x03,NONE,MOVING,19533,0
+341022157857,31,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19516,0
+341122169992,32,DISTANCE,LIVE,OK,67,0x03,NONE,STABLE,19495,0
+341222231567,33,DISTANCE,LIVE,OK,67,0x03,NONE,STABLE,19569,0
+341322160084,34,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19493,0
+341422174563,35,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19510,0
+341522165858,36,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19510,0
+341622228319,37,DISTANCE,LIVE,OK,67,0x03,NONE,STABLE,19555,0
+341722179787,38,DISTANCE,LIVE,OK,68,0x03,NONE,STABLE,19525,0
+341822171923,39,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19511,0
+341922171615,40,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19509,0
+342022186518,41,DISTANCE,LIVE,OK,66,0x03,NONE,STABLE,19530,0
+342122189908,42,DISTANCE,LIVE,OK,64,0x03,NONE,STABLE,19528,0
+342222157768,43,DISTANCE,LIVE,OK,65,0x03,NONE,STABLE,19503,0
+342322189186,44,DISTANCE,LIVE,OK,67,0x03,NONE,STABLE,19533,0
+342422180906,45,DISTANCE,LIVE,OK,71,0x03,NONE,MOVING,19531,0
+342522168928,46,DISTANCE,LIVE,OK,67,0x03,NONE,MOVING,19496,0
+342622181383,47,DISTANCE,LIVE,OK,63,0x03,NONE,MOVING,19519,0
+342722157713,48,DISTANCE,LIVE,OK,69,0x03,NONE,MOVING,19499,0
+342822175815,49,DISTANCE,LIVE,OK,67,0x03,NONE,MOVING,19516,0
+# offset origin=NVM offset_mm=13
+summary: offset origin=NVM offset_mm=13
+summary: status OK=50
+summary: range_err NONE=50
+summary: position SETTLING=4 MOVING=12 STABLE=34
+summary: adapter attempts=50 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=50 p50=19528 p95=19631 p99=54237 max=54237
+summary: ok_mm n=50 min=62 max=71 mean=66.2 stddev=1.7
+openchair@openchair-pi:~/OpenChair $ for d in 30 60 100; do
+read -p "Target at $d mm, then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 200 100 2> "$E/03-$d"mm.err | tee "$E/03-
+$d"mm.csv > /dev/null
+tail -n 8 "$E/03-$d"mm.err
+done
+read -p "Target at about 150 mm, then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/03-150mm.err" | tee "$E/03-
+150mm.csv" > /dev/null
+tail -n 8 "$E/03-150mm.err"
+Target at 30 mm, then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=65 STABLE=131
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=19501 p95=19539 p99=19560 max=34609
+summary: ok_mm n=200 min=63 max=73 mean=68.1 stddev=2.0
+Target at 60 mm, then press Enter 
+
+
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=56 STABLE=140
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=19487 p95=19585 p99=19675 max=35368
+summary: ok_mm n=200 min=62 max=74 mean=68.0 stddev=1.9
+Target at 100 mm, then press Enter summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=32 STABLE=164
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=19482 p95=19523 p99=19567 max=34571
+summary: ok_mm n=200 min=63 max=73 mean=68.2 stddev=1.9
+Target at about 150 mm, then press Enter summary: offset origin=INHERITED offset_mm=13
+summary: status OK=100
+summary: range_err NONE=100
+summary: position SETTLING=4 MOVING=8 STABLE=88
+summary: adapter attempts=100 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=100 p50=19478 p95=19509 p99=19543 max=34573
+summary: ok_mm n=100 min=64 max=72 mean=68.0 stddev=1.7
+openchair@openchair-pi:~/OpenChair $ ^C
+openchair@openchair-pi:~/OpenChair $ for d in 30 60 100; do
+read -p "Target at $d mm, then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 200 100 2> "$E/03-$d"mm.err | tee "$E/03-
+$d"mm.csv > /dev/null
+tail -n 8 "$E/03-$d"mm.err
+done
+read -p "Target at about 150 mm, then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/03-150mm.err" | tee "$E/03-
+150mm.csv" > /dev/null
+tail -n 8 "$E/03-150mm.err"
+Target at 30 mm, then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=7 STABLE=189
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15661 p95=15704 p99=15764 max=30483
+summary: ok_mm n=200 min=43 max=53 mean=48.6 stddev=1.7
+Target at 60 mm, then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=7 STABLE=189
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15671 p95=15713 p99=15745 max=30728
+summary: ok_mm n=200 min=92 max=100 mean=96.9 stddev=1.5
+Target at 100 mm, then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=35 STABLE=161
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15678 p95=17602 p99=30969 max=46138
+summary: ok_mm n=200 min=64 max=138 mean=94.9 stddev=8.1
+Target at about 150 mm, then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=100
+summary: range_err NONE=100
+summary: position SETTLING=4 OUT_OF_RANGE=77 MOVING=18 STABLE=1
+summary: adapter attempts=100 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=100 p50=17595 p95=34780 p99=35259 max=49912
+summary: ok_mm n=100 min=69 max=140 mean=124.5 stddev=18.8
+openchair@openchair-pi:~/OpenChair $ read -p "Start moving the target slowly (30-100 mm), then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/04a-moving.err" | tee "$E/04a-
+moving.csv" > /dev/null
+tail -n 8 "$E/04a-moving.err"
+Start moving the target slowly (30-100 mm), then press Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=92 RANGE_ERR=8
+summary: range_err NONE=92 NO_CONVERGE=8
+summary: position NO_TARGET=8 SETTLING=4 MOVING=41 STABLE=47
+summary: adapter attempts=100 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=100 p50=15681 p95=57647 p99=57707 max=72819
+summary: ok_mm n=92 min=22 max=129 mean=55.3 stddev=27.1
+openchair@openchair-pi:~/OpenChair $ read -p "Point the sensor at open space (nothing within ~30 cm), then press Enter " _
+./build/plain/distance_probe /dev/i2c-1 50 100 2> "$E/04b-no-target.err" | tee
+"$E/04b-no-target.csv" > /dev/null
+tail -n 8 "$E/04b-no-target.err"
+Point the sensor at open space (nothing within ~30 cm), then press Enter 
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=50 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+1638856382026,0,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,72768,0
+1638941045951,1,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57348,0
+1639041069420,2,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57376,0
+1639141382678,3,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57681,0
+1639241363961,4,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57664,0
+1639341036289,5,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57339,0
+1639441514232,6,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57734,0
+1639541338694,7,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57594,0
+1639641212686,8,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57418,0
+1639741444321,9,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57657,0
+1639841174389,10,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57386,0
+1639941398045,11,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57612,0
+1640041472900,12,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57723,0
+1640141224739,13,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57420,0
+1640241443759,14,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57664,0
+1640341126432,15,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57339,0
+1640441353160,16,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57572,0
+1640541231976,17,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57446,0
+1640641340477,18,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57556,0
+1640741230847,19,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57442,0
+1640841454378,20,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57673,0
+1640941198281,21,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57406,0
+1641041468062,22,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57691,0
+1641141405607,23,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57706,0
+1641241349455,24,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57651,0
+1641341365906,25,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57654,0
+1641441387565,26,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57689,0
+1641541378912,27,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57680,0
+1641641413227,28,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57714,0
+1641741293733,29,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57596,0
+1641841366362,30,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57671,0
+1641941345762,31,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57646,0
+1642041307663,32,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57610,0
+1642141438676,33,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57741,0
+1642241378389,34,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57680,0
+1642341344508,35,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57648,0
+1642441302347,36,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57606,0
+1642541344038,37,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57646,0
+1642641348073,38,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57652,0
+1642741329809,39,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57632,0
+1642841347678,40,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57650,0
+1642941442422,41,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57743,0
+1643040906758,42,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57206,0
+1643141596962,43,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57899,0
+1643240908175,44,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57217,0
+1643341371924,45,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57674,0
+1643441396252,46,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57698,0
+1643541356623,47,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57660,0
+1643641327202,48,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57630,0
+1643741324646,49,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57628,0
+# offset origin=INHERITED offset_mm=13
+-bash: /home/openchair/pi-evidence-2026-12-03/04b-no-target.csv: No such file or directory
+summary: offset origin=INHERITED offset_mm=13
+summary: status RANGE_ERR=50
+summary: range_err NO_CONVERGE=50
+summary: position NO_TARGET=50
+summary: adapter attempts=50 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=50 p50=57648 p95=57743 p99=72768 max=72768
+summary: ok_mm none
+openchair@openchair-pi:~/OpenChair $ # 5a. set a test offset
+./build/plain/distance_probe --offset -5 /dev/i2c-1 100 100 2> "$E/05a-offset-set.err"
+| tee "$E/05a-offset-set.csv" > /dev/null
+grep -h "offset" "$E/05a-offset-set.csv" "$E/05a-offset-set.err"
+# 5b. normal run, NO power-cycle
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/05b-after-set.err" | tee
+"$E/05b-after-set.csv" > /dev/null
+grep -h "offset" "$E/05b-after-set.csv" "$E/05b-after-set.err"
+# 5c. now shut down, remove power, power on, then:
+cd ~/OpenChair
+E=~/pi-evidence-2026-12-03 # set E again (see step 0)
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/05c-after-powercycle.err" | tee
+"$E/05c-after-powercycle.csv" > /dev/null
+grep -h "offset" "$E/05c-after-powercycle.csv" "$E/05c-after-powercycle.err"
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=100 interval_ms=100 offset=set offset_mm=-5
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+1775212074558,0,DISTANCE,LIVE,OK,40,0x03,NONE,SETTLING,30304,0
+1775297277363,1,DISTANCE,LIVE,OK,38,0x03,NONE,SETTLING,15427,0
+1775397607262,2,DISTANCE,LIVE,OK,39,0x03,NONE,SETTLING,15753,0
+1775497618527,3,DISTANCE,LIVE,OK,38,0x03,NONE,SETTLING,15765,0
+1775597600678,4,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15746,0
+1775697648450,5,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15794,0
+1775797584549,6,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15730,0
+1775897619551,7,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15767,0
+1775997616690,8,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15761,0
+1776097675806,9,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15820,0
+1776197576073,10,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15722,0
+1776297608679,11,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15754,0
+1776397583579,12,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15728,0
+1776497631913,13,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15746,0
+1776597590199,14,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15734,0
+1776697603482,15,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15750,0
+1776797573214,16,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15719,0
+1776897526958,17,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15673,0
+1776997614446,18,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15759,0
+1777097555950,19,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15699,0
+1777197552712,20,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15697,0
+1777297541975,21,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15689,0
+1777397546081,22,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15694,0
+1777497590915,23,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15737,0
+1777597549710,24,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15701,0
+1777697567877,25,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15708,0
+1777797536399,26,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15687,0
+1777897510078,27,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15660,0
+1777997521360,28,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15670,0
+1778097570817,29,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15704,0
+1778196772595,30,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,14924,0
+1778297529528,31,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15678,0
+1778397536695,32,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15686,0
+1778497518655,33,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15666,0
+1778597524572,34,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15673,0
+1778697517469,35,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15666,0
+1778797523375,36,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15673,0
+1778897558602,37,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15711,0
+1778997522165,38,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15669,0
+1779097518228,39,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15666,0
+1779197537675,40,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15686,0
+1779297530976,41,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15683,0
+1779397538392,42,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15685,0
+1779497532944,43,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15681,0
+1779597518330,44,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15666,0
+1779697541006,45,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15690,0
+1779797515182,46,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15668,0
+1779897512743,47,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15663,0
+1779997520460,48,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15667,0
+1780097527344,49,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15677,0
+1780197516936,50,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15666,0
+1780297520851,51,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15661,0
+1780397517058,52,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15666,0
+1780497514151,53,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15662,0
+1780597521555,54,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15670,0
+1780697517398,55,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15663,0
+1780797524166,56,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15660,0
+1780897520101,57,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15658,0
+1780997541243,58,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15680,0
+1781097524471,59,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15674,0
+1781197519208,60,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15668,0
+1781297533424,61,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15671,0
+1781397531129,62,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15667,0
+1781497520346,63,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15655,0
+1781597516333,64,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15664,0
+1781697533570,65,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15682,0
+1781797521577,66,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15672,0
+1781897547916,67,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15699,0
+1781997540767,68,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15690,0
+1782097515650,69,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15667,0
+1782197546885,70,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15696,0
+1782297555985,71,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15707,0
+1782397522222,72,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15669,0
+1782497527417,73,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15677,0
+1782597523549,74,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15674,0
+1782697546711,75,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15696,0
+1782797525905,76,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15676,0
+1782897553900,77,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15703,0
+1782997552312,78,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15702,0
+1783097526038,79,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15673,0
+1783197540231,80,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15688,0
+1783297544059,81,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15693,0
+1783397540388,82,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15690,0
+1783497541353,83,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15690,0
+1783597540859,84,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15691,0
+1783697546770,85,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15697,0
+1783797517047,86,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15665,0
+1783897529562,87,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15682,0
+1783997540723,88,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15688,0
+1784097583914,89,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15714,0
+1784197538150,90,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15688,0
+1784297530197,91,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15677,0
+1784397535890,92,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15686,0
+1784497527416,93,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15678,0
+1784597517327,94,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15655,0
+1784697517968,95,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15669,0
+1784797562397,96,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15699,0
+1784897519174,97,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15673,0
+1784997528813,98,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15677,0
+1785097523557,99,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15677,0
+# offset origin=SET offset_mm=-5
+-bash: syntax error near unexpected token `|'
+grep: /home/openchair/pi-evidence-2026-12-03/05a-offset-set.csv: No such file or directory
+summary: offset origin=SET offset_mm=-5
+distance_probe: WARNING: offset -5 stays in effect until the sensor is power-cycled; power-cycle it before running the reader or demo
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=100 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+1785232153292,0,DISTANCE,LIVE,OK,37,0x03,NONE,SETTLING,28955,0
+1785318245500,1,DISTANCE,LIVE,OK,40,0x03,NONE,SETTLING,14912,0
+1785419014435,2,DISTANCE,LIVE,OK,37,0x03,NONE,SETTLING,15654,0
+1785519003659,3,DISTANCE,LIVE,OK,38,0x03,NONE,SETTLING,15690,0
+1785618951842,4,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15662,0
+1785719003977,5,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15690,0
+1785818953347,6,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15665,0
+1785919047711,7,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15740,0
+1786019001612,8,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15699,0
+1786119006188,9,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15691,0
+1786219007640,10,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15715,0
+1786319015914,11,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15700,0
+1786419023250,12,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15730,0
+1786518994702,13,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15683,0
+1786619005372,14,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15712,0
+1786718994842,15,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15670,0
+1786819042530,16,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15731,0
+1786919014024,17,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15688,0
+1787019008797,18,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15702,0
+1787118987530,19,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15679,0
+1787219007251,20,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15708,0
+1787319003066,21,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15703,0
+1787419012526,22,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15702,0
+1787519000529,23,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15717,0
+1787618937701,24,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15653,0
+1787718960075,25,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15677,0
+1787818987545,26,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15701,0
+1787919014546,27,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15730,0
+1788019000455,28,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15717,0
+1788119014696,29,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15729,0
+1788218999146,30,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15718,0
+1788318981357,31,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15696,0
+1788418949558,32,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15666,0
+1788518994423,33,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15712,0
+1788618988664,34,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15705,0
+1788718969571,35,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15685,0
+1788819020570,36,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15735,0
+1788918993499,37,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15708,0
+1789018953981,38,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15670,0
+1789119003470,39,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15719,0
+1789218996763,40,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15714,0
+1789318988233,41,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15701,0
+1789419001578,42,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15717,0
+1789519008673,43,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15715,0
+1789618971029,44,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15689,0
+1789719010360,45,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15726,0
+1789819013121,46,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15713,0
+1789919024006,47,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15724,0
+1790019086609,48,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15785,0
+1790119033851,49,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15746,0
+1790219001040,50,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15710,0
+1790319000728,51,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15707,0
+1790419009010,52,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15718,0
+1790519012604,53,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15724,0
+1790618971825,54,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15685,0
+1790719008749,55,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15711,0
+1790819018009,56,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15733,0
+1790918979406,57,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15696,0
+1791019023456,58,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15723,0
+1791118978031,59,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15691,0
+1791218956667,60,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15670,0
+1791318998791,61,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15717,0
+1791418999509,62,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15711,0
+1791518945751,63,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15662,0
+1791618955428,64,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15670,0
+1791718974789,65,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15688,0
+1791818958726,66,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15673,0
+1791918944539,67,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15661,0
+1792019014984,68,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15732,0
+1792118939496,69,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15656,0
+1792218932392,70,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15646,0
+1792318944505,71,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15660,0
+1792418950682,72,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15667,0
+1792518974722,73,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15686,0
+1792618942306,74,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15656,0
+1792718950927,75,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15665,0
+1792818953655,76,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15669,0
+1792918982372,77,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15697,0
+1793018952862,78,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15668,0
+1793119012879,79,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15732,0
+1793218934777,80,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15649,0
+1793318949692,81,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15667,0
+1793419018876,82,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15720,0
+1793519007854,83,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15722,0
+1793620851610,84,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,17568,0
+1793718953258,85,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15669,0
+1793818948423,86,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15666,0
+1793918963327,87,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15678,0
+1794018955576,88,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15673,0
+1794119016260,89,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15728,0
+1794218988822,90,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15708,0
+1794319009090,91,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15718,0
+1794419005558,92,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15715,0
+1794518958693,93,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15674,0
+1794618992607,94,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15707,0
+1794719021310,95,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15739,0
+1794819005892,96,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15720,0
+1794919001880,97,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15719,0
+1795019012034,98,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15730,0
+1795118995314,99,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15709,0
+# offset origin=INHERITED offset_mm=-5
+-bash: /home/openchair/pi-evidence-2026-12-03/05b-after-set.csv: No such file or directory
+grep: /home/openchair/pi-evidence-2026-12-03/05b-after-set.csv: No such file or directory
+summary: offset origin=INHERITED offset_mm=-5
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=100 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+1795258639511,0,DISTANCE,LIVE,OK,36,0x03,NONE,SETTLING,27332,0
+1795347098258,1,DISTANCE,LIVE,OK,36,0x03,NONE,SETTLING,15622,0
+1795447114609,2,DISTANCE,LIVE,OK,36,0x03,NONE,SETTLING,15685,0
+1795547126534,3,DISTANCE,LIVE,OK,38,0x03,NONE,SETTLING,15695,0
+1795647076586,4,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15652,0
+1795747063766,5,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15661,0
+1795847104429,6,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15682,0
+1795947060095,7,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15657,0
+1796047080082,8,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15674,0
+1796147113453,9,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15675,0
+1796247099170,10,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15696,0
+1796347106188,11,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15701,0
+1796447099874,12,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15696,0
+1796547126683,13,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15684,0
+1796647109223,14,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15684,0
+1796747057696,15,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15656,0
+1796847102098,16,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15699,0
+1796947073430,17,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15670,0
+1797047113561,18,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15688,0
+1797147075518,19,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15675,0
+1797247071432,20,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15656,0
+1797347114792,21,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15714,0
+1797447077010,22,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15674,0
+1797547089642,23,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15664,0
+1797647050401,24,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15652,0
+1797747064695,25,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15669,0
+1797847079608,26,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15674,0
+1797947095302,27,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15661,0
+1798047102247,28,DISTANCE,LIVE,OK,35,0x03,NONE,STABLE,15676,0
+1798147085442,29,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15661,0
+1798247071450,30,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15670,0
+1798347111363,31,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15684,0
+1798447049091,32,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15662,0
+1798547052077,33,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15663,0
+1798647053397,34,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15664,0
+1798747036067,35,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15646,0
+1798847040136,36,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15652,0
+1798947064726,37,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15675,0
+1799047063379,38,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15669,0
+1799147032398,39,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15644,0
+1799247060581,40,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15673,0
+1799347093399,41,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15706,0
+1799447070230,42,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15683,0
+1799547087060,43,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15694,0
+1799647080244,44,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15695,0
+1799747064361,45,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15676,0
+1799847047015,46,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15659,0
+1799947055605,47,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15670,0
+1800047096954,48,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15708,0
+1800147073097,49,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15684,0
+1800247104655,50,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15718,0
+1800347066892,51,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15678,0
+1800447068399,52,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15682,0
+1800547085687,53,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15693,0
+1800647087246,54,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15681,0
+1800747046197,55,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15657,0
+1800847080869,56,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15676,0
+1800947099969,57,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15689,0
+1801047078706,58,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15682,0
+1801147088847,59,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15698,0
+1801247099146,60,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15710,0
+1801347134547,61,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15745,0
+1801447106982,62,DISTANCE,LIVE,OK,35,0x03,NONE,MOVING,15709,0
+1801547094208,63,DISTANCE,LIVE,OK,37,0x03,NONE,MOVING,15698,0
+1801647119922,64,DISTANCE,LIVE,OK,36,0x03,NONE,MOVING,15726,0
+1801747111569,65,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15719,0
+1801847058422,66,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15661,0
+1801947071470,67,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15681,0
+1802047095871,68,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15691,0
+1802147080639,69,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15684,0
+1802247081656,70,DISTANCE,LIVE,OK,36,0x03,NONE,STABLE,15686,0
+1802347094287,71,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15701,0
+1802447055410,72,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15663,0
+1802547062364,73,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15669,0
+1802647078485,74,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15683,0
+1802747075330,75,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15682,0
+1802847039515,76,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15647,0
+1802947071145,77,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15676,0
+1803047053455,78,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15662,0
+1803147075710,79,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15676,0
+1803247059895,80,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15666,0
+1803347048141,81,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15653,0
+1803447068522,82,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15677,0
+1803547064893,83,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15673,0
+1803647069077,84,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15672,0
+1803747061849,85,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15670,0
+1803847050085,86,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15658,0
+1803947062643,87,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15666,0
+1804047082337,88,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15690,0
+1804147049480,89,DISTANCE,LIVE,OK,41,0x03,NONE,STABLE,15653,0
+1804247085214,90,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15691,0
+1804347064180,91,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15657,0
+1804447057676,92,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15659,0
+1804547062735,93,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15668,0
+1804647070345,94,DISTANCE,LIVE,OK,40,0x03,NONE,STABLE,15679,0
+1804747096126,95,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15696,0
+1804847055812,96,DISTANCE,LIVE,OK,38,0x03,NONE,STABLE,15652,0
+1804947087473,97,DISTANCE,LIVE,OK,39,0x03,NONE,STABLE,15692,0
+1805047090907,98,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15698,0
+1805147046634,99,DISTANCE,LIVE,OK,37,0x03,NONE,STABLE,15654,0
+# offset origin=INHERITED offset_mm=-5
+-bash: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+grep: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+summary: offset origin=INHERITED offset_mm=-5
+openchair@openchair-pi:~/OpenChair $ ^C
+openchair@openchair-pi:~/OpenChair $ sudo shutdown -h now
+[sudo] password for openchair: 
+openchair@openchair-pi:~/OpenChair $ Read from remote host 192.168.68.61: Connection reset by peer
+Connection to 192.168.68.61 closed.
+client_loop: send disconnect: Broken pipe
+kacper@fedora:~$ ssh openchair@192.168.68.61
+openchair@192.168.68.61's password: 
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+Last login: Thu Dec  3 10:36:30 2026 from 192.168.68.62
+openchair@openchair-pi:~ $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03 # set E again (see step 0)
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/05c-after-powercycle.err" | tee
+"$E/05c-after-powercycle.csv" > /dev/null
+grep -h "offset" "$E/05c-after-powercycle.csv" "$E/05c-after-powercycle.err"
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=100 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+83616133447,0,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,90759,0
+83682862175,1,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57405,0
+83782821899,2,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57352,0
+83883366141,3,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57892,0
+83982861720,4,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57408,0
+84083180322,5,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57712,0
+84183362665,6,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57897,0
+84282810290,7,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57355,0
+84383415266,8,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57955,0
+84482717662,9,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57261,0
+84583429469,10,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57971,0
+84682665142,11,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57211,0
+84783457474,12,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57998,0
+84882622101,13,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57165,0
+84983449851,14,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57987,0
+85082960073,15,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57499,0
+85182524725,16,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57068,0
+85283617261,17,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,58160,0
+85382844373,18,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57375,0
+85482447444,19,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56989,0
+85581829304,20,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56363,0
+85682359512,21,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56899,0
+85783560228,22,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,58089,0
+85882395546,23,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56937,0
+85983212386,24,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57753,0
+86083184853,25,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57728,0
+86183159560,26,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57701,0
+86283078269,27,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57622,0
+86383081677,28,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57623,0
+86483076596,29,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57620,0
+86583057712,30,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57602,0
+86683053047,31,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57595,0
+86783081613,32,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57624,0
+86883136639,33,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57677,0
+86983173591,34,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57708,0
+87083126529,35,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57663,0
+87183077851,36,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57616,0
+87283193252,37,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57728,0
+87383177466,38,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57714,0
+87482166889,39,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56705,0
+87581823690,40,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56364,0
+87683189276,41,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57724,0
+87783128383,42,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57660,0
+87883071292,43,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57608,0
+87983135458,44,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57669,0
+88083165820,45,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57687,0
+88182993723,46,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57532,0
+88283176612,47,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57697,0
+88383169414,48,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57691,0
+88483107057,49,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57642,0
+88583181529,50,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57721,0
+88683129953,51,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57667,0
+88783017177,52,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57553,0
+88882387136,53,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,56926,0
+88983495772,54,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,58026,0
+89082560821,55,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57103,0
+89183377204,56,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57925,0
+89282508695,57,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57051,0
+89383445928,58,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57993,0
+89482478440,59,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57024,0
+89583315668,60,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57862,0
+89682557304,61,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57100,0
+89783239733,62,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57786,0
+89882586686,63,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57130,0
+89983228437,64,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57777,0
+90082734615,65,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57278,0
+90183141043,66,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57688,0
+90282835816,67,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57376,0
+90383088674,68,DISTANCE,LIVE,RANGE_ERR,0,0x73,NO_CONVERGE,NO_TARGET,57631,0
+90471589476,69,DISTANCE,LIVE,OK,144,0x03,NONE,SETTLING,46133,0
+90552554597,70,DISTANCE,LIVE,OK,158,0x03,NONE,SETTLING,27098,0
+90646821475,71,DISTANCE,LIVE,OK,155,0x03,NONE,SETTLING,21362,0
+90744904034,72,DISTANCE,LIVE,OK,149,0x03,NONE,SETTLING,19445,0
+90843011959,73,DISTANCE,LIVE,OK,143,0x03,NONE,OUT_OF_RANGE,17551,0
+90942998088,74,DISTANCE,LIVE,OK,136,0x03,NONE,OUT_OF_RANGE,17542,0
+91040519269,75,DISTANCE,LIVE,OK,95,0x03,NONE,OUT_OF_RANGE,14998,0
+91141101152,76,DISTANCE,LIVE,OK,73,0x03,NONE,OUT_OF_RANGE,15646,0
+91241213543,77,DISTANCE,LIVE,OK,61,0x03,NONE,MOVING,15755,0
+91341162949,78,DISTANCE,LIVE,OK,57,0x03,NONE,MOVING,15703,0
+91441154753,79,DISTANCE,LIVE,OK,53,0x03,NONE,MOVING,15699,0
+91541105096,80,DISTANCE,LIVE,OK,53,0x03,NONE,MOVING,15651,0
+91641138777,81,DISTANCE,LIVE,OK,55,0x03,NONE,MOVING,15679,0
+91741156259,82,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15698,0
+91841167490,83,DISTANCE,LIVE,OK,58,0x03,NONE,STABLE,15711,0
+91941162315,84,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15703,0
+92041157244,85,DISTANCE,LIVE,OK,52,0x03,NONE,MOVING,15700,0
+92141163840,86,DISTANCE,LIVE,OK,52,0x03,NONE,MOVING,15705,0
+92241143622,87,DISTANCE,LIVE,OK,54,0x03,NONE,MOVING,15687,0
+92341157524,88,DISTANCE,LIVE,OK,58,0x03,NONE,MOVING,15702,0
+92441191010,89,DISTANCE,LIVE,OK,58,0x03,NONE,MOVING,15732,0
+92541149806,90,DISTANCE,LIVE,OK,54,0x03,NONE,MOVING,15690,0
+92641156468,91,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15697,0
+92741111097,92,DISTANCE,LIVE,OK,50,0x03,NONE,MOVING,15652,0
+92841135833,93,DISTANCE,LIVE,OK,56,0x03,NONE,MOVING,15679,0
+92941112130,94,DISTANCE,LIVE,OK,53,0x03,NONE,MOVING,15654,0
+93041161762,95,DISTANCE,LIVE,OK,51,0x03,NONE,MOVING,15705,0
+93141191290,96,DISTANCE,LIVE,OK,49,0x03,NONE,MOVING,15733,0
+93241095044,97,DISTANCE,LIVE,OK,48,0x03,NONE,MOVING,15637,0
+93341180333,98,DISTANCE,LIVE,OK,50,0x03,NONE,STABLE,15716,0
+93441196608,99,DISTANCE,LIVE,OK,48,0x03,NONE,STABLE,15740,0
+# offset origin=NVM offset_mm=13
+-bash: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+grep: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+summary: offset origin=NVM offset_mm=13
+openchair@openchair-pi:~/OpenChair $ sudo shutdown -h now
+[sudo] password for openchair: 
+openchair@openchair-pi:~/OpenChair $ Read from remote host 192.168.68.61: Connection reset by peer
+Connection to 192.168.68.61 closed.
+client_loop: send disconnect: Broken pipe
+kacper@fedora:~$ ssh openchair@192.168.68.61
+openchair@192.168.68.61's password: 
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+Last login: Thu Dec  3 11:12:39 2026 from 192.168.68.62
+openchair@openchair-pi:~ $ # 5c. now shut down, remove power, power on, then:
+cd ~/OpenChair
+E=~/pi-evidence-2026-12-03 # set E again (see step 0)
+./build/plain/distance_probe /dev/i2c-1 100 100 2> "$E/05c-after-powercycle.err" | tee
+"$E/05c-after-powercycle.csv" > /dev/null
+grep -h "offset" "$E/05c-after-powercycle.csv" "$E/05c-after-powercycle.err"
+# distance_probe device=/dev/i2c-1 addr=0x29 origin=LIVE count=100 interval_ms=100 offset=factory
+# position cfg min_mm=15 max_mm=120 max_spread_mm=5 window_n=5 max_age_ms=500 [MEASURE placeholders]
+t_mono_ns,seq,source,origin,status,value_mm,aux,range_err,position,attempt_us,errno
+111076899251,0,DISTANCE,LIVE,OK,54,0x03,NONE,SETTLING,50954,0
+111140923548,1,DISTANCE,LIVE,OK,55,0x03,NONE,SETTLING,14895,0
+111241745905,2,DISTANCE,LIVE,OK,54,0x03,NONE,SETTLING,15711,0
+111341739374,3,DISTANCE,LIVE,OK,52,0x03,NONE,SETTLING,15705,0
+111441707894,4,DISTANCE,LIVE,OK,57,0x03,NONE,STABLE,15676,0
+111541743603,5,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15711,0
+111641737437,6,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15704,0
+111741718822,7,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15687,0
+111841719635,8,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15688,0
+111941746490,9,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15719,0
+112041729802,10,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15699,0
+112141736187,11,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15692,0
+112241757059,12,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15714,0
+112340999470,13,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,14963,0
+112441752801,14,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15716,0
+112541749084,15,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15676,0
+112641713074,16,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15682,0
+112741724826,17,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15696,0
+112841722514,18,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15691,0
+112941730047,19,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15699,0
+113041715236,20,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15685,0
+113141729175,21,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15700,0
+113241715102,22,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15688,0
+113341749990,23,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15712,0
+113441721387,24,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15680,0
+113541718566,25,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15676,0
+113641745746,26,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15701,0
+113741718393,27,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15684,0
+113841706301,28,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15675,0
+113941713428,29,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15681,0
+114041684305,30,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15656,0
+114141717370,31,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15683,0
+114241713988,32,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15681,0
+114341722802,33,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15694,0
+114441763647,34,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15717,0
+114541734544,35,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15699,0
+114641766639,36,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15737,0
+114741745036,37,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15716,0
+114841731766,38,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15701,0
+114941718080,39,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15688,0
+115041740956,40,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15706,0
+115140978452,41,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,14951,0
+115241699899,42,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15670,0
+115341708846,43,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15678,0
+115441714095,44,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15689,0
+115541710645,45,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15679,0
+115641703706,46,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15673,0
+115741725518,47,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15696,0
+115841703630,48,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15675,0
+115941705337,49,DISTANCE,LIVE,OK,51,0x03,NONE,STABLE,15674,0
+116041723346,50,DISTANCE,LIVE,OK,51,0x03,NONE,STABLE,15695,0
+116141709949,51,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15682,0
+116241714902,52,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15686,0
+116341715291,53,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15686,0
+116441739378,54,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15708,0
+116541729195,55,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15700,0
+116641730782,56,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15701,0
+116741732369,57,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15702,0
+116841720571,58,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15690,0
+116941733929,59,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15666,0
+117041715932,60,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15682,0
+117141742676,61,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15712,0
+117241687667,62,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15657,0
+117341743361,63,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15714,0
+117441726867,64,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15698,0
+117541709123,65,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15677,0
+117641741276,66,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15713,0
+117741724157,67,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15695,0
+117841728965,68,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15702,0
+117941745597,69,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15717,0
+118041734780,70,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15707,0
+118141706202,71,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15676,0
+118241699989,72,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15672,0
+118341703703,73,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15667,0
+118441722886,74,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15692,0
+118541698370,75,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15667,0
+118641711510,76,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15681,0
+118741714911,77,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15686,0
+118841732479,78,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15702,0
+118941693171,79,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15662,0
+119041749490,80,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15715,0
+119141738776,81,DISTANCE,LIVE,OK,52,0x03,NONE,STABLE,15707,0
+119241725325,82,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15694,0
+119341778628,83,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15746,0
+119441709273,84,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15680,0
+119541743149,85,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15702,0
+119641742441,86,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15708,0
+119741822567,87,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15795,0
+119841716493,88,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15685,0
+119941706514,89,DISTANCE,LIVE,OK,54,0x03,NONE,STABLE,15677,0
+120041716952,90,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15685,0
+120141699004,91,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15656,0
+120241720769,92,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15680,0
+120341711218,93,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15678,0
+120441732189,94,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15691,0
+120541694357,95,DISTANCE,LIVE,OK,55,0x03,NONE,STABLE,15669,0
+120641694442,96,DISTANCE,LIVE,OK,56,0x03,NONE,STABLE,15667,0
+120741740777,97,DISTANCE,LIVE,OK,51,0x03,NONE,STABLE,15695,0
+120841703622,98,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15673,0
+120941707821,99,DISTANCE,LIVE,OK,53,0x03,NONE,STABLE,15670,0
+# offset origin=NVM offset_mm=13
+-bash: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+grep: /home/openchair/pi-evidence-2026-12-03/05c-after-powercycle.csv: No such file or directory
+summary: offset origin=NVM offset_mm=13
+openchair@openchair-pi:~/OpenChair $ ssh openchair@192.168.68.61
+The authenticity of host '192.168.68.61 (192.168.68.61)' can't be established.
+ED25519 key fingerprint is SHA256:08WkUXIWF8yc/3xUCs1PvbSAKuw9FiP5zt6HiaoPe4c.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '192.168.68.61' (ED25519) to the list of known hosts.
+openchair@192.168.68.61's password: 
+Permission denied, please try again.
+openchair@192.168.68.61's password: 
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+Last login: Thu Dec  3 11:15:02 2026 from 192.168.68.62
+openchair@openchair-pi:~ $ E=~/pi-evidence-2026-12-03
+cp ~/Documents/OpenChairExtra/kacper fedora ssh openchair.txt  "$E/terminal-log-2026-12-03.txt"
+cp: target '/home/openchair/pi-evidence-2026-12-03/terminal-log-2026-12-03.txt': No such file or directory
+openchair@openchair-pi:~ $ cd ~/OpenChair
+ls -d ~/pi-evidence-* # the folder from step 0E=~/pi-evidence-2026-12-03 # use that folder's exact name
+/home/openchair/pi-evidence-2026-12-03
+openchair@openchair-pi:~/OpenChair $ cp ~/Documents/OpenChairExtra/kacper fedora ssh openchair.txt  "$E/terminal-log-2026-12-03.txt"
+cp: target '/home/openchair/pi-evidence-2026-12-03/terminal-log-2026-12-03.txt': No such file or directory
+openchair@openchair-pi:~/OpenChair $ cd ~/pi-evidence-2026-12-03
+for f in *$'\n'*; do mv -n -- "$f" "${f//$'\n'/}"; done
+ls
+echo "2026-12-03: removed line breaks (PDF copy artifact) from CSV file names; contents unchanged" >> NOTES.txt
+00-make-test.txt  01-i2c-devices.txt  02-readback.err  03-100mm.err  03-150mm.err  03-30mm.err  03-60mm.err     04a-moving.err     05a-offset-set.err  05c-after-powercycle.err
+01-i2cdetect.txt  02-readback.csv     03-100mm.csv     03-150mm.csv  03-30mm.csv   03-60mm.csv  04a-moving.csv  04b-no-target.err  05b-after-set.err   commit.txt
+openchair@openchair-pi:~/pi-evidence-2026-12-03 $ cd
+openchair@openchair-pi:~ $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03
+./m3_demo.sh 2>&1 | tee "$E/06a-demo.txt"
+echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06a-demo.txt"
+mode=live session=e528c116569e22ad capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-122138/
+pids: hub=1264 light=1270 distance=1271  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+--- exit: hub=0 light=0 distance=0
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=5902 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=5902 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=1264 socket=/tmp/tmp.ebxDTnC62J/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=e528c116569e22ad light_inst=1 dist_inst=1
+CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=30000 have_seq=1 first_store_seq=5902 last_store_seq=7601 appended=1700 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_do
+CAPSRC src=light pre=10 accepted=1500 ok=1500 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=10 last_seq=1509 last_store_seq=7601 rb0=1500 rb1=1500
+CAPSRC src=distance pre=0 accepted=200 ok=200 fail=0 not_stored=0 post=0 non_ok=200 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=0 last_seq=199 last_store_seq=7595 rb0=200 rb1=200
+CAPRB pass=sync done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=5902 last_seen=7601 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=5902 last_seen=7601 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+SUMMARY role=light origin=LIVE inst=1 up=0 attempted=1799 sent=1799 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 r
+SUMMARY role=distance origin=LIVE inst=1 up=0 attempted=239 sent=239 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 
+--- m3-live-2026-12-03-122138/RESULT
+end=2026-12-03T12:22:16-07:00
+hub_rc=0 light_rc=0 distance_rc=0
+RESULT PASS exit=0
+raw logs kept in m3-live-2026-12-03-122138/
+exit=0
+openchair@openchair-pi:~/OpenChair $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03
+./m3_demo.sh 2>&1 | tee "$E/06a2-demo.txt"
+echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06a2-demo.txt"
+mode=live session=e0a59fd25d94270e capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-123828/
+pids: hub=1672 light=1678 distance=1679  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+--- exit: hub=0 light=0 distance=0
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=7602 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=7602 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=1672 socket=/tmp/tmp.tKWuZmJCz3/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=e0a59fd25d94270e light_inst=1 dist_inst=1
+CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=30000 have_seq=1 first_store_seq=7602 last_store_seq=9301 appended=1700 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_do
+CAPSRC src=light pre=7 accepted=1500 ok=1500 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=7 last_seq=1506 last_store_seq=9301 rb0=1500 rb1=1500
+CAPSRC src=distance pre=0 accepted=200 ok=200 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=0 last_seq=199 last_store_seq=9294 rb0=200 rb1=200
+CAPRB pass=sync done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=7602 last_seen=9301 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=7602 last_seen=9301 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+SUMMARY role=light origin=LIVE inst=1 up=0 attempted=1799 sent=1799 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 r
+SUMMARY role=distance origin=LIVE inst=1 up=0 attempted=239 sent=239 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 
+--- m3-live-2026-12-03-123828/RESULT
+end=2026-12-03T12:39:06-07:00
+hub_rc=0 light_rc=0 distance_rc=0
+RESULT PASS exit=0
+raw logs kept in m3-live-2026-12-03-123828/
+exit=0
+openchair@openchair-pi:~/OpenChair $ ./m3_demo.sh 2>&1 | tee "$E/06b-demo-kill.txt"
+echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06b-demo-kill.txt"
+mode=live session=86c092361e1063f2 capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-124943/
+pids: hub=2104 light=2110 distance=2111  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+./m3_demo.sh: line 124:  2104 Killed                  "$B" --role hub --input "$MODE" --unsupervised-test --runtime-dir "$RUN" --session-id "$SESSION" --light-instance 1 --distance-instance 1 --capture-dir "$CAP" --capture-ms "$CAPTURE_MS" --lifetime-ms "$LIFE" > "$LOG/hub.out" 2> "$LOG/hub.err"
+--- exit: hub=137 light=timeout distance=0
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=9302 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=9302 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=2104 socket=/tmp/tmp.lpISd4o2p1/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=86c092361e1063f2 light_inst=1 dist_inst=1
+^[[ASUMMARY role=distance origin=LIVE inst=1 up=0 attempted=239 sent=108 unsent_disc=131 bp_drop=0 send_fail=0 overruns=0 connect_attempts=13 connects=1 disconnects
+--- m3-live-2026-12-03-124943/RESULT
+end=2026-12-03T12:50:19-07:00
+hub_rc=137 light_rc=timeout distance_rc=0
+reason: hub exit status 137 (see m3-live-2026-12-03-124943/hub.err)
+reason: light reader exit status timeout (see m3-live-2026-12-03-124943/light.err)
+reason: expected exactly one CAPRESULT line, found 0
+reason: light reader printed no SUMMARY
+RESULT FAIL exit=1
+raw logs kept in m3-live-2026-12-03-124943/
+exit=1
+openchair@openchair-pi:~/OpenChair $ echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06b-demo-kill.txt"
+exit=0
+openchair@openchair-pi:~/OpenChair $ echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06b-demo-kill.txt"
+exit=0
+openchair@openchair-pi:~/OpenChair $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03
+mv "$E/06b-demo-kill.txt" "$E/06b0-hub-killed-by-mistake.txt"
+echo "06b0: hub (pid 2104) killed by mistake instead of the distance reader. Real exit is the first exit=1; the two exit=0 lines after it came from re-running the echo line." >> "$E/NOTES.txt"
+openchair@openchair-pi:~/OpenChair $ ./m3_demo.sh 2>&1 | tee "$E/06b-demo-kill.txt"
+echo "exit=${PIPESTATUS[0]}" | tee -a "$E/06b-demo-kill.txt"
+mode=live session=a08bb5d28e2dbca0 capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-125215/
+pids: hub=2491 light=2497 distance=2498  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+./m3_demo.sh: line 124:  2498 Killed                  "$B" --role distance --input "$MODE" "${I2C[@]}" --runtime-dir "$RUN" --session-id "$SESSION" --instance 1 --lifetime-ms "$((LIFE - 2000))" > "$LOG/distance.out" 2> "$LOG/distance.err"
+--- exit: hub=0 light=0 distance=137
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=10185 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=10185 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=2491 socket=/tmp/tmp.u2mRwPVc2Y/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=a08bb5d28e2dbca0 light_inst=1 dist_inst=1
+CAPRESULT verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED origin=LIVE window_ms=30000 have_seq=1 first_store_seq=10185 last_store_seq=11767 appended=1583 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close
+CAPSRC src=light pre=9 accepted=1500 ok=1500 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=9 last_seq=1508 last_store_seq=11767 rb0=1500 rb1=1500
+CAPSRC src=distance pre=0 accepted=83 ok=83 fail=0 not_stored=0 post=0 non_ok=8 gaps=0 ts_back=0 went_down=1 inst_changed=0 inst=1 first_seq=0 last_seq=82 last_store_seq=10885 rb0=83 rb1=83
+CAPRB pass=sync done=1 rc=0 records=1583 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=10185 last_seen=11767 l_samples=1500 l_prov=1 d_samples=83 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=1583 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=10185 last_seen=11767 l_samples=1500 l_prov=1 d_samples=83 d_prov=1
+SUMMARY role=light origin=LIVE inst=1 up=0 attempted=1799 sent=1799 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 r
+--- m3-live-2026-12-03-125215/RESULT
+end=2026-12-03T12:52:54-07:00
+hub_rc=0 light_rc=0 distance_rc=137
+reason: distance reader exit status 137 (see m3-live-2026-12-03-125215/distance.err)
+reason: CAPRESULT verdict is not PASS: verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED
+reason: distance reader printed no SUMMARY
+RESULT FAIL exit=1
+raw logs kept in m3-live-2026-12-03-125215/
+exit=1
+openchair@openchair-pi:~/OpenChair $ cp -r m3-live-* "$E/"
+cp -r ~/openchair-capture "$E/"
+dmesg | tail -50 > "$E/07-dmesg.txt"
+ls -la "$E"
+total 324
+drwxrwxr-x  7 openchair openchair   4096 Dec  3 12:57 .
+drwx------ 11 openchair openchair   4096 Dec  3 01:46 ..
+-rw-rw-r--  1 openchair openchair  29975 Dec  3 02:09 00-make-test.txt
+-rw-rw-r--  1 openchair openchair    476 Dec  3 02:13 01-i2cdetect.txt
+-rw-rw-r--  1 openchair openchair    104 Dec  3 02:13 01-i2c-devices.txt
+-rw-rw-r--  1 openchair openchair   3363 Dec  3 10:37 02-readback.csv
+-rw-rw-r--  1 openchair openchair    359 Dec  3 10:37 02-readback.err
+-rw-rw-r--  1 openchair openchair  12830 Dec  3 10:55 03-100mm.csv
+-rw-rw-r--  1 openchair openchair    372 Dec  3 10:55 03-100mm.err
+-rw-rw-r--  1 openchair openchair   7071 Dec  3 10:55 03-150mm.csv
+-rw-rw-r--  1 openchair openchair    388 Dec  3 10:55 03-150mm.err
+-rw-rw-r--  1 openchair openchair  12820 Dec  3 10:52 03-30mm.csv
+-rw-rw-r--  1 openchair openchair    370 Dec  3 10:52 03-30mm.err
+-rw-rw-r--  1 openchair openchair  12825 Dec  3 10:53 03-60mm.csv
+-rw-rw-r--  1 openchair openchair    371 Dec  3 10:53 03-60mm.err
+-rw-rw-r--  1 openchair openchair   6657 Dec  3 10:58 04a-moving.csv
+-rw-rw-r--  1 openchair openchair    407 Dec  3 10:58 04a-moving.err
+-rw-rw-r--  1 openchair openchair    326 Dec  3 10:58 04b-no-target.err
+-rw-rw-r--  1 openchair openchair    488 Dec  3 11:01 05a-offset-set.err
+-rw-rw-r--  1 openchair openchair    360 Dec  3 11:01 05b-after-set.err
+-rw-rw-r--  1 openchair openchair    354 Dec  3 11:15 05c-after-powercycle.err
+-rw-rw-r--  1 openchair openchair   2080 Dec  3 12:39 06a2-demo.txt
+-rw-rw-r--  1 openchair openchair   2084 Dec  3 12:22 06a-demo.txt
+-rw-rw-r--  1 openchair openchair   1543 Dec  3 12:50 06b0-hub-killed-by-mistake.txt
+-rw-rw-r--  1 openchair openchair   2376 Dec  3 12:52 06b-demo-kill.txt
+-rw-rw-r--  1 openchair openchair   3618 Dec  3 12:57 07-dmesg.txt
+-rw-rw-r--  1 openchair openchair    149 Dec  3 02:08 commit.txt
+drwxrwxr-x  2 openchair openchair   4096 Dec  3 12:57 m3-live-2026-12-03-122138
+drwxrwxr-x  2 openchair openchair   4096 Dec  3 12:57 m3-live-2026-12-03-123828
+drwxrwxr-x  2 openchair openchair   4096 Dec  3 12:57 m3-live-2026-12-03-124943
+drwxrwxr-x  2 openchair openchair   4096 Dec  3 12:57 m3-live-2026-12-03-125215
+-rw-rw-r--  1 openchair openchair    260 Dec  3 12:51 NOTES.txt
+drwxrwxr-x  4 openchair openchair   4096 Dec  3 12:57 openchair-capture
+-rw-r--r--  1 openchair openchair 121750 Dec  3 12:19 terminal-log-2026-12-03.txt
+openchair@openchair-pi:~/OpenChair $ cd ~/OpenChair
+E=~/pi-evidence-2026-12-03
+P=./build/plain/distance_probe
+for d in 30 60 100 150; do
+  read -p "Target at $d mm, Enter " _
+  $P /dev/i2c-1 200 100 \
+    2> "$E/03r-${d}mm.err" \
+    | tee "$E/03r-${d}mm.csv" > /dev/null
+  tail -n 8 "$E/03r-${d}mm.err"
+done
+Target at 30 mm, Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 STABLE=196
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15676 p95=15720 p99=15822 max=30845
+summary: ok_mm n=200 min=20 max=25 mean=22.7 stddev=1.0
+Target at 60 mm, Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=4 STABLE=192
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15684 p95=15735 p99=15796 max=30863
+summary: ok_mm n=200 min=55 max=64 mean=59.8 stddev=1.4
+Target at 100 mm, Enter 
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=4 STABLE=192
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15682 p95=15743 p99=15792 max=30975
+summary: ok_mm n=200 min=89 max=98 mean=93.8 stddev=1.3
+Target at 150 mm, Enter 
+
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 OUT_OF_RANGE=196
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15684 p95=15734 p99=16803 max=30886
+summary: ok_mm n=200 min=138 max=146 mean=141.8 stddev=1.7
+openchair@openchair-pi:~/OpenChair $ 
+openchair@openchair-pi:~/OpenChair $ E=~/pi-evidence-2026-12-03
+echo "03r-* correction: ruler was measured from the breadboard surface, not the sensor face (the sensor sits higher on its header; ruler kept off the circuit board). The ~-6..-8 mm 'error' at 30/100/150 is mostly that height, not a sensor bias. The 60 mm run (-0.2) is probably a placement error. No offset change is justified from this data." >> "$E/NOTES.txt"
+openchair@openchair-pi:~/OpenChair $ 
+
