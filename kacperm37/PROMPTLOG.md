@@ -707,10 +707,44 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
 
 ---
 
+### Episode 6: Reviewing Alan's PR #50 (the supervisor)
+
+**Prompts:**
+
+> Here is alan's PR #50. If he has PRs after this, do I have to make any actual decisions? *(PR description pasted)*
+
+> yes, start with #50 and draft my review comments
+
+> post it with the inline comments
+
+**What Claude did:**
+
+- **Answered the question first:** yes. #50 lists "Decisions requiring Kacper's review": the control-channel byte layouts, what `STORE_OK` means, the provisional timing and logging values, fail-fast startup, exit code 4, and the supervisor's own restarter. CLAUDE.md also still said E + D was "pending Kacper's confirmation". Of the later PRs, #53 (it connects `oc_position` to capture acceptance) and #57 (store and soak) need decisions from Kacper; the rest are review only.
+- **Checked before reviewing:**
+  - none of Kacper's files change;
+  - his IMPLEMENTATION_NOTES section moved from §9d to §9n with the text unchanged;
+  - the PR merges cleanly with current `main` and keeps the #58 fix.
+- **Read** the hub, reader and option changes, and the supervisor's heartbeat, event and storage handling. It didn't read the rest of the 2,000-line supervisor and didn't run Alan's test suites; the review says so.
+- **Findings:**
+  1. **`STORE_OK` stays set after the store is closed** (blocking). The hub sets `store_open` once and never clears it. Under the supervisor the capture always has a time limit (at most 600 s), and `oc_capture_finish` then closes the store while the hub keeps running. So the heartbeat and the supervisor's final `storage=OK` claim an open store for the rest of the run, while the hub's own log says `store=CLOSED`. Failures at close, reopen or read-back also don't count as a store failure.
+  2. **Nothing in front of the VL6180X counts as a sensor failure** (needs a decision). Every VL6180X range error, "no target" included, becomes `RANGE_ERR`. The reader reports that as SENSOR_FAIL, and the supervisor marks the run degraded and never clears the flag. The Pi evidence (steps 4b and 6a) shows this happens whenever the device isn't held to a target, so an idle soak would show the distance reader "failing" the whole time. Proposal: a sensor failure means a bus or chip fault; "no target" and "out of range" are left to `oc_position`. Kacper offered to write the classifier in `oc_distance`.
+  3. **Stale README lines** (non-blocking): six places still say the supervisor or its fallback log doesn't exist.
+- **Recommendations on Alan's listed decisions:** approve all of them. The provisional values stay provisional, to be measured on the Pi. The supervisor's restarter is deferred but must be settled before the 48 h soak.
+- Wrote the draft to `OpenChairExtra/PR50-review-draft.md` and posted nothing until Kacper said to. Then posted it as **Changes requested** with the three comments on their lines (`src/oc_role_hub.c:422-423`, `src/oc_role_reader.c:248-259`, `README.md:7`): https://github.com/YL626/OpenChair/pull/50#pullrequestreview-6182422869
+- **Claude's mistakes:**
+  - In its first answer it had planned to recommend accepting `STORE_OK` with a caveat. Reading the capture code for the review turned that into a real bug.
+  - While posting, it added a line to comment 2 through an unquoted shell heredoc, so the shell ran the backticked file name as a command and dropped it. It noticed in the output, checked the posted comment and fixed it with an edit. The comment shows as "edited" on GitHub.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
 ### State at the end of this session
 
 - **Merged:** PR #32 (VL6180X driver and review fixes) and PR #58 (the Pi test fix).
-- **PR open:** the evidence folder and this PROMPTLOG entry.
+- **PR open:** #59, the evidence folder and this PROMPTLOG entry.
+- **Reviewed:** Alan's PR #50, changes requested (one blocking fix, one decision about the distance reader's sensor-failure meaning).
 - **LIVE-verified on the Pi:** the build and tests, the I2C bus, register readback, OK / RANGE_ERR / NO_TARGET / MOVING / STABLE / OUT_OF_RANGE behaviour, the offset carry-over and its sign, the full two-sensor capture with read-back, the distance-reader kill, and store recovery after a hub kill.
 - **Not verified:** distance accuracy against a reference measured from the sensor face, optical decoding, supervisor restart, soak.
 - **Follow-ups:**
@@ -718,4 +752,5 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
   - a fixed-target accuracy run;
   - the reader logging `offset_origin`;
   - the 150 ms reader period;
+  - if Alan agrees on #50 comment 2: a classifier in `oc_distance` separating sensor faults from "no target";
   - copying this transcript into `kacperm37/transcripts/` at the milestone.
