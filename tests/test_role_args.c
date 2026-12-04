@@ -327,8 +327,109 @@ static void test_socket_path_limits(void)
     CHECK(oc_role_socket_path(&o, out, sizeof out) == -EINVAL);
 }
 
+/* S4 slice 4B: --supervised (control channel on fd 3) and --heartbeat-ms. */
+static void test_supervised_options(void)
+{
+    struct oc_role_opts o;
+    char err[160] = "";
+    int rc;
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1");
+    CHECK(rc == 0 && o.role == OC_ROLE_HUB && o.supervised && !o.unsupervised_test && o.instance == 1);
+    CHECK(o.heartbeat_ms == 0);   /* 0 = the role default */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--heartbeat-ms", "200", "--capture-dir", "/tmp/cap");
+    CHECK(rc == 0 && o.heartbeat_ms == 200 && o.capture_dir != nullptr);
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id", "5");
+    CHECK(rc == -EINVAL && strstr(err, "--instance") != nullptr);       /* the hub's own instance */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--unsupervised-test", "--runtime-dir",
+          "/tmp/x", "--session-id", "5", "--instance", "1");
+    CHECK(rc == -EINVAL);                                              /* two authorization modes */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--light-instance", "3");
+    CHECK(rc == -EINVAL);                                              /* only AUTHORIZE authorizes */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--distance-instance", "3");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--instance", "1");
+    CHECK(rc == -EINVAL);                                              /* hub --instance needs --supervised */
+    PARSE(rc, o, "hub", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5");
+    CHECK(rc == -EINVAL);                                              /* manual hub still needs the flag */
+    PARSE(rc, o, "light", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "2", "--heartbeat-ms", "100");
+    CHECK(rc == 0 && o.supervised && o.heartbeat_ms == 100 && o.instance == 2);
+    PARSE(rc, o, "distance", "--input", "live", "--supervised", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--instance", "3");
+    CHECK(rc == 0 && o.supervised && o.input == OC_INPUT_LIVE);        /* LIVE stays compatible */
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "2", "--heartbeat-ms", "200");
+    CHECK(rc == -EINVAL);                                              /* only with --supervised */
+    PARSE(rc, o, "light", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "2", "--heartbeat-ms", "99");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "light", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "2", "--heartbeat-ms", "60001");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "light", "--input", "sim", "--supervised", "--supervised", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--instance", "2");
+    CHECK(rc == -EINVAL);
+}
+
+/* S6.2 test options: SIMULATED only, never LIVE, never under the supervisor. */
+static void test_fusion_options(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == 0 && o.fusion_test_begin_ms == 1000);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == 0 && o.sim_flash_pattern);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "6000");
+    CHECK(rc == 0 && o.sim_move_after_ms == 6000);
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5");
+    CHECK(rc == 0 && o.fusion_test_begin_ms == 0);                   /* fusion off by default */
+
+    /* the synthetic profile and generators can never meet LIVE input */
+    PARSE(rc, o, "hub", "--input", "live", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == -EINVAL && strstr(err, "--input sim") != nullptr);
+    PARSE(rc, o, "light", "--input", "live", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "live", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "10");
+    CHECK(rc == -EINVAL);
+    /* not under the supervisor */
+    PARSE(rc, o, "hub", "--input", "sim", "--supervised", "--runtime-dir", "/tmp/x", "--session-id",
+          "5", "--instance", "1", "--fusion-test-begin-ms", "1000");
+    CHECK(rc == -EINVAL && strstr(err, "--unsupervised-test") != nullptr);
+    /* wrong role, bad values */
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "10");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-flash-pattern");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--fusion-test-begin-ms", "10");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--fusion-test-begin-ms", "0");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-move-after-ms", "0");
+    CHECK(rc == -EINVAL);
+}
+
 int main(void)
 {
+    test_supervised_options();
     test_reader_ok();
     test_role_defaults();
     test_hub_ok();
@@ -337,6 +438,7 @@ int main(void)
     test_capture_options();
     test_paths_overlap();
     test_input_modes();
+    test_fusion_options();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

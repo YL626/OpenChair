@@ -1,0 +1,58 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_flash.c -o build/asan/oc_flash.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_pulse.c -o build/asan/oc_pulse.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_pulse.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_distance.o build/asan/oc_flash.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_role.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_pulse
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_flash.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_distance.o build/asan/oc_flash.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_role.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_flash
+== test_cfg
+== test_invalid_input
+== test_clean_square
+== test_noise_spikes_jitter
+== test_spikes_without_median_are_pulses
+== test_ambient_ramp
+== test_ambient_step_stuck_high
+== test_led_on_too_long
+== test_low_contrast_and_constant
+== test_status_breaks
+== test_optical_saturation
+== test_optical_saturation_full
+== test_seq_gap_and_duplicate
+== test_seq_wrap
+== test_timestamp_breaks
+== test_no_edge_across_break_median_off
+== test_non_ok_run_is_not_dark
+== test_reset_on_identity_change
+== test_reset_restarts_seq_tracking
+== test_first_flash_after_long_dark
+== test_quality_view
+== test_stats
+== test_determinism
+== test_drift_alone_never_opens_gate
+== test_extreme_ramp_no_false_pulse
+== test_outlier_at_edge_conservative_bounds
+== test_ambient_flash_like_step_is_a_pulse
+test_pulse: all passed
+== test_config
+== test_invalid_push
+== test_clean_candidate_and_frozen
+== test_pattern_shapes
+== test_limits_exceeded
+== test_phase_offsets
+== test_partial_first_cycle_never_counts
+== test_noise_jitter_ambient
+== test_uncertainty_boundaries
+== test_conflict
+== test_missing_samples
+== test_invalid_statuses
+== test_identity
+== test_initial_binding_is_not_a_change
+== test_undersampling_runtime
+== test_aliasing_limitation_pinned
+== test_timeouts
+== test_tick_never_establishes_darkness
+== test_new_attempt_after_verdict
+== test_provenance
+== test_quality_low_contrast
+== test_precedence
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_flash) = 864
+test_flash: all passed

@@ -1,0 +1,236 @@
+== test_cfg
+FAIL tests/test_pulse.c:180: oc_pulse_cfg_check(&c) == 0
+FAIL tests/test_pulse.c:181: c.nominal_period_ns == 20 * SYN_MS
+FAIL tests/test_pulse.c:182: c.max_dt_ns == 60 * SYN_MS
+FAIL tests/test_pulse.c:183: c.warmup_samples == 25u && c.min_contrast == 200
+FAIL tests/test_pulse.c:184: c.optical_sat_counts == 24000 && c.snr_min == 6
+FAIL tests/test_pulse.c:185: c.on_pct == 60 && c.off_pct == 40 && c.median3
+FAIL tests/test_pulse.c:186: oc_pulse_cfg_check(NULL) == -EINVAL
+FAIL tests/test_pulse.c:195: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:196: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:197: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:198: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:199: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:200: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:201: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:202: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:203: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:204: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:205: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:206: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:207: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:208: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:209: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:210: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:211: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:212: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:213: oc_pulse_cfg_check(&b) == -EINVAL
+FAIL tests/test_pulse.c:218: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:219: p.cfg.min_contrast == 200
+FAIL tests/test_pulse.c:224: oc_pulse_init(&q, &b) == -EINVAL
+FAIL tests/test_pulse.c:226: oc_pulse_init(NULL, NULL) == -EINVAL
+== test_invalid_input
+FAIL tests/test_pulse.c:232: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:238: lg.rc_fail == 0
+FAIL tests/test_pulse.c:247: oc_pulse_push(NULL, &k, &s, &o) == -EINVAL
+FAIL tests/test_pulse.c:248: oc_pulse_push(&p, NULL, &s, &o) == -EINVAL
+FAIL tests/test_pulse.c:249: oc_pulse_push(&p, &k, NULL, &o) == -EINVAL
+FAIL tests/test_pulse.c:250: oc_pulse_push(&p, &k, &s, NULL) == -EINVAL
+FAIL tests/test_pulse.c:254: oc_pulse_push(&p, &k, &bad, &o) == -EINVAL
+FAIL tests/test_pulse.c:257: oc_pulse_push(&p, &k, &bad, &o) == -EINVAL
+FAIL tests/test_pulse.c:260: oc_pulse_push(&p, &k, &bad, &o) == -EINVAL
+FAIL tests/test_pulse.c:266: oc_pulse_push(&p, &kb, &bad, &o) == -EINVAL
+FAIL tests/test_pulse.c:269: oc_pulse_push(&p, &kb, &s, &o) == -EINVAL
+FAIL tests/test_pulse.c:271: oc_pulse_push(&p, &kb, &s, &o) == -EINVAL
+FAIL tests/test_pulse.c:277: oc_pulse_push(&p, &k, &s, &o) == 0
+== test_clean_square
+FAIL tests/test_pulse.c:288: lg.rc_fail == 0
+FAIL tests/test_pulse.c:289: lg.np == 10
+FAIL tests/test_pulse.c:290: NEV(lg, OC_PEV_RISE) == 10
+FAIL tests/test_pulse.c:291: NEV(lg, OC_PEV_PULSE) == 10
+FAIL tests/test_pulse.c:292: NEV(lg, OC_PEV_READY) == 1
+FAIL tests/test_pulse.c:307: lg.pulses[0].rise.t_ns == c.t0_ns + 1000 * SYN_MS
+FAIL tests/test_pulse.c:308: lg.pulses[0].fall.t_ns == c.t0_ns + 1200 * SYN_MS
+== test_noise_spikes_jitter
+FAIL tests/test_pulse.c:324: lg.rc_fail == 0
+FAIL tests/test_pulse.c:325: lg.np == 10
+FAIL tests/test_pulse.c:326: NEV(lg, OC_PEV_RISE) == 10
+== test_spikes_without_median_are_pulses
+FAIL tests/test_pulse.c:348: on.rc_fail == 0 && off.rc_fail == 0
+FAIL tests/test_pulse.c:350: false_pulses(&off, &l, c.t0_ns) > 0
+== test_ambient_ramp
+FAIL tests/test_pulse.c:365: lg.rc_fail == 0
+FAIL tests/test_pulse.c:366: lg.np == 18
+FAIL tests/test_pulse.c:375: lg.np == 18
+== test_ambient_step_stuck_high
+FAIL tests/test_pulse.c:394: lg.rc_fail == 0
+FAIL tests/test_pulse.c:395: NEV(lg, OC_PEV_STUCK_HIGH) == 1
+FAIL tests/test_pulse.c:396: NEV(lg, OC_PEV_ABORTED) >= 1
+FAIL tests/test_pulse.c:397: NEV(lg, OC_PEV_READY) == 2
+FAIL tests/test_pulse.c:406: before == 4
+FAIL tests/test_pulse.c:409: after >= 12
+== test_led_on_too_long
+FAIL tests/test_pulse.c:424: NEV(lg, OC_PEV_RISE) == 1
+FAIL tests/test_pulse.c:425: NEV(lg, OC_PEV_STUCK_HIGH) == 1
+FAIL tests/test_pulse.c:426: NEV(lg, OC_PEV_ABORTED) == 1
+== test_low_contrast_and_constant
+FAIL tests/test_pulse.c:442: lg.rc_fail == 0
+FAIL tests/test_pulse.c:445: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:446: q.state == OC_PULSE_NO_CONTRAST
+FAIL tests/test_pulse.c:447: q.flags & OC_PQ_CONTRAST_LOW
+FAIL tests/test_pulse.c:457: oc_pulse_quality(&p, &q) == 0
+== test_status_breaks
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+== test_optical_saturation
+FAIL tests/test_pulse.c:521: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:524: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:525: q.flags & OC_PQ_SATURATED
+FAIL tests/test_pulse.c:527: q.last_brk == OC_PULSE_BRK_OPTICAL_SAT
+== test_optical_saturation_full
+FAIL tests/test_pulse.c:540: lg.np == 10 && NEV(lg, OC_PEV_BREAK) == 0
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+== test_seq_gap_and_duplicate
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:563: lg.n_brk[OC_PULSE_BRK_SEQ] == 1
+FAIL tests/test_pulse.c:564: lg.np == 9
+FAIL tests/test_pulse.c:565: NEV(lg, OC_PEV_RISE) == 9
+FAIL tests/test_pulse.c:566: NEV(lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:575: lg.n_brk[OC_PULSE_BRK_SEQ] == 1
+FAIL tests/test_pulse.c:576: lg.np == 10
+== test_seq_wrap
+FAIL tests/test_pulse.c:590: lg.np == 10 && NEV(lg, OC_PEV_BREAK) == 0
+== test_timestamp_breaks
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:477: lg->rc_fail == 0
+FAIL tests/test_pulse.c:478: lg->n_brk[want_brk] == 1
+FAIL tests/test_pulse.c:479: NEV(*lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:480: NEV(*lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:481: NEV(*lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:482: lg->np == 9
+FAIL tests/test_pulse.c:620: lg.n_brk[OC_PULSE_BRK_TS_GAP] == 1
+FAIL tests/test_pulse.c:621: NEV(lg, OC_PEV_BREAK) == 1
+FAIL tests/test_pulse.c:622: lg.np == 9
+FAIL tests/test_pulse.c:623: NEV(lg, OC_PEV_FALL_UNPAIRED) == 1
+FAIL tests/test_pulse.c:631: NEV(lg, OC_PEV_BREAK) == 0 && lg.np == 10
+== test_no_edge_across_break_median_off
+FAIL tests/test_pulse.c:645: lg.rc_fail == 0
+FAIL tests/test_pulse.c:646: lg.n_brk[OC_PULSE_BRK_SEQ] == 1
+FAIL tests/test_pulse.c:647: lg.np == 9 && NEV(lg, OC_PEV_RISE) == 9
+FAIL tests/test_pulse.c:648: NEV(lg, OC_PEV_FALL_UNPAIRED) == 1
+== test_non_ok_run_is_not_dark
+FAIL tests/test_pulse.c:667: lg.n_brk[OC_PULSE_BRK_NON_OK] == b - a
+FAIL tests/test_pulse.c:668: lg.np == 9
+== test_reset_on_identity_change
+FAIL tests/test_pulse.c:696: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:698: lg.rc_fail == 0
+FAIL tests/test_pulse.c:699: NEV(lg, OC_PEV_RESET) == 1
+FAIL tests/test_pulse.c:700: lg.first_reset_t == buf[i].t_mono_ns
+FAIL tests/test_pulse.c:701: NEV(lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:702: NEV(lg, OC_PEV_READY) == 2
+FAIL tests/test_pulse.c:708: oc_pulse_stats(&p)->resets == 1
+FAIL tests/test_pulse.c:710: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:711: q.origin == (variant == 2 ? OC_ORIGIN_REPLAYED : OC_ORIGIN_SIMULATED)
+FAIL tests/test_pulse.c:696: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:698: lg.rc_fail == 0
+FAIL tests/test_pulse.c:699: NEV(lg, OC_PEV_RESET) == 1
+FAIL tests/test_pulse.c:700: lg.first_reset_t == buf[i].t_mono_ns
+FAIL tests/test_pulse.c:701: NEV(lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:702: NEV(lg, OC_PEV_READY) == 2
+FAIL tests/test_pulse.c:708: oc_pulse_stats(&p)->resets == 1
+FAIL tests/test_pulse.c:710: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:711: q.origin == (variant == 2 ? OC_ORIGIN_REPLAYED : OC_ORIGIN_SIMULATED)
+FAIL tests/test_pulse.c:696: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:698: lg.rc_fail == 0
+FAIL tests/test_pulse.c:699: NEV(lg, OC_PEV_RESET) == 1
+FAIL tests/test_pulse.c:700: lg.first_reset_t == buf[i].t_mono_ns
+FAIL tests/test_pulse.c:701: NEV(lg, OC_PEV_ABORTED) == 1
+FAIL tests/test_pulse.c:702: NEV(lg, OC_PEV_READY) == 2
+FAIL tests/test_pulse.c:708: oc_pulse_stats(&p)->resets == 1
+FAIL tests/test_pulse.c:710: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:711: q.origin == (variant == 2 ? OC_ORIGIN_REPLAYED : OC_ORIGIN_SIMULATED)
+== test_reset_restarts_seq_tracking
+FAIL tests/test_pulse.c:734: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:736: NEV(lg, OC_PEV_RESET) == 1 && NEV(lg, OC_PEV_BREAK) == 0
+== test_first_flash_after_long_dark
+FAIL tests/test_pulse.c:753: lg.rc_fail == 0
+FAIL tests/test_pulse.c:754: NEV(lg, OC_PEV_CONTRAST_LOST) >= 1
+FAIL tests/test_pulse.c:755: lg.np == 2
+== test_quality_view
+FAIL tests/test_pulse.c:763: oc_pulse_init(&p, NULL) == 0
+FAIL tests/test_pulse.c:764: oc_pulse_quality(NULL, &q) == -EINVAL
+FAIL tests/test_pulse.c:765: oc_pulse_quality(&p, NULL) == -EINVAL
+FAIL tests/test_pulse.c:766: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:767: q.flags & OC_PQ_NO_STREAM
+FAIL tests/test_pulse.c:769: q.origin == 0 && q.contrast == 0
+FAIL tests/test_pulse.c:776: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:778: q.origin == OC_ORIGIN_SIMULATED
+FAIL tests/test_pulse.c:779: q.last_t_ns == buf[9].t_mono_ns
+FAIL tests/test_pulse.c:783: oc_pulse_quality(&p, &q) == 0
+FAIL tests/test_pulse.c:785: q.flags == 0
+FAIL tests/test_pulse.c:786: q.state == OC_PULSE_ACTIVE && q.level == OC_LVL_LOW
+FAIL tests/test_pulse.c:787: q.baseline >= 1990 && q.baseline <= 2010
+FAIL tests/test_pulse.c:788: q.contrast == q.envelope_hi - q.baseline
+FAIL tests/test_pulse.c:789: q.contrast > 2000
+FAIL tests/test_pulse.c:790: q.noise >= 0 && q.noise < 20
+FAIL tests/test_pulse.c:791: q.last_value == 2000
+== test_stats
+FAIL tests/test_pulse.c:806: st->samples == n
+FAIL tests/test_pulse.c:807: st->pulses == 9 && st->rises == 10 && st->aborted == 1
+FAIL tests/test_pulse.c:808: st->unpaired == 1 && st->breaks[OC_PULSE_BRK_SEQ] == 1
+FAIL tests/test_pulse.c:809: st->outputs == n - 2 - 2
+== test_determinism
+FAIL tests/test_pulse.c:825: a.rc_fail == 0 && a.np == 10
+FAIL tests/test_pulse.c:830: b.np == 10 && false_pulses(&b, &l, c.t0_ns) == 0
+test_pulse: 210 FAILED
+make: *** [Makefile:125: test-optic] Error 1
+exit=2

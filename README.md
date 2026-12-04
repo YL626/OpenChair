@@ -4,7 +4,7 @@ OpenChair is a handheld Raspberry Pi-based diagnostic reader for powered wheelch
 
 The software will decode supported, verified controller-specific patterns and show an understandable explanation. Unknown or unreliable readings must not produce an invented diagnosis; the device will instead offer retry or manual code entry. The product is designed to operate fully offline.
 
-> **Status: early development.** No sensor support, diagnostic logic, supervisor or real application exists yet. The repository contains project documentation, a working native Linux/WSL2 C23 build and test system, host-tested IPC/hub/reader modules, a CLI whose `--role` testing processes run a SIMULATED three-process demonstration (see below), and the `oc_store` storage library (Mechanism D) with its host-side tests. Everything is tested with synthetic or SIMULATED input only; `oc_store` is not yet integrated into the hub. Nothing has been run on the Raspberry Pi or with live sensors.
+> **Status: development (M3).** What exists: a native Linux/WSL2 C23 build and test system; the `oc_sample` codec and `AF_UNIX SOCK_SEQPACKET` IPC; the hub's receiver and per-source state machine; light (ADS1115) and distance (VL6180X) reader processes with SIMULATED and LIVE input backends; the `oc_store` storage library (Mechanism D), used by the hub's bounded capture mode; and two live bring-up probes. What does not exist yet: the supervisor (Mechanism E's process manager, issue #16), optical analysis and decoding, the UI, and the assembled application. All of it is tested on a host with synthetic, SIMULATED or fake-I2C input only. **No reading from a real sensor has been recorded in this repository.** Passing host tests is not hardware evidence.
 
 ## Target hardware
 
@@ -31,9 +31,10 @@ The software will decode supported, verified controller-specific patterns and sh
 |-----------|--------|
 | M0 | Repository setup verification is complete, subject to closing the remaining documentation and collaboration items. |
 | M1 | Project/problem memo received professor approval (5/5). The local memo has since been updated to reflect the current design. |
-| M2 | Detailed design and live hardware verification remain to be completed or verified. |
+| M2 | Design document written (`DESIGN.md`). Live hardware verification (issues #10–#13) remains to be completed. |
+| M3 | In progress. Both reader processes and the hub-to-`oc_store` capture path are host-tested (SIMULATED / fake-I2C only). LIVE capture evidence on the Pi is still required. |
 
-Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent storage) are provisionally selected, pending Kacper's confirmation and final mapping in `DESIGN.md`.
+Mechanisms **E** (multi-process isolation and supervision) and **D** (custom crash-consistent storage) are agreed by both partners; the mapping is in `DESIGN.md` §2.
 
 ## Repository structure
 
@@ -41,34 +42,34 @@ Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent stora
 .
 ├── CLAUDE.md             # team and development rules
 ├── PROBLEM.md            # problem memo
-├── DESIGN.md             # design document (currently empty)
+├── DESIGN.md             # design document (architecture, mechanisms, failure table, evaluation)
 ├── Makefile              # native Linux/WSL2 build and test targets (see below)
 ├── README.md
 ├── .gitignore
-├── src/                  # C23 systems implementation
-│   ├── main.c            # scaffold CLI (--version, --help); not the application
-│   ├── version.c         # scaffold version string
-│   ├── crc32.c           # CRC-32/IEEE
-│   ├── oc_store.c        # oc_store storage library (Mechanism D)
-│   └── oc_store_format.{c,h}  # oc_store on-disk byte layout (private)
-├── include/              # public/shared C headers
-│   ├── openchair_version.h
-│   ├── oc_crc32.h
-│   └── oc_store.h        # oc_store API [REVIEW]
+├── src/ + include/       # C23 systems core (headers in include/, one .c per module in src/)
+│   ├── main.c            # CLI entry: --version, --help, --role dispatch
+│   ├── oc_role*.c        # role option parsing and the hub / reader process loops
+│   ├── oc_sample.c       # oc_sample wire codec and message envelope
+│   ├── oc_ipc*.c         # SOCK_SEQPACKET transport, data-plane message codec, HELLO policy
+│   ├── oc_spawn.c, oc_fd_sys.c, oc_fallback_log.c, oc_ctl_msg.c, oc_ctl_chan.c, oc_role_ctl.c, oc_role_supervisor.c, oc_recovery.c  # S4: spawn, fallback log, control codec and transport, child-side control, the supervisor role, the recovery policy (readers restart since S4.5B, the hub since S4.5C)
+│   ├── oc_hub*.c         # hub receiver, per-source state machine, sequence accounting
+│   ├── oc_capture*.c     # M3 capture mode: hub samples into oc_store, read-back verification
+│   ├── oc_store*.c       # oc_store storage library (Mechanism D)
+│   ├── oc_ads1115.c, oc_light.c        # ADS1115 driver and light-reader adapter
+│   ├── oc_vl6180x.c, oc_distance.c     # VL6180X driver and distance-reader adapter
+│   ├── oc_i2c_linux.c, oc_reader_backend.c, oc_sim_source.c  # LIVE / SIMULATED input
+│   └── crc32.c, oc_backoff.c, oc_clock.c, oc_runlog.c, version.c  # shared helpers
 ├── docs/
-│   ├── IMPLEMENTATION_NOTES.md
-│   ├── oc_store.md       # storage format, sync policy, recovery, open decisions
-│   └── oc_store_tests.md # storage test map
+│   ├── IMPLEMENTATION_NOTES.md  # low-level detail behind DESIGN.md
+│   ├── oc_store.md, oc_store_tests.md  # storage format, recovery, test map
+│   ├── vl6180x.md        # distance reader and its live bring-up procedure
+│   └── light_probe.md    # light probe and its live bring-up procedure
 ├── tools/
 │   ├── distance_probe.c  # live VL6180X bring-up probe (make probe)
 │   └── light_probe.c     # live ADS1115/ALS-PT19 bring-up probe (make probe-light)
-├── tests/                # automated tests
-│   ├── test_smoke.c      # smoke test of the scaffold CLI
-│   ├── test_store.c      # oc_store functional tests
-│   ├── test_store_faults.c  # oc_store write/sync fault injection
-│   ├── test_store_kill.c    # oc_store fork + SIGKILL crash trials
-│   ├── test_util.h       # shared test helpers
+├── tests/                # unit tests, fault injection, multiprocess suites, fakes
 │   └── fixtures/         # simulated/replayed sensor data (empty)
+├── transcripts/          # raw Claude Code transcripts (milestone artifacts)
 ├── YL626/
 │   ├── PROMPTLOG.md
 │   └── REFLECTION.md
@@ -79,7 +80,7 @@ Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent stora
 
 ## Build and test
 
-The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The only program is a scaffold CLI (`openchair --version` / `--help`) whose purpose is to give the toolchain something real to build and test. It reads no sensors and produces no diagnoses.
+The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The single executable, `openchair`, offers `--version` / `--help` and the `--role` processes described below. It is not yet the application: there is no supervisor, analysis or UI, and it produces no diagnoses.
 
 | Target | Behavior |
 |--------|----------|
@@ -99,7 +100,16 @@ The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation
 | `make test-position` / `asan-position` / `memcheck-position` | Runs only the `oc_position` placement/stability gate tests (`tests/test_position.c`, synthetic samples). Also part of `make test` and `make asan`. `oc_position` awaits Alan's review (`docs/vl6180x.md` §5). |
 | `make probe` | Builds `build/plain/distance_probe`, a live bring-up and calibration tool that reads the VL6180X over `/dev/i2c-N` and prints timestamped LIVE samples (with range-error name and position verdict) plus attempt-time and range distributions. `--calibrate MM` suggests an offset; `--offset MM` applies one. It only reads a real sensor on the Pi; the procedure is in `docs/vl6180x.md` §4. |
 | `make probe-light` | Builds `build/plain/light_probe`, a live bring-up tool that reads the ADS1115 (ALS-PT19 on A0) over `/dev/i2c-N` and prints timestamped raw ADC readings. Only reads a real sensor on the Pi; see `docs/light_probe.md`. |
+| `make test-optic` / `asan-optic` / `memcheck-optic` | S5 optical analysis (`oc_pulse` pulse detection, `oc_flash` flash-pattern recognition) on deterministic **SYNTHETIC** samples; pure logic, no hardware, sockets or files. Part of `make test` / `make asan` / `make memcheck`. |
+| `make test-fusion` / `asan-fusion` / `memcheck-fusion` | S6 position-gated capture core `oc_fusion` on deterministic **SYNTHETIC** samples; pure logic. Part of `make test` / `make asan` / `make memcheck`. |
+| `make test-fusion-mp` / `asan-fusion-mp` / `memcheck-fusion-mp` | S6.2 **multiprocess** suite (dedicated, not in `make test`): hub + two SIMULATED readers, one fusion attempt with the SYNTHETIC test profile; valid pattern, distance reader killed, movement, light connection lost / reader killed. Not hardware or controller evidence. |
 | `make test-live` / `asan-live` / `memcheck-live` | M3-B input-mode scenarios (real processes; **no hardware is read**): origin enforcement between hub and readers, refusal to run on a missing I2C device, and the reader loop over a *fake* bus (reconnect, non-OK samples, LIVE-labelled capture). Part of `make test` / `make asan`. The backend unit tests (`tests/test_reader_backend.c`) run under `make test-roles`. |
+| `make test-spawn` / `asan-spawn` / `memcheck-spawn` | S4 slice 1: `oc_spawn` (fork/exec with the control channel on fd 3) over real fork/exec of a test helper, plus injected fork/`waitpid`/`close_range` failures. Part of `make test` / `make asan`. No supervisor exists yet. |
+| `make test-flog` / `asan-flog` / `memcheck-flog` | S4 slice 2: `oc_fallback_log` (the supervisor's append-only text log: per-line `fdatasync`, rate limit, rotation, stderr fallback) with injected clocks and syscall fault seams. Part of `make test` / `make asan`. Since S4.5D: a separately budgeted critical class (lifecycle evidence that a routine flood cannot consume), counted per class in SUPPRESSED and LOG_CLOSE. |
+| `make test-ctl` / `asan-ctl` / `memcheck-ctl` | S4 slices 3 and 4A: the control-channel transport (`oc_ctl_chan`) and the supervisor <-> child control-message codec (`oc_ctl_msg`: HEARTBEAT, EVENT, AUTHORIZE, AUTHORIZE_ACK, SHUTDOWN), golden vectors, exhaustive bit flips and fuzzing, and the `SOCK_SEQPACKET` receive rule (truncation, EOF with data still queued) on a real socketpair. Part of `make test` / `make asan`. |
+| `make test-ctl-child` / `asan-ctl-child` | S4 slice 4B: real `--supervised` hub and reader processes driven over fd 3 by a test supervisor (heartbeats, events, AUTHORIZE outcomes, control EOF, SHUTDOWN). SIMULATED. Part of `make test` / `make asan`. |
+| `make test-supervisor` / `asan-supervisor` / `memcheck-supervisor` | S4 slices 4C/4D: `openchair --role supervisor` end to end: authorized startup sequence, both SIMULATED streams into the hub and `oc_store` (capture PASS), startup-failure paths with a fake child, teardown. Since S4.5B: reader crash, hang (SIGSTOP), control-EOF and startup-failure recovery, restart storm to EXHAUSTED, delayed termination (KILL_PENDING via the test-only `openchair_killseam`), deferral while the hub is unavailable, stale-instance rejection, shutdown without restart. Since S4.5C: hub crash, hang, control-EOF, startup-failure and KILL_PENDING recovery, re-authorization of surviving readers (fresh auth_seq, matching ACK; NOT_READY reconnects), refused/unacknowledged authorization charged to the hub, simultaneous hub and reader failure, hub recovery with a reader EXHAUSTED, storage recovery with a second capture readback, shutdown during hub recovery. Since S4.5D: claims reconciled from heartbeat level state when hub events are lost (SOURCE_DOWN, FIRST_SAMPLE, SOURCE_VALID, STORE_RECOVER, STORE_FAIL), no resurrection of retired instances, critical evidence preserved under a routine log flood, sustained invalid traffic treated as one protocol failure, drain fairness under a flood. Since S4.6: orderly shutdown (SHUTDOWN with bounded grace, readers before the hub, SIGKILL escalation for stopped or unresponsive children, a second signal skips the grace, KILL_PENDING reported as an incomplete shutdown with exit 4), children exit when the supervisor dies (control EOF, parent-death signal), and every run's process group is cleaned up even when the test is interrupted. No hardware. Part of `make test` / `make asan`. |
+| `make test-recovery` / `asan-recovery` / `memcheck-recovery` | S4 slice 5A: the supervisor's per-child recovery policy (pure state machine with deterministic timestamps: startup grace, 3-missed-heartbeat hang, 1-30 s backoff, 5-failures-in-10-minutes budget, KILL_PENDING). Not yet wired into the supervisor. Part of `make test` / `make asan`. |
 | `make clean` | Removes `build/`. |
 | `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
 | `make deploy` | Does not exist. |
@@ -122,6 +132,7 @@ openchair --role help        # full option list, including the testing controls
 - **The hub and its readers must use the same mode.** The hub authorizes exactly one origin for both sources, so a SIMULATED reader is rejected by a LIVE hub (and the reverse) with `BAD_ORIGIN`, exit 3. Conflicting mode options (`--simulate` with `--input live`) and `--i2c-dev` without `--input live` are usage errors.
 - LIVE readers: the I2C device is opened once and kept across hub reconnects. If it cannot be opened the reader exits 3 and sends nothing. A hardware error becomes a non-OK sample (`NACK`/`TIMEOUT`/`IO_ERR`, value 0, counted in `non_ok=`); a LIVE reader never falls back to simulation. Default periods: light 20 ms, distance 150 ms in LIVE mode (50 ms simulated); both unmeasured starting values, set with `--period-ms`. `--lifetime-ms` and `--unsupervised-test` stay available for controlled LIVE demonstrations until the supervisor exists.
 - Fault injection is simulated-only: `--fault-every`, `--drop-conn-on-sigusr1`, `--test-fd-headroom` and `--test-fsize-limit` are rejected with `--input live`.
+- S6.2 fusion testing, `--input sim` only (rejected with `--input live`): `--sim-flash-pattern` (light reader plays a fixed SYNTHETIC count-coded test pattern), `--sim-move-after-ms N` (distance reader jumps 40/60 mm after N ms), and on an unsupervised hub `--fusion-test-begin-ms N` (one position-gated capture attempt N ms after READY, reported as `FUSION`/`FUSSTAT`/`FUSRESULT` lines labelled `profile=SYNTHETIC-TEST diagnosis=NONE`). No verified controller profile exists, so fusion is off otherwise and never yields a LIVE diagnosis.
 - Testing controls, available only with `--input sim` / `--unsupervised-test`: `--fault-every N` (every Nth attempt is a TIMEOUT), `--drop-conn-on-sigusr1` (SIGUSR1 makes a reader drop its socket and reconnect in the same process, keeping instance and sequence), `--hello-timeout-ms`, `--test-fd-headroom N` (hub lowers `RLIMIT_NOFILE` after start-up so only N more descriptors can be opened).
 - Each process prints `key=value` lines on stdout: `READY`, `STAT`/`SRC`, `EVENT`, `SUMMARY`. `READY` and `SUMMARY` are delivered with a bounded retry and a failure to deliver them makes the process exit 4; routine lines are dropped (and counted) rather than queued if the reader of the pipe is slow. A process killed with SIGKILL writes no `SUMMARY`.
 - Exit codes: 0 clean, 2 usage, 3 configuration or permanent HELLO rejection, 4 runtime failure.
@@ -131,7 +142,7 @@ openchair --role help        # full option list, including the testing controls
 `openchair --role hub ... --capture-dir DIR [--capture-ms N]` persists the samples the hub accepts from both readers (a source that is silent for longer than `--capture-fresh-ms` inside the window fails the capture) into `oc_store`'s trace stream during a bounded window (default 60 s, hard maximum 600 s), then syncs, reads them back, closes, reopens and reads back again, and prints `CAPRESULT`/`CAPSRC`/`CAPRB`/`CAPSTORE`/`CAPLAT` lines (`PASS` or `FAIL` with named flags). `STORE_RECOVER` reports what recovery found when the store was opened.
 
 - `DIR` holds **persistent evidence** and must be an existing directory *separate from* `--runtime-dir` (the socket directory, which test cleanup deletes). The hub refuses overlapping paths, including via symlinks.
-- Everything here is **SIMULATED**. It exercises the same hub-to-`oc_store` path a LIVE capture will use, but it is **not M3 evidence**: M3 requires both real sensors on the Raspberry Pi. The VL6180X reader is not yet merged and the ADS1115 path is unverified on hardware.
+- Everything here is **SIMULATED**. It exercises the same hub-to-`oc_store` path a LIVE capture will use, but it is **not M3 evidence**: M3 requires both real sensors on the Raspberry Pi. Both readers exist and accept `--input live` (M3-B), but neither the ADS1115 nor the VL6180X path has been verified on hardware.
 - A storage failure does not stop sensing; every accepted-but-unstored sample is counted and the capture FAILS. The supervisor's fallback log does not exist yet; failures are reported on the structured stdout lines and stderr.
 - Testing controls (hub, only with `--unsupervised-test`): `--capture-segment-bytes`, `--capture-trace-segments`, `--test-fsize-limit` (real `RLIMIT_FSIZE`).
 

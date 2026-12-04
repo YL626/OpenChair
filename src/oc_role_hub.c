@@ -15,10 +15,36 @@
 #include "oc_backoff.h"
 #include "oc_capture.h"
 #include "oc_clock.h"
+#include "oc_fusion.h"
 #include "oc_hub.h"
+#include "oc_role_ctl.h"
 #include "oc_runlog.h"
+#include "oc_sim_source.h"
 
 #define MS_NS 1000000ull
+#define FUSION_TICK_MS 50u   /* oc_fusion deadlines are checked at least this often */
+
+/* S6.2 SYNTHETIC TEST timing profile for --fusion-test-begin-ms (the S5 test
+ * profile). It is NOT controller documentation: it exists only so that the
+ * SIMULATED flash generator in oc_sim_source can exercise the integrated
+ * pipeline. The hub refuses it for anything but --input sim, labels every
+ * result profile=SYNTHETIC-TEST diagnosis=NONE, and S7 lookup must never
+ * accept a pattern produced with it. */
+#define MSX(v) ((uint64_t)(v) * MS_NS)
+static const struct oc_flash_profile FUSION_TEST_PROFILE = {
+    .on_min_ns = MSX(100), .on_max_ns = MSX(400),
+    .gap_min_ns = MSX(150), .gap_max_ns = MSX(500),
+    .group_gap_min_ns = MSX(900), .group_gap_max_ns = MSX(1600),
+    .cycle_gap_min_ns = MSX(2500), .cycle_gap_max_ns = MSX(6000),
+    .max_groups = OC_FLASH_MAX_GROUPS, .max_flashes = OC_FLASH_MAX_FLASHES,
+};
+/* The generator's timing must sit well inside the test bands. */
+static_assert(OC_SIM_FLASH_ON_NS > 100 * MS_NS + 60 * MS_NS && OC_SIM_FLASH_ON_NS < 400 * MS_NS - 60 * MS_NS);
+static_assert(OC_SIM_FLASH_GAP_NS > 150 * MS_NS + 60 * MS_NS && OC_SIM_FLASH_GAP_NS < 500 * MS_NS - 60 * MS_NS);
+static_assert(OC_SIM_FLASH_GROUP_GAP_NS > 900 * MS_NS + 60 * MS_NS &&
+              OC_SIM_FLASH_GROUP_GAP_NS < 1600 * MS_NS - 60 * MS_NS);
+static_assert(OC_SIM_FLASH_CYCLE_GAP_NS > 2500 * MS_NS + 60 * MS_NS &&
+              OC_SIM_FLASH_CYCLE_GAP_NS < 6000 * MS_NS - 60 * MS_NS);
 
 /* Per-source callback-side checks. Independent of the hub's own tracker: they
  * count what the sample callback actually saw. */
@@ -30,6 +56,7 @@ struct src_acc {
 
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
+    bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
@@ -39,7 +66,49 @@ struct hub_run {
     bool cap_reported;          /* final CAPRESULT lines emitted */
     bool store_fail_reported;
     int cap_report_rc;          /* nonzero if a critical capture report was not delivered */
+    /* S4 supervised mode (oc_role_ctl.h); ctl.enabled is false otherwise */
+    struct oc_role_ctl ctl;
+    struct oc_clock *clk;
+    struct oc_hub *hub;         /* for the AUTHORIZE handler (never called from a hub callback) */
+    uint64_t session_id;
+    uint64_t lost[OC_SOURCE_DISTANCE + 1];   /* sequence gaps summed over every instance */
+    bool last_ok[OC_SOURCE_DISTANCE + 1];    /* latest accepted sample on the connection was OK */
+    /* S4.5D: VALID heartbeat bits: latest accepted sample OK AND passed the checks, and when */
+    bool last_good[OC_SOURCE_DISTANCE + 1];
+    uint64_t good_ns[OC_SOURCE_DISTANCE + 1];
+    /* S6.2: position-gated capture (oc_fusion), only with --fusion-test-begin-ms */
+    bool fus_on;
+    struct oc_fusion fus;
+    uint64_t fus_last_now;      /* last processing time given to oc_fusion (CLOCK_MONOTONIC) */
+    uint64_t fus_clock_held;    /* calls that reused fus_last_now: clock unreadable or earlier */
+    uint64_t fus_errors;        /* nonzero oc_fusion returns (should stay 0) */
+    uint64_t fus_begin_at;      /* pending test trigger, 0 = none */
+    uint64_t fus_next_tick;
+    uint8_t fus_seen_state;     /* last state reported in a FUSION line */
+    bool fus_reported;          /* FUSRESULT emitted for the current attempt */
+    int fus_report_rc;          /* nonzero if a CRITICAL FUSRESULT was not delivered */
 };
+
+/* Processing time for oc_fusion: the actual CLOCK_MONOTONIC reading, held at the
+ * previous value only if it would go backwards (the hub reuses an old stamp when
+ * the clock cannot be read), because oc_fusion rejects a decreasing `now`. */
+static uint64_t fus_time(struct hub_run *h, uint64_t t)
+{
+    if (t < h->fus_last_now) {
+        h->fus_clock_held++;
+        t = h->fus_last_now;
+    }
+    h->fus_last_now = t;
+    return t;
+}
+
+static uint64_t ev_now(struct hub_run *h)
+{
+    uint64_t t = 0;
+    if (h->clk != nullptr)
+        (void)h->clk->now_ns(h->clk->ctx, &t);
+    return t;
+}
 
 static const char *src_name(unsigned s)
 {
@@ -84,6 +153,28 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
         bad = true;
     if (bad)
         a->check_fail++;
+    if (!i->first_of_instance)
+        h->lost[i->source] += i->gap;        /* a first sample's gap is the unobserved prefix */
+    if (h->ctl.enabled) {
+        /* Pipeline evidence (FIRST_SAMPLE) and sensor evidence (SOURCE_VALID) are separate. */
+        const uint8_t stv = i->sample->status;
+        if (i->first_on_connection) {
+            (void)oc_role_ctl_event(&h->ctl, i->hub_rx_ns, OC_CTL_EV_FIRST_SAMPLE, 0,
+                                    (uint64_t)i->source | ((uint64_t)stv << 8), i->instance);
+            h->last_ok[i->source] = false;
+        }
+        if (stv == OC_ST_OK && !h->last_ok[i->source])
+            (void)oc_role_ctl_event(&h->ctl, i->hub_rx_ns, OC_CTL_EV_SOURCE_VALID, 0, i->source,
+                                    i->instance);
+        h->last_ok[i->source] = stv == OC_ST_OK;
+    }
+    h->last_good[i->source] = i->sample->status == OC_ST_OK && !bad;   /* hub-side validity evidence */
+    if (h->last_good[i->source])
+        h->good_ns[i->source] = i->hub_rx_ns;
+    /* S6.2: the accepted sample as delivered (generation time t_mono_ns, identity,
+     * gap, ts_backwards) with the hub's receive time as processing time. */
+    if (h->fus_on && oc_fusion_on_sample(&h->fus, i, fus_time(h, i->hub_rx_ns)) != 0)
+        h->fus_errors++;
 }
 
 static void on_event(void *ctx, const struct oc_hub_event *e)
@@ -91,14 +182,26 @@ static void on_event(void *ctx, const struct oc_hub_event *e)
     struct hub_run *h = ctx;
     if (h->cap != nullptr)
         oc_capture_on_event(h->cap, e);
+    if (h->fus_on) {
+        uint64_t t = 0;
+        if (h->clk == nullptr || h->clk->now_ns(h->clk->ctx, &t) != 0)
+            t = 0;                                   /* held below; the event is never dropped */
+        if (oc_fusion_on_event(&h->fus, e, fus_time(h, t)) != 0)
+            h->fus_errors++;
+    }
     switch (e->kind) {
     case OC_HUB_EV_SOURCE_UP:
         (void)oc_runlog_line(&h->log, "EVENT ev=SOURCE_UP src=%s inst=%u gen=%u reconnect=%d reset=%d",
                              src_name(e->source), e->instance, e->generation, e->reconnect, e->reset);
+        (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_UP, 0, e->source, e->instance);
         break;
     case OC_HUB_EV_SOURCE_DOWN:
+        if (e->source >= OC_SOURCE_LIGHT && e->source <= OC_SOURCE_DISTANCE)
+            h->last_good[e->source] = false;   /* validity belongs to the closed connection */
         (void)oc_runlog_line(&h->log, "EVENT ev=SOURCE_DOWN src=%s inst=%u gen=%u reason=%s",
                              src_name(e->source), e->instance, e->generation, close_name(e->reason));
+        (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_SOURCE_DOWN, 0,
+                                (uint64_t)e->source | ((uint64_t)e->reason << 8), e->instance);
         break;
     case OC_HUB_EV_CONN_REJECTED:
         (void)oc_runlog_line(&h->log, "EVENT ev=CONN_REJECTED src=%s reject=%u",
@@ -166,6 +269,7 @@ static void fmt_hub_stat(struct hub_run *h, const struct oc_hub *hub, const char
 }
 
 static void emit_capture_progress(struct hub_run *h);
+static void emit_fusion_status(struct hub_run *h);
 
 static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
 {
@@ -173,6 +277,7 @@ static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
     (void)fmt_src(h, hub, OC_SOURCE_LIGHT, false);
     (void)fmt_src(h, hub, OC_SOURCE_DISTANCE, false);
     emit_capture_progress(h);
+    emit_fusion_status(h);
 }
 
 
@@ -325,6 +430,9 @@ static void note_store_failure(struct hub_run *h)
     oc_capture_flags_str(oc_capture_flags(h->cap), fl, sizeof fl);
     CRIT(h, "STORE_FAIL origin=%s flags=%s errno=%d (sensing continues; nothing is retried or reported durable)",
          h->origin_name, fl, oc_capture_result(h->cap)->store_errno);
+    int se = oc_capture_result(h->cap)->store_errno;
+    (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_STORE_FAIL, 0,
+                            se > 0 && se <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)se : (uint64_t)EIO, 0);
     fprintf(stderr, "openchair: hub: storage failed (%s); samples are no longer being stored\n", fl);
 }
 
@@ -344,6 +452,249 @@ static void emit_store_recover(struct hub_run *h, const char *dir, const struct 
          t->removed_segments, (unsigned long long)t->seq_gaps, (unsigned long long)t->next_seq,
          (unsigned long long)e->records_kept, (unsigned long long)e->torn_bytes,
          (unsigned long long)e->next_seq);
+    /* arg1: segments damaged or removed (bits 0..31) | torn bytes (bits 32..63), saturated. */
+    uint64_t segs = (uint64_t)t->damaged_segments + t->removed_segments + e->damaged_segments + e->removed_segments;
+    uint64_t torn = t->torn_bytes + e->torn_bytes;
+    if (segs > UINT32_MAX)
+        segs = UINT32_MAX;
+    if (torn > UINT32_MAX)
+        torn = UINT32_MAX;
+    (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_STORE_RECOVER, 0,
+                            t->records_kept + e->records_kept, segs | (torn << 32));
+}
+
+/* ---------- S6.2 position-gated capture reporting ---------- */
+
+static const char *flash_reason_name(uint8_t r)
+{
+    static const char *const N[] = {"NONE", "DISCONTINUITY", "IDENTITY_CHANGED", "CONFLICT",
+                                    "TIMEOUT_NO_SIGNAL", "TIMEOUT_NO_BOUNDARY",
+                                    "TIMEOUT_INCOMPLETE", "TIMEOUT_NO_AGREEMENT"};
+    return r < sizeof N / sizeof N[0] ? N[r] : "?";
+}
+
+/* Human-readable meaning of result.detail for the given reason. */
+static const char *fus_detail_name(uint8_t reason, uint8_t detail)
+{
+    switch (reason) {
+    case OC_FUR_POSITION: return oc_position_state_name(detail);
+    case OC_FUR_OPTICAL: return flash_reason_name(detail);
+    case OC_FUR_IDENTITY_CHANGED:
+    case OC_FUR_TIMESTAMP_INVALID:
+    case OC_FUR_STALE_BACKLOG: return src_name(detail);
+    default: return "-";
+    }
+}
+
+static void bits_str(uint32_t v, const char *const *names, size_t n, char *out, size_t cap)
+{
+    size_t len = 0;
+    out[0] = '\0';
+    for (size_t k = 0; k < n && cap > 0; k++) {
+        if ((v & (1u << k)) == 0)
+            continue;
+        int w = snprintf(out + len, cap - len, "%s%s", len ? "|" : "", names[k]);
+        if (w < 0 || (size_t)w >= cap - len)
+            break;
+        len += (size_t)w;
+    }
+    if (len == 0)
+        snprintf(out, cap, "-");
+}
+
+static void ms_rel(char *out, size_t cap, uint64_t t, uint64_t base)
+{
+    if (t == 0 || t < base)
+        snprintf(out, cap, "-");
+    else
+        snprintf(out, cap, "%llu", (unsigned long long)((t - base) / MS_NS));
+}
+
+/* Periodic FUSSTAT: live readiness and the #51 optical quality view. These are
+ * measurements, not causes; nothing here says "too much ambient light". */
+static void emit_fusion_status(struct hub_run *h)
+{
+    if (!h->fus_on)
+        return;
+    static const char *const NR[] = {"LIGHT_DOWN", "DISTANCE_DOWN", "LIGHT_STALE", "LIGHT_INVALID",
+                                     "POSITION", "PROVENANCE", "SESSION_MISMATCH"};
+    static const char *const PQ[] = {"WARMUP", "CONTRAST_LOW", "SNR_LOW", "SATURATED",
+                                     "DISCONTINUOUS", "NO_STREAM"};
+    struct oc_fusion_status st;
+    if (oc_fusion_status(&h->fus, h->fus_last_now, &st) != 0)
+        return;
+    char nr[128], pq[96], age[24];
+    bits_str(st.not_ready, NR, sizeof NR / sizeof NR[0], nr, sizeof nr);
+    bits_str(st.optic.flags, PQ, sizeof PQ / sizeof PQ[0], pq, sizeof pq);
+    if (st.optic_age_ns == UINT64_MAX)
+        snprintf(age, sizeof age, "-");
+    else
+        snprintf(age, sizeof age, "%llu", (unsigned long long)(st.optic_age_ns / MS_NS));
+    (void)oc_runlog_line(
+        &h->log,
+        "FUSSTAT state=%s attempt=%u ready=%d not_ready=%s pos=%s pos_n=%u pos_median_mm=%d "
+        "pos_spread_mm=%d optic_flags=%s optic_baseline=%d optic_contrast=%d optic_noise=%d "
+        "optic_age_ms=%s clock_held=%llu errors=%llu profile=SYNTHETIC-TEST",
+        oc_fusion_state_name(st.state), oc_fusion_result(&h->fus)->attempt, st.not_ready == 0, nr,
+        oc_position_state_name(st.position.state), st.position.n, st.position.median_mm,
+        st.position.spread_mm, pq, st.optic.baseline, st.optic.contrast, st.optic.noise, age,
+        (unsigned long long)h->fus_clock_held, (unsigned long long)h->fus_errors);
+}
+
+/* FUSION on every observed state change (from the loop, so intermediate states
+ * reached inside one dispatch may be skipped); one CRITICAL FUSRESULT per
+ * terminal attempt. The result is a position-validated candidate COUNT PATTERN
+ * from a SYNTHETIC test profile: never a controller code or a diagnosis. */
+static void fusion_report(struct hub_run *h)
+{
+    if (!h->fus_on)
+        return;
+    const struct oc_fusion_result *r = oc_fusion_result(&h->fus);
+    if (r->state != h->fus_seen_state) {
+        h->fus_seen_state = r->state;
+        (void)oc_runlog_line(&h->log, "FUSION attempt=%u state=%s reason=%s detail=%s",
+                             r->attempt, oc_fusion_state_name(r->state),
+                             oc_fusion_reason_name(r->reason), fus_detail_name(r->reason, r->detail));
+    }
+    const bool terminal = r->state == OC_FUS_ACCEPTED || r->state == OC_FUS_REJECTED ||
+                          r->state == OC_FUS_CANCELLED;
+    if (!terminal || h->fus_reported)
+        return;
+    h->fus_reported = true;
+    char pat[64] = "-";
+    if (r->state == OC_FUS_ACCEPTED) {
+        size_t len = 0;
+        for (uint8_t g = 0; g < r->flash.pattern.n_groups && g < OC_FLASH_MAX_GROUPS; g++) {
+            int w = snprintf(pat + len, sizeof pat - len, "%s%u", g ? "," : "", r->flash.pattern.groups[g]);
+            if (w < 0 || (size_t)w >= sizeof pat - len)
+                break;
+            len += (size_t)w;
+        }
+    }
+    char tc[24], ta[24], tv[24], tcl[24], td[24];
+    const uint64_t b = r->t_request_ns;
+    ms_rel(tc, sizeof tc, r->t_capture_ns, b);
+    ms_rel(ta, sizeof ta, r->t_anchor_ns, b);
+    ms_rel(tv, sizeof tv, r->t_candidate_ns, b);
+    ms_rel(tcl, sizeof tcl, r->t_close_ns, b);
+    ms_rel(td, sizeof td, r->t_decided_ns, b);
+    int frc = oc_runlog_critical(
+        &h->log, OC_HUB_ROLE_CRITICAL_MS,
+         "FUSRESULT attempt=%u verdict=%s reason=%s detail=%s origin=%s profile=SYNTHETIC-TEST "
+         "diagnosis=NONE pattern=%s capture_ms=%s anchor_ms=%s candidate_ms=%s close_ms=%s "
+         "decided_ms=%s covering=%u max_spacing_ms=%llu mm_min=%d mm_max=%d pos=%s flash_verdict=%u "
+         "flash_reason=%s cycles_agreed=%u pulses=%u light_inst=%u dist_inst=%u",
+         r->attempt, oc_fusion_state_name(r->state), oc_fusion_reason_name(r->reason),
+         fus_detail_name(r->reason, r->detail), oc_role_origin_name(r->origin), pat, tc, ta, tv, tcl,
+         td, r->dist_covering, (unsigned long long)(r->dist_max_spacing_ns / MS_NS), r->dist_min_mm,
+         r->dist_max_mm, oc_position_state_name(r->position.state), r->flash.verdict,
+         flash_reason_name(r->flash.reason), r->flash.cycles_agreed, r->flash.pulses_seen,
+         r->light.instance, r->distance.instance);
+    if (frc != 0 && h->fus_report_rc == 0)
+        h->fus_report_rc = frc;     /* separate from the capture's report status */
+}
+
+/* Test trigger and deadline tick, from the loop with a fresh clock reading. */
+static void fusion_service(struct hub_run *h, struct oc_clock *clk)
+{
+    if (!h->fus_on)
+        return;
+    uint64_t t = 0;
+    if (clk->now_ns(clk->ctx, &t) != 0)
+        t = 0;                                       /* held at the last value */
+    t = fus_time(h, t);
+    if (h->fus_begin_at != 0 && t >= h->fus_begin_at) {
+        h->fus_begin_at = 0;
+        h->fus_reported = false;
+        int rc = oc_fusion_begin(&h->fus, t);
+        (void)oc_runlog_line(&h->log, "EVENT ev=FUSION_BEGIN rc=%d profile=SYNTHETIC-TEST", rc);
+        if (rc != 0)
+            h->fus_errors++;
+    }
+    if (oc_fusion_tick(&h->fus, t) != 0)
+        h->fus_errors++;
+    h->fus_next_tick = t + (uint64_t)FUSION_TICK_MS * MS_NS;
+    fusion_report(h);
+}
+
+/* ---------- supervised mode (S4) ---------- */
+
+static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c5[5])
+{
+    struct oc_hub_stats st;
+    oc_hub_stats(hub, &st);
+    c5[0] = h->acc[OC_SOURCE_LIGHT].cb_samples;
+    c5[1] = h->acc[OC_SOURCE_DISTANCE].cb_samples;
+    c5[2] = h->lost[OC_SOURCE_LIGHT] + h->lost[OC_SOURCE_DISTANCE];
+    c5[3] = st.malformed + st.oversized + st.violations;
+    c5[4] = 0;
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available)
+            c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_ACTIVE : OC_CTL_HUB_DISTANCE_ACTIVE;
+    }
+    if (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0)
+        c5[4] |= OC_CTL_HUB_STORE_FAILED;
+    else if (h->cap != nullptr && h->store_open)
+        c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
+    const uint64_t now = ev_now(h);
+    for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available && h->last_good[s] &&
+            now >= h->good_ns[s] && now - h->good_ns[s] <= OC_HUB_ROLE_VALID_FRESH_NS)
+            c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_VALID : OC_CTL_HUB_DISTANCE_VALID;
+    }
+}
+
+static uint8_t hub_state(struct hub_run *h, const struct oc_hub *hub)
+{
+    const bool store_failed = h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0;
+    return oc_hub_degraded(hub) || store_failed ? OC_CTL_STATE_DEGRADED : OC_CTL_STATE_READY;
+}
+
+static const char *auth_name(uint8_t r)
+{
+    static const char *const N[] = {"?", "APPLIED", "ALREADY", "STALE", "SESSION_MISMATCH", "ERROR",
+                                    "ORIGIN_MISMATCH"};
+    return r < sizeof N / sizeof N[0] ? N[r] : "?";
+}
+
+/* AUTHORIZE -> checks (session, configured origin), then oc_hub_authorize ->
+ * AUTHORIZE_ACK echoing source, instance, session and auth_seq. Runs from the
+ * loop, never from a hub callback. */
+static void on_ctl_msg(void *ctx, const struct oc_ctl_msg *m)
+{
+    struct hub_run *h = ctx;
+    if (m->type != OC_CTL_AUTHORIZE || h->hub == nullptr)
+        return;
+    const struct oc_ctl_authorize *a = &m->u.auth;
+    struct oc_ctl_msg r = {.type = OC_CTL_AUTHORIZE_ACK};
+    r.u.ack = (struct oc_ctl_authorize_ack){.source = a->source, .instance = a->instance,
+                                            .session_id = a->session_id, .auth_seq = a->auth_seq};
+    if (a->session_id != h->session_id) {
+        r.u.ack.result = OC_CTL_AUTH_SESSION_MISMATCH;
+    } else if (a->origin != h->origin) {
+        r.u.ack.result = OC_CTL_AUTH_ORIGIN_MISMATCH;      /* never reconfigures the hub */
+    } else {
+        struct oc_hub_source_status ss;
+        if (oc_hub_source_status(h->hub, a->source, &ss) == 0 && ss.authorized &&
+            ss.authorized_instance == a->instance) {
+            r.u.ack.result = OC_CTL_AUTH_ALREADY;
+        } else {
+            int rc = oc_hub_authorize(h->hub, a->source, a->instance);
+            if (rc == 0) {
+                r.u.ack.result = OC_CTL_AUTH_APPLIED;
+            } else if (rc == -ESTALE) {
+                r.u.ack.result = OC_CTL_AUTH_STALE;
+            } else {
+                r.u.ack.result = OC_CTL_AUTH_ERROR;
+                r.u.ack.err = -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint32_t)-rc : EIO;
+            }
+        }
+    }
+    int src = oc_role_ctl_send(&h->ctl, &r);
+    (void)oc_runlog_line(&h->log, "EVENT ev=AUTHORIZE src=%s inst=%u auth_seq=%u result=%s ack_send=%d",
+                         src_name(a->source), a->instance, a->auth_seq, auth_name(r.u.ack.result), src);
 }
 
 static int timeout_until(uint64_t now, uint64_t deadline)
@@ -390,6 +741,10 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
     uint64_t next_cap_tick = now;
     uint64_t end_ns = o->lifetime_ms != 0 ? now + o->lifetime_ms * MS_NS : 0;
     bool stop = false;
+    if (h->fus_on) {
+        h->fus_begin_at = now + (uint64_t)o->fusion_test_begin_ms * MS_NS;
+        h->fus_next_tick = now;
+    }
 
     while (!stop) {
         if (clk->now_ns(clk->ctx, &now) != 0)
@@ -409,17 +764,23 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
             dl = backoff_until;
         if (h->cap != nullptr && !h->cap_reported && next_cap_tick < dl)
             dl = next_cap_tick;             /* oc_store_tick is due even if no sample arrives */
+        if (oc_role_ctl_next_ns(&h->ctl) < dl)
+            dl = oc_role_ctl_next_ns(&h->ctl);
+        if (h->fus_on && h->fus_next_tick < dl)
+            dl = h->fus_next_tick;          /* oc_fusion deadlines and the test trigger */
         int tmo = dl == UINT64_MAX ? 1000 : timeout_until(now, dl);
 
-        struct pollfd fds[1 + OC_HUB_MAX_POLLFDS];
+        struct pollfd fds[2 + OC_HUB_MAX_POLLFDS];
         fds[0] = (struct pollfd){.fd = sfd, .events = POLLIN};
         size_t n = oc_hub_poll_setup(hub, fds + 1, OC_HUB_MAX_POLLFDS, &tmo);
         if (n == 0)
             return OC_ROLE_EXIT_RUNTIME;
         if (in_backoff)
             fds[1].fd = -1;              /* listener entry: poll ignores it until the backoff ends */
+        /* Control channel last (-1 when unsupervised or finished: poll ignores it). */
+        fds[n + 1] = (struct pollfd){.fd = oc_role_ctl_fd(&h->ctl), .events = POLLIN};
 
-        int prc = poll(fds, (nfds_t)(n + 1), tmo);
+        int prc = poll(fds, (nfds_t)(n + 2), tmo);
         if (prc < 0) {
             if (errno == EINTR)
                 continue;
@@ -476,9 +837,25 @@ static int hub_loop(struct hub_run *h, struct oc_hub *hub, const struct oc_role_
                     return OC_ROLE_EXIT_RUNTIME;
             }
         }
+        fusion_service(h, clk);
+        if (h->fus_report_rc != 0)
+            return OC_ROLE_EXIT_RUNTIME;    /* a CRITICAL FUSRESULT was not delivered */
         if (o->stat_ms != 0 && now >= next_stat) {
             emit_periodic(h, hub);
             next_stat = now + (uint64_t)o->stat_ms * MS_NS;
+        }
+        if (h->ctl.enabled) {
+            if (fds[n + 1].fd >= 0 && fds[n + 1].revents != 0) {
+                enum oc_role_ctl_stop cs = oc_role_ctl_service(&h->ctl, on_ctl_msg, h);
+                if (cs != OC_ROLE_CTL_RUN) {
+                    (void)oc_runlog_line(&h->log, "EVENT ev=CONTROL_STOP reason=%s", oc_role_ctl_stop_name(cs));
+                    return cs == OC_ROLE_CTL_STOP_FATAL ? OC_ROLE_EXIT_RUNTIME : OC_ROLE_EXIT_OK;
+                }
+            }
+            uint64_t c5[5], tnow = now;
+            (void)clk->now_ns(clk->ctx, &tnow);
+            hub_counters(h, hub, c5);
+            oc_role_ctl_tick(&h->ctl, tnow, hub_state(h, hub), c5);
         }
     }
     return OC_ROLE_EXIT_OK;
@@ -511,6 +888,18 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         fprintf(stderr, "openchair: hub: signalfd failed (%d)\n", sfd);
         return OC_ROLE_EXIT_RUNTIME;
     }
+    h.clk = &clk;
+    h.session_id = o->session_id;
+    {
+        uint64_t t0 = 0;
+        (void)clk.now_ns(clk.ctx, &t0);
+        rc = oc_role_ctl_open(&h.ctl, o, t0);
+        if (rc != 0) {
+            fprintf(stderr, "openchair: hub: --supervised but fd 3 is not a control socket (%d)\n", rc);
+            close(sfd);
+            return OC_ROLE_EXIT_CONFIG;
+        }
+    }
 
     struct oc_hub_cfg cfg = {.socket_path = path,
                              .session_id = o->session_id,
@@ -533,11 +922,13 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         char rc_dir[PATH_MAX], rd_dir[PATH_MAX];
         if (realpath(o->capture_dir, rc_dir) == nullptr || realpath(o->runtime_dir, rd_dir) == nullptr) {
             fprintf(stderr, "openchair: hub: --capture-dir and --runtime-dir must both exist\n");
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return OC_ROLE_EXIT_CONFIG;
         }
         if (oc_role_paths_overlap(rc_dir, rd_dir)) {
             fprintf(stderr, "openchair: hub: capture dir %s overlaps runtime dir %s\n", rc_dir, rd_dir);
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return OC_ROLE_EXIT_CONFIG;
         }
@@ -553,10 +944,12 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         rc = oc_capture_new(&ccfg, &h.cap, &srep);
         if (h.cap == nullptr) {
             fprintf(stderr, "openchair: hub: capture setup failed (%d)\n", rc);
+            oc_role_ctl_close(&h.ctl);
             close(sfd);
             return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
         }
         emit_store_recover(&h, rc_dir, &srep, rc);      /* STORE_RECOVER or STORE_OPEN_FAILED */
+        h.store_open = rc == 0;
         if (o->test_fsize_limit != 0 && rc == 0) {
             /* Testing control: real EFBIG from the kernel. SIGXFSZ must not kill the hub. */
             struct sigaction ign = {.sa_handler = SIG_IGN};
@@ -573,10 +966,39 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         }
     }
 
+    if (code == OC_ROLE_EXIT_OK && o->fusion_test_begin_ms != 0) {
+        /* Defence in depth: the parser already refuses this outside --input sim. */
+        struct oc_fusion_cfg fc;
+        oc_fusion_cfg_default(&fc);
+        fc.flash.prof = FUSION_TEST_PROFILE;
+        fc.required_origin = OC_ORIGIN_SIMULATED;
+        rc = h.origin == OC_ORIGIN_SIMULATED && !o->supervised ? oc_fusion_init(&h.fus, &fc) : -EINVAL;
+        if (rc != 0) {
+            fprintf(stderr, "openchair: hub: fusion test setup refused (%d): SIMULATED and "
+                            "--unsupervised-test only\n", rc);
+            oc_role_ctl_close(&h.ctl);
+            oc_capture_free(h.cap);
+            close(sfd);
+            return OC_ROLE_EXIT_CONFIG;
+        }
+        h.fus_on = true;
+        h.fus_seen_state = OC_FUS_IDLE;
+    }
+
     static struct oc_hub hub;            /* large; zero-initialized, one per process */
+    if (o->supervised) {
+        /* Authorization arrives only as AUTHORIZE over fd 3. */
+        cfg.initial[OC_SOURCE_LIGHT].authorized = false;
+        cfg.initial[OC_SOURCE_DISTANCE].authorized = false;
+    }
     rc = oc_hub_init(&hub, &cfg);
+    h.hub = &hub;
     if (rc != 0) {
         fprintf(stderr, "openchair: hub: oc_hub_init failed (%d)\n", rc);
+        (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0,
+                                rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME,
+                                -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)-rc : 0);
+        oc_role_ctl_close(&h.ctl);
         oc_capture_free(h.cap);
         close(sfd);
         return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
@@ -598,11 +1020,20 @@ int oc_role_hub_run(const struct oc_role_opts *o)
             snprintf(li, sizeof li, "%u", o->light_instance);
         if (o->have_distance_instance)
             snprintf(di, sizeof di, "%u", o->distance_instance);
-        rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
-                                "READY role=hub origin=%s pid=%d socket=%s "
-                                "authz=TEST-CONFIG-NOT-SUPERVISOR session=%llx light_inst=%s "
-                                "dist_inst=%s",
-                                h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id, li, di);
+        if (o->supervised)
+            rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                    "READY role=hub origin=%s pid=%d socket=%s authz=SUPERVISOR "
+                                    "session=%llx inst=%u",
+                                    h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id,
+                                    o->instance);
+        else
+            rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                    "READY role=hub origin=%s pid=%d socket=%s "
+                                    "authz=TEST-CONFIG-NOT-SUPERVISOR session=%llx light_inst=%s "
+                                    "dist_inst=%s",
+                                    h.origin_name, (int)getpid(), path, (unsigned long long)o->session_id, li, di);
+        if (rc == 0)
+            (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_READY, 0, 0, 0);
         if (rc != 0) {
             fprintf(stderr, "openchair: hub: READY not delivered (%d)\n", rc);
             code = OC_ROLE_EXIT_RUNTIME;
@@ -612,6 +1043,12 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         code = hub_loop(&h, &hub, o, sfd, &clk);
 
     finish_and_report(&h);                /* no-op unless a capture exists and was not yet reported */
+    fusion_report(&h);                    /* a terminal fusion result reached in the last dispatch */
+    if (h.fus_report_rc != 0) {
+        fprintf(stderr, "openchair: hub: FUSRESULT not delivered (%d)\n", h.fus_report_rc);
+        if (code == OC_ROLE_EXIT_OK)
+            code = OC_ROLE_EXIT_RUNTIME;
+    }
     if (h.cap_report_rc != 0) {
         fprintf(stderr, "openchair: hub: capture report not delivered (%d)\n", h.cap_report_rc);
         if (code == OC_ROLE_EXIT_OK)
@@ -629,6 +1066,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
                 code = OC_ROLE_EXIT_RUNTIME;
         }
     }
+    emit_fusion_status(&h);
     fmt_hub_stat(&h, &hub, "FINAL");
     oc_hub_shutdown(&hub);
     rc = oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
@@ -639,6 +1077,14 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         if (code == OC_ROLE_EXIT_OK)
             code = OC_ROLE_EXIT_RUNTIME;
     }
+    if (h.ctl.enabled) {
+        uint64_t c5[5] = {0};
+        hub_counters(&h, &hub, c5);
+        oc_role_ctl_heartbeat_now(&h.ctl, ev_now(&h), OC_CTL_STATE_STOPPING, c5);
+        if (code != OC_ROLE_EXIT_OK)
+            (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0, (uint64_t)code, 0);
+    }
+    oc_role_ctl_close(&h.ctl);
     close(sfd);
     oc_capture_free(h.cap);
     oc_runlog_restore(&h.log);

@@ -82,6 +82,10 @@ struct child {
     char cap_src[3][LINE_CAP];
     char cap_rb[2][LINE_CAP];          /* [0] pass=sync, [1] pass=reopen */
     char cap_lat[4][LINE_CAP];         /* callback, append, tick, sync */
+    /* S6.2 fusion lines (hub, --fusion-test-begin-ms): latest of each kind */
+    char fus_line[LINE_CAP], fus_stat[LINE_CAP], fus_result[LINE_CAP];
+    unsigned fus_stat_n;
+    unsigned fus_states;               /* bit (1 << state) for every FUSION state= seen */
     char recent[RECENT_N][LINE_CAP];
     unsigned recent_n;
 };
@@ -214,6 +218,18 @@ static void store_line(struct child *c, const char *line)
                 : kv_eq(line, "what", "tick") ? 2 : kv_eq(line, "what", "sync") ? 3 : -1;
         if (k >= 0)
             copy_line(c->cap_lat[k], line);
+    } else if (strncmp(line, "FUSION ", 7) == 0) {
+        static const char *const st[] = {"?", "IDLE", "ARMING", "CAPTURING", "CLOSING",
+                                         "ACCEPTED", "REJECTED", "CANCELLED"};
+        copy_line(c->fus_line, line);
+        for (unsigned k = 1; k < sizeof st / sizeof st[0]; k++)
+            if (kv_eq(line, "state", st[k]))
+                c->fus_states |= 1u << k;
+    } else if (strncmp(line, "FUSSTAT ", 8) == 0) {
+        copy_line(c->fus_stat, line);
+        c->fus_stat_n++;
+    } else if (strncmp(line, "FUSRESULT ", 10) == 0) {
+        copy_line(c->fus_result, line);
     } else if (strncmp(line, "SRC ", 4) == 0) {
         int idx = kv_eq(line, "src", "light") ? SRC_LIGHT
                   : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;

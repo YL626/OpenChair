@@ -1,0 +1,1 @@
+./build/plain/openchair --role supervisor --input sim --runtime-dir /home/rauld/projects/OpenChair/build/ev5c-rt --log-dir /home/rauld/projects/OpenChair/YL626/evidence/s4-5c-storage-recovery/log --capture-dir /home/rauld/projects/OpenChair/YL626/evidence/s4-5c-storage-recovery/cap --capture-ms 1000 --heartbeat-ms 200 --restart-backoff-ms 200 --lifetime-ms 9000

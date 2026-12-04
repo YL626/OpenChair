@@ -1,0 +1,6 @@
+MUTANT no_drift_check: exit=1 failing_groups=== test_slow_drift 
+MUTANT no_pre_request_discard: exit=1 failing_groups=== test_anchor_after_request 
+MUTANT accept_without_closeout: exit=1 failing_groups=== test_accept_distance_after == test_distance_silence == test_late_bad_sample_in_closing == test_source_events 
+MUTANT no_domain_guard: exit=1 failing_groups=== test_out_of_domain 
+MUTANT silence_without_arrival_margin: exit=1 failing_groups=== test_coverage_spacing_boundary == test_distance_silence == test_stale_backlog 
+MUTANT no_future_check: exit=1 failing_groups=== test_future_timestamps 

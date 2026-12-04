@@ -38,6 +38,13 @@
  * --unsupervised-test, --hello-timeout-ms, --capture-segment-bytes,
  * --capture-trace-segments.
  *
+ * S6.2 fusion testing (all --input sim only, rejected with --input live):
+ * --sim-flash-pattern (light), --sim-move-after-ms N (distance) and, on an
+ * unsupervised hub, --fusion-test-begin-ms N, which runs one position-gated
+ * capture attempt (oc_fusion) with a SYNTHETIC test timing profile. Its
+ * results are labelled profile=SYNTHETIC-TEST diagnosis=NONE and can never be
+ * a LIVE diagnosis.
+ *
  * Capture mode (hub only, --capture-dir): see oc_capture.h. The capture
  * directory holds persistent evidence and must be separate from the runtime
  * (socket) directory, which test code deletes. */
@@ -73,6 +80,8 @@ struct oc_role_opts {
     bool simulate;                   /* input == SIM (kept for existing callers) */
     const char *i2c_dev;             /* readers, LIVE only; OC_I2C_DEV_DEFAULT if not given */
     bool unsupervised_test;          /* hub: acknowledges test-only authorization */
+    bool supervised;                 /* S4: control channel on fd 3 (oc_role_ctl.h) */
+    uint32_t heartbeat_ms;           /* supervised: heartbeat period, 0 = default (1000) */
     bool drop_conn_on_sigusr1;       /* readers: testing control */
     const char *runtime_dir;         /* points into argv; absolute */
     uint64_t session_id;             /* nonzero */
@@ -95,6 +104,11 @@ struct oc_role_opts {
     size_t capture_segment_bytes;    /* testing: trace segment size, 0 = default */
     uint32_t capture_trace_segments; /* testing: trace ring length, 0 = default */
     uint64_t test_fsize_limit;       /* testing: RLIMIT_FSIZE in bytes after the store opens; 0 = off */
+    /* S6.2 testing controls (--input sim only; SYNTHETIC, never diagnostic) */
+    bool sim_flash_pattern;          /* light: oc_sim_flash_reading instead of the triangle wave */
+    uint32_t sim_move_after_ms;      /* distance: 0 = off, else oc_sim_moving_reading after N ms */
+    uint32_t fusion_test_begin_ms;   /* hub: 0 = fusion off, else one oc_fusion attempt N ms
+                                      * after READY with the SYNTHETIC test flash profile */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

@@ -1,0 +1,5 @@
+Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind-3.26.0
+2026-12-02T07:00:19Z
+base commit: 91886e55c4b09e2babcb0a0bf024136d1e1d1e04 (+ uncommitted S5.2 working tree)
