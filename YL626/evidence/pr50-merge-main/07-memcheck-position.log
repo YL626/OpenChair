@@ -1,0 +1,25 @@
+valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./build/plain/test_position
+== test_init_validation
+== test_push_rejects_invalid
+== test_push_rejects_out_of_domain
+== test_extreme_values_never_stable
+== test_rejection_breaks_stable_window
+== test_settling_then_stable
+== test_window_slides
+== test_moving
+== test_out_of_range
+== test_median
+== test_range_errors
+== test_bus_failures_unavailable
+== test_freshness
+== test_discontinuities_reset_window
+== test_seq_wrap
+== test_origin
+== test_reset
+== test_state_names
+test_position: all passed [SIMULATED]
+
+real	0m0.381s
+user	0m0.331s
+sys	0m0.032s
+exit=0

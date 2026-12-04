@@ -73,6 +73,8 @@ struct oc_role_opts {
     bool simulate;                   /* input == SIM (kept for existing callers) */
     const char *i2c_dev;             /* readers, LIVE only; OC_I2C_DEV_DEFAULT if not given */
     bool unsupervised_test;          /* hub: acknowledges test-only authorization */
+    bool supervised;                 /* S4: control channel on fd 3 (oc_role_ctl.h) */
+    uint32_t heartbeat_ms;           /* supervised: heartbeat period, 0 = default (1000) */
     bool drop_conn_on_sigusr1;       /* readers: testing control */
     const char *runtime_dir;         /* points into argv; absolute */
     uint64_t session_id;             /* nonzero */

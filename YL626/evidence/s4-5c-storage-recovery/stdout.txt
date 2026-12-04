@@ -1,0 +1,58 @@
+STORE_RECOVER dir=/home/rauld/projects/OpenChair/YL626/evidence/s4-5c-storage-recovery/cap trace_kept=0 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=0 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=SIMULATED pid=118635 socket=/home/rauld/projects/OpenChair/build/ev5c-rt/hub.sock authz=SUPERVISOR session=14ae333d20985277 inst=3
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT ev=AUTHORIZE src=light inst=1 auth_seq=1 result=APPLIED ack_send=0
+EVENT ev=AUTHORIZE src=distance inst=2 auth_seq=2 result=APPLIED ack_send=0
+EVENT ev=SOURCE_UP src=light inst=1 gen=1 reconnect=0 reset=0
+EVENT role=light origin=SIMULATED inst=1 ev=connected
+READY role=light origin=SIMULATED pid=118636 inst=1 session=14ae333d20985277
+EVENT ev=SOURCE_UP src=distance inst=2 gen=1 reconnect=0 reset=0
+EVENT role=distance origin=SIMULATED inst=2 ev=connected
+EVENT ev=DEGRADED_CHANGED degraded=0
+READY role=distance origin=SIMULATED pid=118637 inst=2 session=14ae333d20985277
+STARTUP_COMPLETE role=supervisor pid=118634 session=14ae333d20985277 origin=SIMULATED hub_inst=3 light_inst=1 distance_inst=2 hub_pid=118635 light_pid=118636 distance_pid=118637
+CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=1000 have_seq=1 first_store_seq=0 last_store_seq=69 appended=70 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=70 uncertain=0 durable_seq=69 finish_ms=3
+CAPSRC src=light pre=2 accepted=50 ok=50 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=2 last_seq=51 last_store_seq=69 rb0=50 rb1=50
+CAPSRC src=distance pre=0 accepted=20 ok=20 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=2 first_seq=0 last_seq=19 last_store_seq=67 rb0=20 rb1=20
+CAPRB pass=sync done=1 rc=0 records=70 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=69 l_samples=50 l_prov=1 d_samples=20 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=70 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=69 l_samples=50 l_prov=1 d_samples=20 d_prov=1
+CAPSTORE open_kept=0 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=0 reopen_kept=70 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=70
+CAPLAT what=callback n=73 max_us=2 total_us=123 gt1ms=0 gt10ms=0 gt100ms=0
+CAPLAT what=append n=70 max_us=1 total_us=58 gt1ms=0 gt10ms=0 gt100ms=0
+CAPLAT what=tick n=22 max_us=2882 total_us=4540 gt1ms=2 gt10ms=0 gt100ms=0
+CAPLAT what=sync n=1 max_us=0 total_us=0 gt1ms=0 gt10ms=0 gt100ms=0
+EVENT role=distance origin=SIMULATED inst=2 ev=disconnected hub_eof
+EVENT role=light origin=SIMULATED inst=1 ev=disconnected hub_eof
+STORE_RECOVER dir=/home/rauld/projects/OpenChair/YL626/evidence/s4-5c-storage-recovery/cap trace_kept=70 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=70 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=SIMULATED pid=118661 socket=/home/rauld/projects/OpenChair/build/ev5c-rt/hub.sock authz=SUPERVISOR session=14ae333d20985277 inst=4
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT ev=AUTHORIZE src=light inst=1 auth_seq=3 result=APPLIED ack_send=0
+EVENT ev=AUTHORIZE src=distance inst=2 auth_seq=4 result=APPLIED ack_send=0
+EVENT ev=SOURCE_UP src=distance inst=2 gen=1 reconnect=0 reset=0
+EVENT role=distance origin=SIMULATED inst=2 ev=connected
+EVENT ev=SOURCE_UP src=light inst=1 gen=1 reconnect=0 reset=0
+EVENT role=light origin=SIMULATED inst=1 ev=connected
+EVENT ev=DEGRADED_CHANGED degraded=0
+CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=1000 have_seq=1 first_store_seq=70 last_store_seq=139 appended=70 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=70 uncertain=0 durable_seq=139 finish_ms=5
+CAPSRC src=light pre=1 accepted=50 ok=50 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=190 last_seq=239 last_store_seq=139 rb0=50 rb1=50
+CAPSRC src=distance pre=0 accepted=20 ok=20 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=2 first_seq=75 last_seq=94 last_store_seq=136 rb0=20 rb1=20
+CAPRB pass=sync done=1 rc=0 records=70 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=70 last_seen=139 l_samples=50 l_prov=1 d_samples=20 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=70 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=70 last_seen=139 l_samples=50 l_prov=1 d_samples=20 d_prov=1
+CAPSTORE open_kept=70 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=70 reopen_kept=140 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=140
+CAPLAT what=callback n=72 max_us=3 total_us=126 gt1ms=0 gt10ms=0 gt100ms=0
+CAPLAT what=append n=70 max_us=2 total_us=60 gt1ms=0 gt10ms=0 gt100ms=0
+CAPLAT what=tick n=23 max_us=3101 total_us=6021 gt1ms=2 gt10ms=0 gt100ms=0
+CAPLAT what=sync n=1 max_us=1219 total_us=1219 gt1ms=1 gt10ms=0 gt100ms=0
+EVENT role=light origin=SIMULATED inst=1 ev=control_stop CONTROL_EOF
+SUMMARY role=light origin=SIMULATED inst=1 up=0 attempted=449 sent=434 unsent_disc=15 bp_drop=0 send_fail=0 overruns=0 connect_attempts=3 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=449 log_dropped=0 exit=0
+EVENT ev=SOURCE_DOWN src=light inst=1 gen=1 reason=BYE
+EVENT ev=DEGRADED_CHANGED degraded=1
+EVENT role=distance origin=SIMULATED inst=2 ev=control_stop CONTROL_EOF
+SUMMARY role=distance origin=SIMULATED inst=2 up=0 attempted=179 sent=173 unsent_disc=6 bp_drop=0 send_fail=0 overruns=0 connect_attempts=3 connects=2 disconnects=1 rejects=0 non_ok=0 next_seq=179 log_dropped=0 exit=0
+EVENT ev=SOURCE_DOWN src=distance inst=2 gen=1 reason=BYE
+EVENT ev=CONTROL_STOP reason=CONTROL_EOF
+SRC src=light state=DISCONNECTED avail=0 authorized=1 inst=1 gen=1 accepted=260 lost=0 unobs=189 dup=0 regr=0 ts_back=0 last_seq=448 st_ok=260 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=260 check_fail=0 origin_bad=0
+SRC src=distance state=DISCONNECTED avail=0 authorized=1 inst=2 gen=1 accepted=104 lost=0 unobs=75 dup=0 regr=0 ts_back=0 last_seq=178 st_ok=104 st_other=0 ident_mismatch=0 conns=1 reconn=0 resets=0 cb_samples=104 check_fail=0 origin_bad=0
+FINAL role=hub origin=SIMULATED degraded=1 iter=422 accept_errors=0 backoffs=0 conns_accepted=2 shed=0 hello_timeouts=0 datagrams=368 malformed=0 abusive_closes=0 log_dropped=0
+SUMMARY role=hub origin=SIMULATED exit=0 log_dropped=0
+SUMMARY role=supervisor exit=0 degraded=1 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 log_file_lines=86 log_suppressed=0 log_lost=0 restarts_hub=1 restarts_light=0 restarts_distance=0
