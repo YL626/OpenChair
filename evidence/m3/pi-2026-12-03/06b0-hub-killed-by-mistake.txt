@@ -1,0 +1,20 @@
+mode=live session=86c092361e1063f2 capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-124943/
+pids: hub=2104 light=2110 distance=2111  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+./m3_demo.sh: line 124:  2104 Killed                  "$B" --role hub --input "$MODE" --unsupervised-test --runtime-dir "$RUN" --session-id "$SESSION" --light-instance 1 --distance-instance 1 --capture-dir "$CAP" --capture-ms "$CAPTURE_MS" --lifetime-ms "$LIFE" > "$LOG/hub.out" 2> "$LOG/hub.err"
+--- exit: hub=137 light=timeout distance=0
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=9302 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=9302 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=2104 socket=/tmp/tmp.lpISd4o2p1/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=86c092361e1063f2 light_inst=1 dist_inst=1
+SUMMARY role=distance origin=LIVE inst=1 up=0 attempted=239 sent=108 unsent_disc=131 bp_drop=0 send_fail=0 overruns=0 connect_attempts=13 connects=1 disconnects
+--- m3-live-2026-12-03-124943/RESULT
+end=2026-12-03T12:50:19-07:00
+hub_rc=137 light_rc=timeout distance_rc=0
+reason: hub exit status 137 (see m3-live-2026-12-03-124943/hub.err)
+reason: light reader exit status timeout (see m3-live-2026-12-03-124943/light.err)
+reason: expected exactly one CAPRESULT line, found 0
+reason: light reader printed no SUMMARY
+RESULT FAIL exit=1
+raw logs kept in m3-live-2026-12-03-124943/
+exit=1
+exit=0
+exit=0

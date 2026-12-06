@@ -1,0 +1,6 @@
+start=2026-12-03T12:49:43-07:00
+mode=live want_origin=LIVE session=86c092361e1063f2
+capture_ms=30000 lifetime_ms=38000 capture_dir=/home/openchair/openchair-capture
+commit=3a80f9ab1af65cd3c0dec3a26b9c60f0fdd66d10
+dirty_files=6
+host=Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64 GNU/Linux

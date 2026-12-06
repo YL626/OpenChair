@@ -1,0 +1,100 @@
+[   11.566454] rpi-gpiomem 3f200000.gpiomem: initialised 1 regions as /dev/gpiomem
+[   11.798539] snd_bcm2835: module is from the staging directory, the quality is unknown, you have been warned.
+[   11.814349] bcm2835-audio bcm2835-audio: card created with 8 channels
+[   11.827622] mc: Linux media interface: v0.10
+[   11.922254] Bluetooth: Core ver 2.22
+[   11.922892] NET: Registered PF_BLUETOOTH protocol family
+[   11.922911] Bluetooth: HCI device and connection manager initialized
+[   11.922939] Bluetooth: HCI socket layer initialized
+[   11.922951] Bluetooth: L2CAP socket layer initialized
+[   11.923051] Bluetooth: SCO socket layer initialized
+[   11.941756] videodev: Linux video capture interface: v2.00
+[   11.971926] Bluetooth: HCI UART driver ver 2.3
+[   11.971961] Bluetooth: HCI UART protocol H4 registered
+[   11.974277] Bluetooth: HCI UART protocol Three-wire (H5) registered
+[   11.976759] hci_uart_bcm serial0-0: supply vbat not found, using dummy regulator
+[   11.978690] Bluetooth: HCI UART protocol Broadcom registered
+[   11.998526] hci_uart_bcm serial0-0: supply vddio not found, using dummy regulator
+[   12.078804] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   12.115779] loop0: detected capacity change from 0 to 1853440
+[   12.141638] Loaded X.509 cert 'benh@debian.org: 577e021cb980e0e820821ba7b54b4961b8b4fadf'
+[   12.142434] Loaded X.509 cert 'romain.perier@gmail.com: 3abbc6ec146e09d1b6016ab9d6cf71dd233f0328'
+[   12.143161] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[   12.143867] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[   12.302300] vc_sm_cma: module is from the staging directory, the quality is unknown, you have been warned.
+[   12.303585] bcm2835_vc_sm_cma_probe: Videocore shared memory driver
+[   12.303619] [vc_sm_connected_init]: start
+[   12.323528] [vc_sm_connected_init]: installed successfully
+[   12.337008] bcm2835_mmal_vchiq: module is from the staging directory, the quality is unknown, you have been warned.
+[   12.362384] Bluetooth: hci0: BCM: chip id 107
+[   12.362707] Bluetooth: hci0: BCM: features 0x2f
+[   12.363902] Bluetooth: hci0: BCM4345C0
+[   12.363934] Bluetooth: hci0: BCM4345C0 (003.001.025) build 0000
+[   12.382156] Bluetooth: hci0: BCM4345C0 'brcm/BCM4345C0.raspberrypi,3-model-b-plus.hcd' Patch
+[   12.392718] bcm2835_v4l2: module is from the staging directory, the quality is unknown, you have been warned.
+[   12.407752] bcm2835_isp: module is from the staging directory, the quality is unknown, you have been warned.
+[   12.414369] brcmfmac: F1 signature read @0x18000000=0x15264345
+[   12.414513] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video13
+[   12.416429] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video14
+[   12.419241] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video15
+[   12.420298] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video16
+[   12.420360] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[   12.420378] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[   12.420387] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[   12.420396] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[   12.424035] bcm2835_codec: module is from the staging directory, the quality is unknown, you have been warned.
+[   12.430285] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video20
+[   12.431779] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video21
+[   12.432828] brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac43455-sdio for chip BCM4345/6
+[   12.433969] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video22
+[   12.434640] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video23
+[   12.434675] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[   12.434691] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[   12.434702] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[   12.434713] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[   12.435031] bcm2835-isp bcm2835-isp: Loaded V4L2 bcm2835-isp
+[   12.435447] usbcore: registered new interface driver brcmfmac
+[   12.446096] bcm2835-codec bcm2835-codec: Device registered as /dev/video10
+[   12.446178] bcm2835-codec bcm2835-codec: Loaded V4L2 decode
+[   12.449764] zram: setup backing device /dev/disk/by-backingfile/var-swap
+[   12.455757] zram0: detected capacity change from 0 to 1853440
+[   12.474282] bcm2835-codec bcm2835-codec: Device registered as /dev/video11
+[   12.474341] bcm2835-codec bcm2835-codec: Loaded V4L2 encode
+[   12.482002] bcm2835-codec bcm2835-codec: Device registered as /dev/video12
+[   12.482088] bcm2835-codec bcm2835-codec: Loaded V4L2 isp
+[   12.489839] bcm2835-codec bcm2835-codec: Device registered as /dev/video18
+[   12.489915] bcm2835-codec bcm2835-codec: Loaded V4L2 image_fx
+[   12.497779] bcm2835-codec bcm2835-codec: Device registered as /dev/video31
+[   12.497859] bcm2835-codec bcm2835-codec: Loaded V4L2 encode_image
+[   12.756941] Console: switching to colour dummy device 80x25
+[   12.768843] brcmfmac: brcmf_c_process_txcap_blob: no txcap_blob available (err=-2)
+[   12.769522] brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4345/6 wl0: Aug 29 2023 01:47:08 version 7.45.265 (28bca26 CY) FWID 01-b677b91b
+[   12.779312] vc4-drm soc:gpu: bound 3f400000.hvs (ops vc4_hvs_ops [vc4])
+[   12.793763] Registered IR keymap rc-cec
+[   12.794003] rc rc0: vc4-hdmi as /devices/platform/soc/3f902000.hdmi/rc/rc0
+[   12.794230] input: vc4-hdmi as /devices/platform/soc/3f902000.hdmi/rc/rc0/input7
+[   12.822694] input: vc4-hdmi HDMI Jack as /devices/platform/soc/3f902000.hdmi/sound/card1/input8
+[   12.827979] vc4-drm soc:gpu: bound 3f902000.hdmi (ops vc4_hdmi_ops [vc4])
+[   12.828560] vc4-drm soc:gpu: bound 3f004000.txp (ops vc4_txp_ops [vc4])
+[   12.828949] vc4-drm soc:gpu: bound 3f206000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.829313] vc4-drm soc:gpu: bound 3f207000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.829732] vc4-drm soc:gpu: bound 3f807000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.838328] vc4-drm soc:gpu: bound 3fc00000.v3d (ops vc4_v3d_ops [vc4])
+[   12.849051] [drm] Initialized vc4 0.0.0 for soc:gpu on minor 0
+[   12.937339] Adding 926716k swap on /dev/zram0.  Priority:100 extents:1 across:926716k SS
+[   12.943546] Console: switching to colour frame buffer device 240x67
+[   12.995308] vc4-drm soc:gpu: [drm] fb0: vc4drmfb frame buffer device
+[   13.229227] Bluetooth: hci0: BCM: features 0x2f
+[   13.230756] Bluetooth: hci0: BCM43455 37.4MHz Raspberry Pi 3+-0190
+[   13.230789] Bluetooth: hci0: BCM4345C0 (003.001.025) build 0382
+[   13.231268] Bluetooth: hci0: BCM: Using default device address (43:45:c0:00:1f:ac)
+[   17.915556] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+[   17.915578] Bluetooth: BNEP filters: protocol multicast
+[   17.915598] Bluetooth: BNEP socket layer initialized
+[   17.939966] Bluetooth: MGMT ver 1.23
+[   17.959171] NET: Registered PF_ALG protocol family
+[   18.270159] Bluetooth: RFCOMM TTY layer initialized
+[   18.270208] Bluetooth: RFCOMM socket layer initialized
+[   18.270246] Bluetooth: RFCOMM ver 1.11
+[   33.619172] lan78xx 1-1.1.1:1.0 eth0: configuring for phy/gmii link mode
+[   33.668035] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled

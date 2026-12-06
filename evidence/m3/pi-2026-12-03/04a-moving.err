@@ -1,0 +1,7 @@
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=92 RANGE_ERR=8
+summary: range_err NONE=92 NO_CONVERGE=8
+summary: position NO_TARGET=8 SETTLING=4 MOVING=41 STABLE=47
+summary: adapter attempts=100 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=100 p50=15681 p95=57647 p99=57707 max=72819
+summary: ok_mm n=92 min=22 max=129 mean=55.3 stddev=27.1

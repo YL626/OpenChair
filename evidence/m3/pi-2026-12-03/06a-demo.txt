@@ -1,0 +1,19 @@
+mode=live session=e528c116569e22ad capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-122138/
+pids: hub=1264 light=1270 distance=1271  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+--- exit: hub=0 light=0 distance=0
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=5902 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=5902 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=1264 socket=/tmp/tmp.ebxDTnC62J/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=e528c116569e22ad light_inst=1 dist_inst=1
+CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=30000 have_seq=1 first_store_seq=5902 last_store_seq=7601 appended=1700 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_do
+CAPSRC src=light pre=10 accepted=1500 ok=1500 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=10 last_seq=1509 last_store_seq=7601 rb0=1500 rb1=1500
+CAPSRC src=distance pre=0 accepted=200 ok=200 fail=0 not_stored=0 post=0 non_ok=200 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=0 last_seq=199 last_store_seq=7595 rb0=200 rb1=200
+CAPRB pass=sync done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=5902 last_seen=7601 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=1700 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=5902 last_seen=7601 l_samples=1500 l_prov=1 d_samples=200 d_prov=1
+SUMMARY role=light origin=LIVE inst=1 up=0 attempted=1799 sent=1799 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 r
+SUMMARY role=distance origin=LIVE inst=1 up=0 attempted=239 sent=239 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 
+--- m3-live-2026-12-03-122138/RESULT
+end=2026-12-03T12:22:16-07:00
+hub_rc=0 light_rc=0 distance_rc=0
+RESULT PASS exit=0
+raw logs kept in m3-live-2026-12-03-122138/
+exit=0
