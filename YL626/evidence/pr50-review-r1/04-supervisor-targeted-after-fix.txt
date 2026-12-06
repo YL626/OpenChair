@@ -1,0 +1,26 @@
+e_capture_end_clears_store_ok exit=0
+e_orderly_shutdown exit=0
+e_hub_storage_recovers exit=0
+e_reconcile_dropped_pipeline_sensor_storage exit=0
+e_reconcile_dropped_store_fail exit=0
+e_supervised_pipeline exit=0
+===== sup-e_capture_end_clears_store_ok.txt
+== e_capture_end_clears_store_ok
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+===== sup-e_hub_storage_recovers.txt
+== e_hub_storage_recovers
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+===== sup-e_orderly_shutdown.txt
+== e_orderly_shutdown
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+===== sup-e_reconcile_dropped_pipeline_sensor_storage.txt
+== e_reconcile_dropped_pipeline_sensor_storage
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+===== sup-e_reconcile_dropped_store_fail.txt
+== e_reconcile_dropped_store_fail
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+===== sup-e_supervised_pipeline.txt
+== e_supervised_pipeline
+  supervisor CPU over 3 s idle: 0 ticks; fds while running: 11
+  teardown took 51 ms
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]

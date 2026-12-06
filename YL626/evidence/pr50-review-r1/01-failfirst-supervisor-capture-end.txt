@@ -1,0 +1,77 @@
+== e_capture_end_clears_store_ok
+FAIL tests/test_supervisor.c:1191: wait for flog_has(&r, "ev=RECONCILED comp=hub", "fact=storage value=unknown reason=hub_status_bits")
+FAIL tests/test_supervisor.c:1195: ok >= 0 && unk > ok
+---- fallback.log (/tmp/oc-sup-F8L7Yg/run1)
+OCFL1 seq=0 mono=401.865004478 wall=1796599287.621 sess=47235a6f758b7f7b ev=LOG_OPEN comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=reason=start file=fallback.log file_fail=0 stderr_lines=0 suppressed_total=0 rotations=0 reopens=0
+OCFL1 seq=1 mono=401.865023985 wall=1796599287.621 sess=47235a6f758b7f7b ev=SUPERVISOR_START comp=supervisor inst=- pid=4002 kind=SYSTEM origin=SIMULATED inj=0 msg=input=sim exe=/home/rauld/projects/OpenChair/build/plain/openchair runtime_dir=/tmp/oc-sup-F8L7Yg/run1/rt heartbeat_ms=200
+OCFL1 seq=2 mono=401.865026991 wall=1796599287.621 sess=47235a6f758b7f7b ev=INSTANCES comp=supervisor inst=- pid=4002 kind=SYSTEM origin=NONE inj=0 msg=light=1 distance=2 hub=3
+OCFL1 seq=3 mono=401.865437946 wall=1796599287.621 sess=47235a6f758b7f7b ev=SPAWN comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=role=hub exec=ok (spawn success is not readiness)
+OCFL1 seq=4 mono=401.865444528 wall=1796599287.621 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=from=IDLE to=BACKOFF reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=5 mono=401.865447223 wall=1796599287.621 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=from=BACKOFF to=STARTING reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=6 mono=401.866046581 wall=1796599287.622 sess=47235a6f758b7f7b ev=STORE_RECOVER comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=records_kept=0 segments=0 torn_bytes=0
+OCFL1 seq=7 mono=401.866138716 wall=1796599287.622 sess=47235a6f758b7f7b ev=CHILD_EVENT_READY comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=the child reports it can do its job
+OCFL1 seq=8 mono=401.866147623 wall=1796599287.622 sess=47235a6f758b7f7b ev=CHILD_READY comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=process readiness: heartbeat state=READY hb_seq=0
+OCFL1 seq=9 mono=401.866151080 wall=1796599287.622 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=from=STARTING to=READY reason=READY counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=10 mono=401.866177560 wall=1796599287.622 sess=47235a6f758b7f7b ev=AUTHORIZE comp=light inst=1 pid=- kind=SYSTEM origin=NONE inj=0 msg=auth_seq=1 send=0
+OCFL1 seq=11 mono=401.866185686 wall=1796599287.622 sess=47235a6f758b7f7b ev=AUTHORIZE comp=distance inst=2 pid=- kind=SYSTEM origin=NONE inj=0 msg=auth_seq=2 send=0
+OCFL1 seq=12 mono=401.866233256 wall=1796599287.622 sess=47235a6f758b7f7b ev=AUTH_ACK comp=light inst=1 pid=- kind=SYSTEM origin=NONE inj=0 msg=auth_seq=1 result=APPLIED
+OCFL1 seq=13 mono=401.866239969 wall=1796599287.622 sess=47235a6f758b7f7b ev=AUTH_ACK comp=distance inst=2 pid=- kind=SYSTEM origin=NONE inj=0 msg=auth_seq=2 result=APPLIED
+OCFL1 seq=14 mono=401.866656570 wall=1796599287.623 sess=47235a6f758b7f7b ev=SPAWN comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=role=light exec=ok (spawn success is not readiness)
+OCFL1 seq=15 mono=401.866662411 wall=1796599287.623 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=from=IDLE to=BACKOFF reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=16 mono=401.866665437 wall=1796599287.623 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=from=BACKOFF to=STARTING reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=17 mono=401.867060618 wall=1796599287.623 sess=47235a6f758b7f7b ev=SPAWN comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=role=distance exec=ok (spawn success is not readiness)
+OCFL1 seq=18 mono=401.867073142 wall=1796599287.623 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=from=IDLE to=BACKOFF reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=19 mono=401.867079264 wall=1796599287.623 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=from=BACKOFF to=STARTING reason=STARTED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=20 mono=401.867096536 wall=1796599287.623 sess=47235a6f758b7f7b ev=SOURCE_UP comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=hub accepted HELLO
+OCFL1 seq=21 mono=401.867102758 wall=1796599287.623 sess=47235a6f758b7f7b ev=CHILD_EVENT_READY comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=the child reports it can do its job
+OCFL1 seq=22 mono=401.867107417 wall=1796599287.623 sess=47235a6f758b7f7b ev=CHILD_READY comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=process readiness: heartbeat state=READY hb_seq=0
+OCFL1 seq=23 mono=401.867110242 wall=1796599287.623 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=from=STARTING to=READY reason=READY counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=24 mono=401.867583045 wall=1796599287.623 sess=47235a6f758b7f7b ev=SOURCE_UP comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=hub accepted HELLO
+OCFL1 seq=25 mono=401.867592593 wall=1796599287.624 sess=47235a6f758b7f7b ev=CHILD_EVENT_READY comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=the child reports it can do its job
+OCFL1 seq=26 mono=401.867598184 wall=1796599287.624 sess=47235a6f758b7f7b ev=CHILD_READY comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=process readiness: heartbeat state=READY hb_seq=0
+OCFL1 seq=27 mono=401.867601250 wall=1796599287.624 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=from=STARTING to=READY reason=READY counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=28 mono=401.887251183 wall=1796599287.643 sess=47235a6f758b7f7b ev=PIPELINE_UP comp=light inst=1 pid=4004 kind=SYSTEM origin=SIMULATED inj=0 msg=data-pipeline recovery: first sample at the hub status=1
+OCFL1 seq=29 mono=401.887261653 wall=1796599287.643 sess=47235a6f758b7f7b ev=SENSOR_VALID comp=light inst=1 pid=4004 kind=SYSTEM origin=SIMULATED inj=0 msg=sensor recovery: OK sample accepted by the hub
+OCFL1 seq=30 mono=401.917766252 wall=1796599287.674 sess=47235a6f758b7f7b ev=PIPELINE_UP comp=distance inst=2 pid=4005 kind=SYSTEM origin=SIMULATED inj=0 msg=data-pipeline recovery: first sample at the hub status=1
+OCFL1 seq=31 mono=401.917775109 wall=1796599287.674 sess=47235a6f758b7f7b ev=SENSOR_VALID comp=distance inst=2 pid=4005 kind=SYSTEM origin=SIMULATED inj=0 msg=sensor recovery: OK sample accepted by the hub
+OCFL1 seq=32 mono=401.917782272 wall=1796599287.674 sess=47235a6f758b7f7b ev=STARTUP_COMPLETE comp=supervisor inst=- pid=4002 kind=SYSTEM origin=SIMULATED inj=0 msg=hub_inst=3 light_inst=1 distance_inst=2 sensors_valid=1
+OCFL1 seq=33 mono=401.917793193 wall=1796599287.674 sess=47235a6f758b7f7b ev=SYSTEM_STATE comp=supervisor inst=- pid=4002 kind=SYSTEM origin=SIMULATED inj=0 msg=hub=READY light=READY distance=READY pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1 storage=ok complete reader_l=ok reader_d=ok
+OCFL1 seq=34 mono=403.865773731 wall=1796599289.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=10 gaps=0 stale=0 age_ms=199 rss_kib=2304 c0=89 c1=35 c2=0 c3=0 c4=59 id_rejects=0 rx_malformed=0
+OCFL1 seq=35 mono=403.865782668 wall=1796599289.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=10 gaps=0 stale=0 age_ms=198 rss_kib=2212 c0=90 c1=90 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=36 mono=403.865785434 wall=1796599289.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=10 gaps=0 stale=0 age_ms=197 rss_kib=2216 c0=36 c1=36 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=37 mono=405.866144009 wall=1796599291.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=20 gaps=0 stale=0 age_ms=199 rss_kib=2304 c0=189 c1=75 c2=0 c3=0 c4=59 id_rejects=0 rx_malformed=0
+OCFL1 seq=38 mono=405.866159669 wall=1796599291.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=20 gaps=0 stale=0 age_ms=198 rss_kib=2212 c0=190 c1=190 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=39 mono=405.866163005 wall=1796599291.622 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=20 gaps=0 stale=0 age_ms=198 rss_kib=2216 c0=76 c1=76 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=40 mono=407.867068655 wall=1796599293.623 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=31 gaps=0 stale=0 age_ms=0 rss_kib=2304 c0=299 c1=119 c2=0 c3=0 c4=59 id_rejects=0 rx_malformed=0
+OCFL1 seq=41 mono=407.867076029 wall=1796599293.623 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=31 gaps=0 stale=0 age_ms=0 rss_kib=2212 c0=300 c1=300 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=42 mono=407.867078864 wall=1796599293.623 sess=47235a6f758b7f7b ev=HB_SUMMARY comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=state=READY hb=30 gaps=0 stale=0 age_ms=198 rss_kib=2216 c0=116 c1=116 c2=0 c3=0 c4=0 id_rejects=0 rx_malformed=0
+OCFL1 seq=43 mono=407.977077693 wall=1796599293.733 sess=47235a6f758b7f7b ev=SUPERVISOR_STOPPING comp=supervisor inst=- pid=4002 kind=SYSTEM origin=NONE inj=0 msg=reason=SIGTERM
+OCFL1 seq=44 mono=407.977086961 wall=1796599293.733 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=from=READY to=STOPPING reason=STOP counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=45 mono=407.977089877 wall=1796599293.733 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=from=READY to=STOPPING reason=STOP counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=46 mono=407.977092071 wall=1796599293.733 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=from=READY to=STOPPING reason=STOP counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=47 mono=407.977118581 wall=1796599293.733 sess=47235a6f758b7f7b ev=SHUTDOWN_SENT comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=reason=NORMAL grace_ms=3000 send=0
+OCFL1 seq=48 mono=407.977144460 wall=1796599293.733 sess=47235a6f758b7f7b ev=SHUTDOWN_SENT comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=reason=NORMAL grace_ms=3000 send=0
+OCFL1 seq=49 mono=407.977226346 wall=1796599293.733 sess=47235a6f758b7f7b ev=CHILD_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=state=STOPPING (was READY)
+OCFL1 seq=50 mono=407.977235884 wall=1796599293.733 sess=47235a6f758b7f7b ev=CONTROL_EOF comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=rc=2 reset=0
+OCFL1 seq=51 mono=407.977274337 wall=1796599293.733 sess=47235a6f758b7f7b ev=CHILD_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=state=STOPPING (was READY)
+OCFL1 seq=52 mono=407.977280599 wall=1796599293.733 sess=47235a6f758b7f7b ev=CONTROL_EOF comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=rc=2 reset=0
+OCFL1 seq=53 mono=407.977412281 wall=1796599293.733 sess=47235a6f758b7f7b ev=CHILD_EXIT comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=status=exit:0 ready=1
+OCFL1 seq=54 mono=407.977417501 wall=1796599293.733 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=from=STOPPING to=STOPPED reason=REAPED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=55 mono=407.977440856 wall=1796599293.733 sess=47235a6f758b7f7b ev=CHILD_EXIT comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=status=exit:0 ready=1
+OCFL1 seq=56 mono=407.977442900 wall=1796599293.733 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=from=STOPPING to=STOPPED reason=REAPED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=57 mono=407.977456505 wall=1796599293.733 sess=47235a6f758b7f7b ev=SOURCE_DOWN comp=light inst=1 pid=4004 kind=SYSTEM origin=NONE inj=0 msg=hub close reason=3
+OCFL1 seq=58 mono=407.977460844 wall=1796599293.733 sess=47235a6f758b7f7b ev=SOURCE_DOWN comp=distance inst=2 pid=4005 kind=SYSTEM origin=NONE inj=0 msg=hub close reason=3
+OCFL1 seq=59 mono=407.977483487 wall=1796599293.733 sess=47235a6f758b7f7b ev=SHUTDOWN_SENT comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=reason=NORMAL grace_ms=3000 send=0
+OCFL1 seq=60 mono=407.977581403 wall=1796599293.733 sess=47235a6f758b7f7b ev=CHILD_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=state=STOPPING (was READY)
+OCFL1 seq=61 mono=407.977590129 wall=1796599293.733 sess=47235a6f758b7f7b ev=CONTROL_EOF comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=rc=2 reset=0
+OCFL1 seq=62 mono=407.977838596 wall=1796599293.734 sess=47235a6f758b7f7b ev=CHILD_EXIT comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=status=exit:0 ready=1
+OCFL1 seq=63 mono=407.977844357 wall=1796599293.734 sess=47235a6f758b7f7b ev=RECOVERY_STATE comp=hub inst=3 pid=4003 kind=SYSTEM origin=NONE inj=0 msg=from=STOPPING to=STOPPED reason=REAPED counted=0 fails_in_window=0 next_delay_ms=0 restarts=0
+OCFL1 seq=64 mono=407.977849276 wall=1796599293.734 sess=47235a6f758b7f7b ev=SUPERVISOR_COUNTERS comp=supervisor inst=- pid=4002 kind=SYSTEM origin=NONE inj=0 msg=id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 stale_events=0 reconciled=0
+OCFL1 seq=65 mono=407.977853524 wall=1796599293.734 sess=47235a6f758b7f7b ev=SUPERVISOR_STOP comp=supervisor inst=- pid=4002 kind=SYSTEM origin=NONE inj=0 msg=exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0 degraded=0 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 restarts_hub=0 restarts_light=0 restarts_distance=0 hub_policy=READY light_policy=READY distance_policy=READY storage=ok
+OCFL1 seq=66 mono=407.977856660 wall=1796599293.734 sess=47235a6f758b7f7b ev=LOG_CLOSE comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=file_lines=66 stderr_lines=0 lost_lines=0 suppressed_total=0 file_fail=0 stderr_fail=0 rotations=0 reopens=0 invalid=0 suppressed_critical=0
+---- end
+---- stderr
+---- end
+FAIL tests/test_supervisor.c:1201: flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=unknown")
+test_supervisor: 3 check(s) failed; artifacts kept in /tmp/oc-sup-F8L7Yg
+exit=1
