@@ -57,22 +57,39 @@
  *                   (sequence gaps, both sources, summed over instances),
  *                   c3 datagrams rejected (malformed, oversized, wrong type
  *                   for the state), c4 status bits: OC_CTL_HUB_LIGHT_ACTIVE (1),
- *                   OC_CTL_HUB_DISTANCE_ACTIVE (2), OC_CTL_HUB_STORE_FAILED (4),
- *                   OC_CTL_HUB_STORE_OK (8, S4.5D [REVIEW]: this hub instance
- *                   opened and recovered the store and it has not failed),
+ *                   OC_CTL_HUB_DISTANCE_ACTIVE (2), OC_CTL_HUB_STORE_FAILED (4:
+ *                   this hub instance saw a storage failure: the requested store
+ *                   failed to open, the store entered FAILED, or the bounded
+ *                   capture's close, verification reopen or read-back
+ *                   integrity check failed; sticky for the
+ *                   instance), OC_CTL_HUB_STORE_OK (8, S4.5D, approved by Kacper
+ *                   in the PR #50 review: this hub instance opened and recovered
+ *                   the store, it is STILL OPEN, and it has not failed; cleared
+ *                   when the bounded capture closes the store, so after a clean
+ *                   capture neither storage bit is set and the supervisor
+ *                   reports storage unknown). STORE_OK is a HEALTH indication,
+ *                   NOT a durability guarantee: per-record durability is only
+ *                   what the capture result reports (durable / uncertain),
  *                   OC_CTL_HUB_LIGHT_VALID (16) / OC_CTL_HUB_DISTANCE_VALID
  *                   (32) (S4.5D [REVIEW]: the latest sample the hub accepted
  *                   for that source on its current connection had status OK,
  *                   passed the hub's origin and age checks, and arrived within
- *                   OC_HUB_ROLE_VALID_FRESH_NS); every other bit 0. Rule:
+ *                   OC_HUB_ROLE_VALID_FRESH_NS). VALID means "a fresh OK
+ *                   measurement", NOT "the sensor hardware is healthy": a
+ *                   VL6180X reporting no target / out of range (OC_ST_RANGE_ERR)
+ *                   is not VALID even though the device works (PR #50 review
+ *                   R2; the hardware-health classifier is Kacper's oc_distance
+ *                   work, a required consolidation task); every other bit 0. Rule:
  *                   c4 <= 63, and STORE_FAILED and STORE_OK are never both set.
  *                   COMPATIBILITY: a decoder built before S4.5D rejects c4 > 7,
  *                   so it would treat every newer hub heartbeat as malformed
  *                   (the hub would be judged hung). This is acceptable only
  *                   because every role in a session is the same executable;
  *                   separately built or upgraded components need a protocol
- *                   version bump (OC_CTL_VERSION) first. [REVIEW: Kacper] Every role in a session
- *                   is the same executable, so no mixed-version peers exist.
+ *                   version bump (OC_CTL_VERSION) first. Byte layouts and the
+ *                   hub status bits were approved by Kacper in the PR #50
+ *                   review on that basis: every role in a session is the same
+ *                   executable, so no mixed-version peers exist.
  * c3 counts what the hub's receiver discarded (oc_hub_stats malformed +
  * oversized + violations, including connections that never sent HELLO); it
  * does NOT include samples refused for a duplicate or regressed seq or an
@@ -100,7 +117,8 @@
  *                               arg0 = src | reason << 8, reason = enum oc_hub_close_reason
  *                               1..8 (EOF, RESET, BYE, ABUSE, VERSION, SUPERSEDED, SHUTDOWN,
  *                               ERROR), arg1 = instance of the connection that went down
- *   STORE_FAIL     6  hub       the store entered FAILED; arg0 = errno (1..4095), arg1 = 0
+ *   STORE_FAIL     6  hub       a storage failure (same condition as STORE_FAILED; once per hub
+ *                               instance); arg0 = errno (1..4095), arg1 = 0
  *   STORE_RECOVER  7  hub       recovery at store open; arg0 = records kept (all streams),
  *                               arg1 = segments damaged or removed (bits 0..31) | torn bytes
  *                               truncated (bits 32..63), each saturated at UINT32_MAX
@@ -289,7 +307,7 @@
 #define OC_CTL_HUB_LIGHT_ACTIVE 1u
 #define OC_CTL_HUB_DISTANCE_ACTIVE 2u
 #define OC_CTL_HUB_STORE_FAILED 4u
-#define OC_CTL_HUB_STORE_OK 8u        /* S4.5D: the store is open and has not failed [REVIEW] */
+#define OC_CTL_HUB_STORE_OK 8u        /* S4.5D: store open and not failed; health, not durability */
 #define OC_CTL_HUB_LIGHT_VALID 16u    /* S4.5D: latest accepted LIGHT sample OK, checked, fresh [REVIEW] */
 #define OC_CTL_HUB_DISTANCE_VALID 32u /* S4.5D: latest accepted DISTANCE sample OK, checked, fresh [REVIEW] */
 

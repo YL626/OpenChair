@@ -31,7 +31,8 @@ struct src_acc {
 
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
-    bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
+    bool store_open;            /* S4.5D: this process opened and recovered the store and it is still
+                                 * open (STORE_OK bit); cleared when the bounded capture closes it (R1) */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
@@ -296,6 +297,15 @@ static void lat_line(struct hub_run *h, const char *what, const struct oc_lat *l
          (unsigned long long)l->over_10ms, (unsigned long long)l->over_100ms);
 }
 
+static void note_store_failure(struct hub_run *h);
+
+/* R1: the ONE storage-health predicate behind the STORE_FAILED heartbeat bit,
+ * the DEGRADED hub state and the STORE_FAIL event: 0, or a positive errno. */
+static int hub_store_fault(const struct hub_run *h)
+{
+    return h->cap != nullptr ? oc_capture_storage_fault(h->cap) : 0;
+}
+
 /* Finishes the capture (sync, verify, close, reopen, verify) and emits the
  * CRITICAL result lines. A line that cannot be delivered is surfaced through
  * h->cap_report_rc (the process then exits 4). */
@@ -306,6 +316,7 @@ static void finish_and_report(struct hub_run *h)
     struct oc_capture_result r;
     (void)oc_capture_finish(h->cap, &r);
     h->cap_reported = true;
+    h->store_open = false;              /* R1: finish always releases the store; STORE_OK no longer holds */
     char fl[160];
     oc_capture_flags_str(r.flags, fl, sizeof fl);
     const struct oc_store_stream_status *t = &r.status.stream[OC_STREAM_TRACE];
@@ -355,22 +366,23 @@ static void finish_and_report(struct hub_run *h)
     if (r.verdict != OC_CAP_PASS)
         fprintf(stderr, "openchair: hub: capture FAILED (%s); %s data\n", fl,
                 h->origin == OC_ORIGIN_LIVE ? "LIVE" : "SIMULATED, not M3 evidence either way");
+    note_store_failure(h);              /* R1: a close / reopen / read-back failure, also during shutdown */
 }
 
-/* Once per failure: surface a storage failure the moment it is latched. */
+/* Once per hub instance: surface a storage failure the moment it is seen
+ * (latched in the window, or found by finish at close / reopen / read-back). */
 static void note_store_failure(struct hub_run *h)
 {
-    if (h->cap == nullptr || h->store_fail_reported ||
-        (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) == 0)
+    const int se = hub_store_fault(h);
+    if (se == 0 || h->store_fail_reported)
         return;
     h->store_fail_reported = true;
     char fl[160];
     oc_capture_flags_str(oc_capture_flags(h->cap), fl, sizeof fl);
     CRIT(h, "STORE_FAIL origin=%s flags=%s errno=%d (sensing continues; nothing is retried or reported durable)",
-         h->origin_name, fl, oc_capture_result(h->cap)->store_errno);
-    int se = oc_capture_result(h->cap)->store_errno;
+         h->origin_name, fl, se);
     (void)oc_role_ctl_event(&h->ctl, ev_now(h), OC_CTL_EV_STORE_FAIL, 0,
-                            se > 0 && se <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)se : (uint64_t)EIO, 0);
+                            se <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)se : (uint64_t)EIO, 0);
     fprintf(stderr, "openchair: hub: storage failed (%s); samples are no longer being stored\n", fl);
 }
 
@@ -417,7 +429,9 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
         if (oc_hub_source_status(hub, (uint8_t)s, &ss) == 0 && ss.available)
             c5[4] |= s == OC_SOURCE_LIGHT ? OC_CTL_HUB_LIGHT_ACTIVE : OC_CTL_HUB_DISTANCE_ACTIVE;
     }
-    if (h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0)
+    /* R1: failed (sticky for this hub instance) / open and not failed / neither: no claim
+     * (store closed after a clean bounded capture, or never opened). Health, not durability. */
+    if (hub_store_fault(h) != 0)
         c5[4] |= OC_CTL_HUB_STORE_FAILED;
     else if (h->cap != nullptr && h->store_open)
         c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
@@ -432,8 +446,7 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
 
 static uint8_t hub_state(struct hub_run *h, const struct oc_hub *hub)
 {
-    const bool store_failed = h->cap != nullptr && (oc_capture_flags(h->cap) & OC_CAPF_STORE_FAILED) != 0;
-    return oc_hub_degraded(hub) || store_failed ? OC_CTL_STATE_DEGRADED : OC_CTL_STATE_READY;
+    return oc_hub_degraded(hub) || hub_store_fault(h) != 0 ? OC_CTL_STATE_DEGRADED : OC_CTL_STATE_READY;
 }
 
 static const char *auth_name(uint8_t r)

@@ -1173,6 +1173,74 @@ static void e_hub_storage_recovers(void)
     finish(&r);
 }
 
+/* PR #50 review R1: a bounded capture closes its store at the end of the
+ * window while the hub keeps running. From then on the hub's heartbeat must
+ * carry neither STORE_OK nor STORE_FAILED, so the supervisor reconciles the
+ * storage claim to unknown (not ok: nothing is open; not failed: nothing
+ * failed). No STORE_FAIL is reported for a clean close, and the hub is not
+ * counted as failed. */
+static void e_capture_end_clears_store_ok(void)
+{
+    struct run r;
+    /* 5000 ms: "storage=ok complete" must be reached while the store is still open (review F3) */
+    const char *ex[] = {"--capture-dir", "@CAP", "--capture-ms", "5000", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);    /* open, recovered */
+    WAIT_FOR(out_has(&r, "CAPRESULT verdict=PASS", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=hub", "fact=storage value=unknown reason=hub_status_bits"), 5000);
+    char *f = slurp(r.flog);
+    long ok = line_with(f, "ev=SYSTEM_STATE", "storage=ok");
+    long unk = line_from(f, ok, "ev=SYSTEM_STATE", "storage=unknown");
+    CHECK(ok >= 0 && unk > ok);                                   /* ok while open, unknown once closed */
+    CHECK(line_with(f, "ev=STORE_FAIL", NULL) < 0);
+    CHECK(line_with(f, "storage=failed", NULL) < 0);
+    /* neutral wording: a clean close loses no event */
+    CHECK(line_with(f, "fact=storage value=unknown", "no event expected") >= 0);
+    CHECK(line_with(f, "fact=storage value=unknown", "event missing or late") < 0);
+    free(f);
+    CHECK(counted_for(&r, "hub") == 0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=unknown"));
+}
+
+/* R1 follow-up: a REQUESTED store that cannot be opened (a real EACCES: the
+ * capture directory exists but is read-only, so oc_store_open cannot create its
+ * stream directories) is reported as FAILED (STORE_FAIL with the real errno,
+ * storage=failed), never unknown; the hub is not counted as failed and sensing
+ * continues (both pipelines and sensor claims come up). */
+static void e_capture_open_failure_reports_failed(void)
+{
+    if (geteuid() == 0) {                       /* root ignores the mode bits (review F4) */
+        fprintf(stderr, "SKIP e_capture_open_failure_reports_failed: running as root\n");
+        return;
+    }
+    char ro[] = "/tmp/oc-sup-rocap-XXXXXX";
+    if (mkdtemp(ro) == NULL || chmod(ro, 0500) != 0) {
+        CHECK(!"cannot prepare a read-only capture dir");
+        return;
+    }
+    struct run r;
+    const char *ex[] = {"--capture-dir", ro, "--capture-ms", "1000", NULL};
+    if (!start(&r, NULL, ex)) {
+        (void)chmod(ro, 0700);
+        (void)rmdir(ro);
+        return;
+    }
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=STORE_FAIL comp=hub", "errno=13"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1 storage=failed"),
+             8000);                                                 /* sensing continues */
+    CHECK(out_has(&r, "STORE_OPEN_FAILED", NULL));
+    CHECK(!flog_has(&r, "ev=SYSTEM_STATE", "storage=ok"));
+    CHECK(counted_for(&r, "hub") == 0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=failed"));
+    (void)chmod(ro, 0700);
+    (void)rmdir(ro);
+}
+
 /* A replacement hub that never heartbeats: NO_HEARTBEAT counted for the hub,
  * killed by owned pid, the next attempt gets another fresh instance; the
  * readers survive throughout. */
@@ -1409,7 +1477,10 @@ static void e_reconcile_dropped_source_down(void)
 static void e_reconcile_dropped_pipeline_sensor_storage(void)
 {
     struct run r;
-    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "1000", NULL};
+    /* R1: STORE_OK holds only while the capture's store is open, so the window must outlast the
+     * heartbeat-delta reconciliation of pipeline and sensor (about 1.2 s under ASan); with 1000 ms
+     * this test passed only because the closed store used to keep reporting STORE_OK. */
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "5000", NULL};
     const char *env[] = {"OC_FAKE_DROP_EVENTS", "7,9,11", NULL};
     if (!start_env(&r, "hub_proxy_drop", ex, env))
         return;
@@ -1760,8 +1831,12 @@ static void e_orderly_shutdown(void)
     CHECK(line_from(f, st, "ev=RECOVERY_STATE", "counted=1") < 0);
     CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "shutdown=clean exited=3 killed=0 kill_pending=0 failed=0") >= 0);
     CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "[trunc]") < 0);   /* the outcome must never be cut off */
+    /* R1: the capture is interrupted by the shutdown (a capture failure, not a storage failure) */
+    CHECK(line_with(f, "ev=STORE_FAIL", NULL) < 0 && line_with(f, "storage=failed", NULL) < 0);
     free(f);
     char *o = slurp(r.out);
+    CHECK(line_with(o, "CAPRESULT verdict=FAIL", "INTERRUPTED") >= 0);
+    CHECK(line_with(o, "STORE_FAIL ", NULL) < 0);
     CHECK(line_with(o, "EVENT ev=CONTROL_STOP reason=SHUTDOWN", NULL) >= 0);
     long rb = line_with(o, "CAPRB pass=reopen done=1 rc=0", NULL);
     CHECK(rb >= 0 && line_from(o, rb, "CAPRB pass=reopen", " records=0 ") != rb);   /* data synced */
@@ -2307,6 +2382,8 @@ int main(void)
     RUN(e_hub_sigstop_hang_recovers);
     RUN(e_hub_control_eof_recovers);
     RUN(e_hub_storage_recovers);
+    RUN(e_capture_end_clears_store_ok);
+    RUN(e_capture_open_failure_reports_failed);
     RUN(e_hub_replacement_startup_failure);
     RUN(e_hub_kill_pending);
     RUN(e_hub_reauth_reconnect_and_stale_ack);

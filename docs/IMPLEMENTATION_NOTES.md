@@ -1145,6 +1145,93 @@ It is the distance-side half of "a capture is accepted only while the distance s
 
 **Host-tested only.** The original single-shot driver ran LIVE in the 2026-10-30 M3 demo (seen in a video; raw logs not yet committed). The additions above have not run on hardware.
 
+## 9o. PR #50 review response (Kacper, 2026-12-04; host-tested, SIMULATED)
+
+Kacper reviewed #50 at `2410e7b` from the storage and distance-reader side (CHANGES_REQUESTED: one blocking item, one decision, one non-blocking item). The decisions are recorded here as he gave them.
+
+**Decisions (Kacper).**
+- **E + D:** confirmed; the CLAUDE.md wording "agreed by Alan and Kacper" is correct.
+- **Control-channel byte layouts and the hub status bits:** approved. One executable means no mixed versions; keep the `OC_CTL_VERSION` note (`include/oc_ctl_msg.h`).
+- **STORE_OK:** approved as "this hub instance opened and recovered the store, and it hasn't failed". The header must say it is not a durability claim (done). The blocking bug in how it was set is R1 below.
+- **Provisional values** (grace 5 s, ready 10 s, stable 60 s, kill wait 1 s, log budgets, protocol limit, 2 s freshness): approved **as provisional**; measured on the Pi before the soak.
+- **Fail-fast initial startup:** approved. **Exit 4 for an incomplete shutdown:** approved.
+- **The supervisor's own restarter:** deferral approved; it must be decided before the 48 h soak.
+- **Merge method:** a merge commit.
+
+**R1 (blocking, fixed): STORE_OK stayed set after the bounded capture closed its store.**
+- *Defect.* `store_open` was set once at open and never cleared. `oc_capture_finish` closes the store when the window ends and the hub keeps running, so the heartbeat said STORE_OK and the supervisor said `storage=ok` (also in SUPERVISOR_STOP) for the rest of the run, while the hub's own CAPRESULT showed the store closed. In addition, close, reopen and read-back failures in `oc_capture_finish` set only `CLOSE_FAILED` / `REOPEN_FAILED` / `READBACK`, never `STORE_FAILED`. Because the hub keyed the STORE_FAILED bit, its DEGRADED state and the STORE_FAIL event off `OC_CAPF_STORE_FAILED` alone, a failure at close (where a final fsync error surfaces) still read as healthy.
+- *Fix (no wire-format change, no CLOSED state).*
+  - `oc_capture_storage_fault()` (`include/oc_capture.h`) returns 0 or a positive errno. It covers the latched `STORE_FAILED` plus, from `oc_capture_finish`, close failure (including the close after the verification read-back), reopen failure and a **storage-side** read-back integrity mismatch (read error, undecodable or foreign record, hole or duplicate in the store sequence, lost newest record, count or content-digest mismatch).
+  - Read-back differences caused by sensors or readers are excluded: provenance after a reader restart (`INSTANCE_CHANGED` does raise `READBACK`; the test asserts it), sample-seq order and gaps, timestamps, and non-OK counts that include unstored samples. Ring rotation (`RING_WRAP`) and `OPEN_FAILED` are also excluded.
+  - The result flags, `store_failed` and `store_errno` are unchanged.
+  - The hub uses ONE predicate (`hub_store_fault`) for the STORE_FAILED bit, the DEGRADED state and the STORE_FAIL event. It clears `store_open` when the capture finishes, and `finish_and_report` calls `note_store_failure`, so a failure found at close is reported both in the loop and when the capture finishes during shutdown, before the STOPPING heartbeat. After a clean finish neither bit is set and the supervisor reconciles storage to `unknown`. STORE_FAILED is sticky for the hub instance.
+  - The supervisor is unchanged except for its comment. Its existing rule (neither bit means unknown) already gives the reviewed behaviour.
+- *Documentation.* `include/oc_ctl_msg.h`: STORE_OK is a health indication, not a durability guarantee. STORE_FAILED and STORE_FAIL now name the same condition.
+- *Follow-up (final pass, agreed):* storage states are
+  - N/A: not requested;
+  - UNKNOWN: requested, not yet initialized, or closed cleanly by the bounded capture;
+  - OK: opened and recovered;
+  - FAILED: the requested store failed to open, or a close, reopen or storage-integrity failure.
+
+  An open failure is now a storage fault: `oc_capture_new` records `oc_store_open`'s errno. The hub sets STORE_FAILED, reports DEGRADED and sends STORE_FAIL with the real errno (EACCES in the test), and it keeps sensing, as before (STORE_OPEN_FAILED line unchanged).
+- *Reconcile wording:* a change to storage `unknown` has no event behind it (no CLOSED event; a hub restart sets `unknown` directly), so the supervisor logs it as `RECONCILED ... fact=storage value=unknown reason=hub_status_bits (no claim; no event expected)`. Only the suffix changes, and the line is not counted in `reconciled=`. Every other RECONCILED line is unchanged.
+
+**R2 (decision): "no target" is not a distance-sensor failure.** Accepted: normal absence of a target is not hardware failure.
+- Keep three things separate:
+  - hardware and communication health (NACK, TIMEOUT, IO_ERR, VL6180X system-error codes);
+  - fresh usable measurements;
+  - positioning and diagnostic readiness (`oc_position`, fusion in #53).
+- **Kacper owns the classifier in `oc_distance`** (is this status/aux a sensor fault or a valid "nothing there"?). It is not implemented here, and his driver is unchanged.
+- For now:
+  - DISTANCE_VALID keeps its meaning, "fresh OK measurement" (documented in `oc_ctl_msg.h`).
+  - Sample statuses, raw `aux` and provenance are unchanged.
+  - The supervisor's `degraded=` field in SUPERVISOR_STOP / SUMMARY records **historical** degradation: "degraded at any point in the run", because `mark_degraded` is never cleared. It does not report current health. Current health is the per-child state and the SYSTEM_STATE line.
+- **Required consolidation task (before feature freeze).** Integrate Kacper's classifier. Then:
+  - (a) the distance reader's SENSOR_FAIL / SENSOR_OK and its DEGRADED heartbeat state (`src/oc_role_reader.c`) use hardware health, not "status != OK";
+  - (b) the supervisor's SENSOR_FAIL handler (`mark_degraded("sensor_fail")`, `src/oc_role_supervisor.c`) and the reader-validity reconciliation follow it;
+  - (c) DISTANCE_VALID keeps its "fresh OK measurement" meaning. This is SETTLED (2026-12-06), not an open question. The classifier adds hardware health as a separate concept, and diagnostic readiness stays with `oc_position` / fusion;
+  - (d) keep the historical `degraded=` field compatible with existing parsers. If the soak needs current health or recovery, add a new field rather than changing this one;
+  - (e) review S10's soak runner and evaluation tools: the runner waits for SYSTEM_STATE `complete` before fault injection, and the analyzer requires SENSOR_VALID to establish valid-measurement recovery. With today's semantics an idle device with nothing in front of the VL6180X never reaches `complete`, and every lift-off is a SENSOR_FAIL. A healthy idle soak must not depend on a target being present. S10 tooling is not changed on this branch.
+
+**R3 (non-blocking, fixed): stale README statements.** README now states that:
+- the supervisor exists;
+- supervised operation has four cooperating processes;
+- the recovery policy is wired in (values provisional);
+- storage failures reach the fallback log;
+- the first LIVE Pi evidence is in merged PR #59 (unsupervised M3 demo; `evidence/m3/pi-2026-12-03/` on `main`).
+
+It does not claim that the supervisor has run on the Pi.
+
+**Branch refresh.** `main` advanced from `b01ebb5` to `2fab879` (#58: field-by-field `oc_sample` comparison in `tests/test_ipc*.c`; #59: Pi evidence and Kacper's PROMPTLOG). `git merge-tree` shows a clean merge with no overlap with S4 sources. Refreshing #50 is not required for correctness. A normal merge of `main` (Strategy B) can be added when the corrections are committed; it is not done here.
+
+**Consolidation carry-forward (Strategy B).** The S10 bounded-capture path has the same defect (`YL626-S10-integration:src/oc_role_hub.c`: `store_open` never cleared, `OC_CAPF_STORE_FAILED`-only checks).
+- In S10, `store_open` is shared between the capture store and the separate persistent diagnostic store (`h->store`).
+- The consolidation must therefore keep this fix for the capture store and keep the persistent diagnostic store's own health and open state separate. While the persistent store is open and healthy, STORE_OK must remain truthful after the capture closes.
+- Record both R1 and R2(e) in the consolidated PR.
+- Carry forward: `e_hub_storage_recovers` has loose assertions. `flog_has` matches any earlier line, so its `storage=ok complete` waits (before the kill and after recovery) and its `storage=unknown` check can be satisfied by lines from other phases. Tighten them with ordered `line_from` checks during consolidation.
+
+**Focused fresh-context review of the corrective diff (2026-12-06, read-only `slice-reviewer`): no blocker.**
+- *F2, fixed.* `rb_storage_mismatch` treats head loss as rotation (RING_WRAP) and skips the count and digest checks. That is sound on the live handle, where `oc_store_read` fails with `-EBADMSG` on any bad record, so head loss there can only be rotation. At the verification reopen, recovery can silently drop a damaged head segment, which looks the same. Fix: after a clean close, `rb[1]` must equal `rb[0]` (rc, records, first and last store seq, per-source counts and digests), otherwise it is a storage fault. A new test shows a real ring wrap stays non-storage. There is no test for a segment damaged between close and reopen: no seam exists, and none was built.
+- *F3, fixed.* `e_capture_end_clears_store_ok` now uses `--capture-ms 5000`, so `storage=ok complete` is reached while the store is open. *F4, fixed:* the read-only-directory test skips under root.
+- *F1, limitation (documented, not changed).* A storage failure found when the capture finishes during shutdown does reach supervisor reporting: the hub sends STORE_FAIL and the STOPPING heartbeat before closing its channel, the supervisor drains the channel while reaping, and its STORE_FAIL handler sets `storage=failed` even while stopping, so SUPERVISOR_STOP shows `storage=failed`. However:
+  - `mark_degraded` ignores every cause while stopping (existing rule), so no DEGRADED line is written and `degraded=` stays 0;
+  - `reconcile_hub` does not run while stopping, so a STORE_FAIL lost during shutdown is not recovered from the heartbeat bit;
+  - this path has no end-to-end test (no deterministic seam).
+- *F5, documented.* After a clean bounded capture, storage is `unknown`, so SYSTEM_STATE reads `partial` (not `complete`) for the rest of the run. That is the required UNKNOWN semantics. Soak tooling that treats `complete` as healthy must account for it; see R2(e) and the S10 carry-forward.
+- *F6, partly addressed.* A ring-wrap test was added. Not covered by tests: lost newest record, hole or duplicate, digest-only mismatch, `oc_store_read` rc failure, and corruption combined with a sensor failure. The code paths were reviewed; the instance-change case does not suppress the storage checks.
+- *F7, no change.* `-ENOMEM` from `oc_store_read` counts as a storage fault; this is conservative.
+
+**Tests.**
+- Fail-first:
+  - new supervised `e_capture_end_clears_store_ok` (red on unmodified code);
+  - close / reopen failure through the existing `test_capture_faults` fsync wrapper, using a one-shot countdown;
+  - read-back integrity through the existing foreign/garbage-record test (red against a stub with the hub's old criterion);
+  - open failure: `test_open_failure_is_honest` (ENOENT) and the new supervised `e_capture_open_failure_reports_failed` (a read-only capture directory gives a real EACCES); both red before the follow-up.
+- Controls that must NOT become storage failures: instance change (asserted to raise READBACK), backwards time, source lost / missing, arming timeout, interruption (unit), and the shutdown-interrupted capture in `e_orderly_shutdown`.
+- `e_reconcile_dropped_pipeline_sensor_storage` now uses `--capture-ms 5000`. It needs storage `ok` together with heartbeat-reconciled pipeline/sensor claims, and failed under ASan once STORE_OK correctly ended with the window. It had depended on the defect. No assertion was removed.
+
+**Verification.** See YL626/evidence/pr50-review-r1/ (README there lists every run).
+
 ## 10. Open low-level review items
 
 **Data-plane regression items found during S4 slice 3 (confirmed, not fixed).** Both lose samples that a reader sent just before it exited, contradicting `oc_hub.h` ("When a connection ends by EOF or reset, every datagram the kernel had queued is read ... and delivered before its SOURCE_DOWN").

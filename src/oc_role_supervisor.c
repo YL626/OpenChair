@@ -297,6 +297,7 @@ struct sup {
     struct ssource src[OC_SOURCE_DISTANCE + 1];
     enum phase ph;
     uint64_t phase_deadline;
+    /* degraded is historical: degraded at any point in the run; never cleared (R2, notes 9o) */
     bool startup_failed, stop_requested, stopping, degraded, runtime_failed;
     const char *stop_reason;
     char fail_reason[96];
@@ -1309,7 +1310,10 @@ static void system_state(struct sup *s, uint64_t now)
  *    (a lost SOURCE_VALID). A DEGRADED reader voids validity (a lost
  *    SENSOR_FAIL). Cumulative counters are only ever compared as deltas.
  *  - storage: STORE_FAILED bit -> failed; STORE_OK bit -> ok (a lost
- *    STORE_RECOVER / STORE_FAIL); neither -> unknown. Only the current hub
+ *    STORE_RECOVER / STORE_FAIL); neither -> unknown (also the normal state
+ *    once a bounded capture has closed its store, PR #50 review R1; that
+ *    RECONCILED line is worded neutrally and not counted, since no event
+ *    exists for it). Only the current hub
  *    instance's heartbeats are accepted (identity check), so an older hub's
  *    storage state cannot return. */
 
@@ -1374,7 +1378,13 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
                                                             : STG_UNKNOWN;
     if (st != s->storage) {
         s->storage = st;
-        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "");
+        if (st == STG_UNKNOWN)
+            /* No event announces this (a clean capture close, R1): a state change, not a lost
+             * event, so it is logged neutrally and not counted in reconciled=. Same line format. */
+            logev(s, "RECONCILED", hub, s->origin_tok, false,
+                  "fact=storage value=unknown reason=hub_status_bits (no claim; no event expected)");
+        else
+            reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "");
     }
     if (st == STG_OK && hub->restarts > 0 && s->ph == PH_RUNNING && s->storage_logged_inst != hub->instance) {
         s->storage_logged_inst = hub->instance;
