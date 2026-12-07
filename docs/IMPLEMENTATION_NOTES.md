@@ -2780,3 +2780,18 @@ The checks are rewritten as ordered evidence for hub instance 3 and then instanc
 2. **Exit status 0 alone is not successful storage finalization.** The hub exits 0 after a failed store close, so a verdict or an operator must use `STORAGE_FINAL` / `STORE_FAIL` / `STORE_CLOSE rc=` instead.
 3. **`close_range` compatibility** of the test harness (37.6) must be verified on the actual Raspberry Pi OS installation (glibc ≥ 2.34, Linux ≥ 5.9) before the test suites are used as Pi evidence.
 4. **Limitation preserved:** there is no end-to-end test of a capture-mode store failure at shutdown (37.9). It stays documented until a test covers it, and must not be claimed as covered.
+
+### 37.12 Resume point and outstanding obligations (2026-12-06)
+
+- **State.** `YL626-integration` = Stage 1 (`3833674`, docs `c901ae0`, evidence `52d578c`, transcript `9f3ba69`) plus Stage 2A, accepted by Alan on 2026-12-06: corrections `955d871`, evidence `b3791ff`, then these resume notes and the session transcript snapshot. Not pushed. No consolidated PR yet. Drafts #53–#57 are open and untouched. Nothing is merged into `main`.
+- **Next, in order:**
+  1. Stage 2B, once Kacper's distance hardware-health classifier is available (37.8; 36.8 items 3–5). Do not implement it independently.
+  2. The full integration acceptance campaign on the final Stage 2 code (36.8 item 10; amended gate A, then B–C).
+  3. The one consolidated PR (mapped to #53–#57, explaining the dev-only merges), reviewed by Kacper.
+  4. Physical acceptance (gate D) and release (gate E).
+- **Outstanding obligations:**
+  - 37.11 items 1–4: STORAGE_FINAL in the soak verdict; exit 0 is not storage finalization; `close_range` on the Pi OS; the capture-mode shutdown-test limitation.
+  - The VL6180X IR-interference measurement (36.7).
+  - The supervisor's own restarter decision before the 48 h soak.
+  - The Pi measurements still open: p99 UI service latency, start-up history scan, SD forced-sync latency, restart-policy values.
+  - The remaining evaluation and submission items in section 35.

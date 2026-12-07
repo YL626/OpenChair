@@ -886,6 +886,20 @@ Full record: docs/IMPLEMENTATION_NOTES.md section 35 (S10 close, transition,
 remaining requirements), section 34 (S10.5/S10.6 review), section 27 (gate
 verbatim); sections 23-33 for detail.
 
+- INTEGRATION (Strategy B, 2026-12-06; host-only, SIMULATED; NOT pushed):
+  branch YL626-integration. Stage 1: S10 tip 578bf69 + merge of main as
+  3833674 (notes section 36). Stage 2A ACCEPTED and committed: corrections
+  955d871, evidence b3791ff (notes section 37: fusion domain check on restart
+  paths, separate capture/persistent storage health, shutdown-time storage
+  evidence and STORAGE_FINAL, test robustness, docs). NEXT: Stage 2B (needs
+  Kacper's distance hardware-health classifier; notes 37.8), then the full
+  acceptance campaign (gates B-C), then the ONE consolidated PR. No push, no
+  PR, drafts #53-#57 stay open and untouched, no merge into main until approved.
+  Carried obligations (notes 37.11): STORAGE_FINAL in the soak verdict
+  (closed/open confirmed vs failed vs unconfirmed); exit 0 is not storage
+  finalization; verify close_range on the Pi OS install; keep the capture-mode
+  shutdown storage-failure test limitation documented.
+
 - PHASE: hardware-independent development is FINISHED. Application stages
   S1-S9 and all six S10 integration-preparation slices (S10.1-S10.6) are
   complete HOST-SIDE (SIMULATED/SYNTHETIC only; nothing hardware-verified).
@@ -924,12 +938,9 @@ verbatim); sections 23-33 for detail.
     2eff020). The S6-S10 stack was built and verified on the earlier head
     c9bf978, kept as the reproducibility reference (local/s6-base 1072a5c =
     old main 16afc6b + #50 + #52 + #32@c9bf978; local only, preserved).
-  - #50 (S4 YL626-S4-supervisor 48a89ae) and #52 (S5 YL626-S5-optical 6e9a19e)
-    remain integration dependencies: both OPEN, NO reviews submitted, as of
-    2026-12-03 (main still b01ebb5). Re-check their GitHub status before acting.
-  - Do NOT replay/rebase/merge/force-push. After #50 and #52 merge: replay
-    S6..S10 onto main (with #32@2eff020) in order, full integrated regression,
-    retarget the drafts.
+  - #50 (S4) and #52 (S5) MERGED (main aaf7fec). The replay plan is
+    SUPERSEDED by Strategy B (see the integration block above): no replay,
+    rebase or force-push.
 
 - Stacked draft PRs (reviewer kacperm37; never modify kacperm37-* branches):
   #53 S6 YL626-S6-fusion 48956d6 -> main | #54 S7 YL626-S7-lookup 7dfae97 -> S6 |
