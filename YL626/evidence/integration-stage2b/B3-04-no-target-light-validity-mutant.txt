@@ -1,0 +1,15 @@
+# B3-04 (acceptance item 2): mutant ocsoak.py with no-target expect_valid=() (light validity silently dropped). The new test must fail on the mutant and pass on the real code.
+# mutant diff (vs the Stage 2B ocsoak.py):
+118c118
+<     "no-target": {"expect_valid": ("light",), "ready": ("service=ok", "valid_l=1")},
+---
+>     "no-target": {"expect_valid": (), "ready": ("service=ok", "valid_l=1")},
+# on the mutant:
+FAIL: test_no_target_still_requires_valid_light_recovery (tests.test_stage2b.RecoveryLevels.test_no_target_still_requires_valid_light_recovery)
+AssertionError: 'RECOVERED' != 'NOT_RECOVERED'
+Ran 1 test in 0.046s
+FAILED (failures=1)
+# mutant reverted (cmp identical)
+# on the real code:
+Ran 1 test in 0.045s
+OK

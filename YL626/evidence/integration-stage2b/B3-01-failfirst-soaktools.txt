@@ -1,0 +1,34 @@
+# B3 fail-first: new tests (test_stage2b.py) + updated fixture (synth.py, test_runner.py args) against tools/soak and tools/eval at HEAD a52a47d
+Mon Dec  7 05:33:31 UTC 2026
+ERROR: test_tokens_are_whole_words (tests.test_stage2b.Readiness.test_tokens_are_whole_words)
+AttributeError: module 'ocsoak' has no attribute 'state_has'
+ERROR: test_fixed_target_requires_valid_distance_recovery (tests.test_stage2b.RecoveryLevels.test_fixed_target_requires_valid_distance_recovery)
+KeyError: 'missing'
+ERROR: test_closed_without_final_heartbeat_is_incomplete (tests.test_stage2b.StorageFinalization.test_closed_without_final_heartbeat_is_incomplete)
+ERROR: test_confirmed_close_passes (tests.test_stage2b.StorageFinalization.test_confirmed_close_passes)
+ERROR: test_failed_direct_close_fails (tests.test_stage2b.StorageFinalization.test_failed_direct_close_fails)
+ERROR: test_failed_finalization_fails (tests.test_stage2b.StorageFinalization.test_failed_finalization_fails)
+ERROR: test_missing_direct_close_is_incomplete (tests.test_stage2b.StorageFinalization.test_missing_direct_close_is_incomplete)
+ERROR: test_missing_storage_final_is_incomplete (tests.test_stage2b.StorageFinalization.test_missing_storage_final_is_incomplete)
+ERROR: test_na_with_a_configured_store_fails (tests.test_stage2b.StorageFinalization.test_na_with_a_configured_store_fails)
+ERROR: test_store_fail_during_run_fails (tests.test_stage2b.StorageFinalization.test_store_fail_during_run_fails)
+ERROR: test_unconfirmed_is_incomplete (tests.test_stage2b.StorageFinalization.test_unconfirmed_is_incomplete)
+ERROR: test_graded_defaults_to_and_requires_fixed_target (tests.test_stage2b.WorkloadPlan.test_graded_defaults_to_and_requires_fixed_target)
+KeyError: 'workload'
+ERROR: test_rehearsal_may_declare_no_target (tests.test_stage2b.WorkloadPlan.test_rehearsal_may_declare_no_target)
+KeyError: 'workload'
+FAIL: test_complete_without_service_is_not_ready (tests.test_stage2b.Readiness.test_complete_without_service_is_not_ready)
+AssertionError: True is not false
+FAIL: test_no_target_device_is_ready_for_a_no_target_workload (tests.test_stage2b.Readiness.test_no_target_device_is_ready_for_a_no_target_workload)
+AssertionError: False is not true
+FAIL: test_graded_configuration_requires_the_graded_workload (tests.test_stage2b.RecoveryLevels.test_graded_configuration_requires_the_graded_workload)
+AssertionError: 'PASS' != 'FAIL'
+FAIL: test_no_target_rehearsal_recovers_distance_by_service (tests.test_stage2b.RecoveryLevels.test_no_target_rehearsal_recovers_distance_by_service)
+AssertionError: 'NOT_RECOVERED' != 'RECOVERED'
+FAIL: test_valid_without_service_is_not_recovered (tests.test_stage2b.RecoveryLevels.test_valid_without_service_is_not_recovered)
+AssertionError: 'RECOVERED' != 'NOT_RECOVERED'
+FAIL: test_unknown_workload_refused (tests.test_stage2b.WorkloadPlan.test_unknown_workload_refused)
+AssertionError: ValueError not raised
+Ran 22 tests in 0.573s
+FAILED (failures=6, errors=13)
+exit=1

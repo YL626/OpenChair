@@ -1,0 +1,149 @@
+# 2026-12-06T22:57:44-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes, final)
+$ make test-soaktools
+python3 -m unittest discover -s tools/soak/tests -t tools/soak -v
+test_modified_tracked_file_is_a_build_problem (tests.test_review_fixes.CheckoutModified.test_modified_tracked_file_is_a_build_problem) ... ok
+test_leftover_tmp_link_is_kept_as_evidence (tests.test_review_fixes.CollectorLeftover.test_leftover_tmp_link_is_kept_as_evidence) ... ok
+test_record_on_change_and_at_least_every_heartbeat_interval (tests.test_review_fixes.DiskRecordCadence.test_record_on_change_and_at_least_every_heartbeat_interval) ... ok
+test_exception_in_a_tick_is_recorded_and_the_run_still_stops (tests.test_review_fixes.LoopResilience.test_exception_in_a_tick_is_recorded_and_the_run_still_stops) ... ok
+test_stop_sent_requires_a_delivered_signal (tests.test_review_fixes.LoopResilience.test_stop_sent_requires_a_delivered_signal) ... ok
+test_undelivered_stop_is_retried_not_marked_sent (tests.test_review_fixes.LoopResilience.test_undelivered_stop_is_retried_not_marked_sent) ... ok
+test_operator_stop_is_visible (tests.test_review_fixes.OperatorStop.test_operator_stop_is_visible) ... ok
+test_plan_refuses_without_pidfd (tests.test_review_fixes.PidfdPreflight.test_plan_refuses_without_pidfd) ... ok
+test_identified_build (tests.test_runner.BuildIdentity.test_identified_build) ... ok
+test_rebuilt_binary_makes_buildinfo_stale (tests.test_runner.BuildIdentity.test_rebuilt_binary_makes_buildinfo_stale) ... ok
+test_refusals (tests.test_runner.BuildIdentity.test_refusals) ... ok
+test_link_keeps_discarded_inode (tests.test_runner.Collector.test_link_keeps_discarded_inode) ... ok
+test_new_events_incremental_and_complete_lines_only (tests.test_runner.Collector.test_new_events_incremental_and_complete_lines_only) ... ok
+test_resume_knows_earlier_links (tests.test_runner.Collector.test_resume_knows_earlier_links) ... ok
+test_rotation_during_collection (tests.test_runner.Collector.test_rotation_during_collection) ... ok
+test_same_filesystem_and_unique_inodes (tests.test_runner.Collector.test_same_filesystem_and_unique_inodes) ... ok
+test_too_many_rotations_between_polls_lose_an_inode_detectably (tests.test_runner.Collector.test_too_many_rotations_between_polls_lose_an_inode_detectably)
+Periodic collection cannot guarantee capture: the loss shows as a sequence gap. ... ok
+test_decisions (tests.test_runner.Disk.test_decisions) ... ok
+test_launcher_refuses_lifetime_and_relative_paths (tests.test_runner.Locks.test_launcher_refuses_lifetime_and_relative_paths) ... ok
+test_one_runner_per_run (tests.test_runner.Locks.test_one_runner_per_run) ... ok
+test_second_launch_refused_while_first_runs (tests.test_runner.Locks.test_second_launch_refused_while_first_runs) ... ok
+test_configuration_refusals (tests.test_runner.Plan.test_configuration_refusals) ... ok
+test_graded_plan_is_fixed (tests.test_runner.Plan.test_graded_plan_is_fixed) ... ok
+test_graded_refusals (tests.test_runner.Plan.test_graded_refusals) ... ok
+test_rehearsal_defaults (tests.test_runner.Plan.test_rehearsal_defaults) ... ok
+test_attempt_is_never_repeated (tests.test_runner.Schedule.test_attempt_is_never_repeated) ... ok
+test_outcomes_and_postponement (tests.test_runner.Schedule.test_outcomes_and_postponement) ... ok
+test_sums_cover_raw_and_are_written_once (tests.test_runner.Sums.test_sums_cover_raw_and_are_written_once) ... ok
+test_complete_without_service_is_not_ready (tests.test_stage2b.Readiness.test_complete_without_service_is_not_ready) ... ok
+test_fixed_target_needs_both_valid (tests.test_stage2b.Readiness.test_fixed_target_needs_both_valid) ... ok
+test_no_target_device_is_ready_for_a_no_target_workload (tests.test_stage2b.Readiness.test_no_target_device_is_ready_for_a_no_target_workload) ... ok
+test_settle_window_still_applies (tests.test_stage2b.Readiness.test_settle_window_still_applies) ... ok
+test_tokens_are_whole_words (tests.test_stage2b.Readiness.test_tokens_are_whole_words) ... ok
+test_fixed_target_requires_valid_distance_recovery (tests.test_stage2b.RecoveryLevels.test_fixed_target_requires_valid_distance_recovery) ... ok
+test_graded_configuration_requires_the_graded_workload (tests.test_stage2b.RecoveryLevels.test_graded_configuration_requires_the_graded_workload) ... ok
+test_no_target_rehearsal_recovers_distance_by_service (tests.test_stage2b.RecoveryLevels.test_no_target_rehearsal_recovers_distance_by_service) ... ok
+test_undeclared_workload_is_held_to_fixed_target (tests.test_stage2b.RecoveryLevels.test_undeclared_workload_is_held_to_fixed_target) ... ok
+test_valid_without_service_is_not_recovered (tests.test_stage2b.RecoveryLevels.test_valid_without_service_is_not_recovered) ... ok
+test_close_from_an_earlier_hub_instance_is_not_evidence (tests.test_stage2b.StorageFinalization.test_close_from_an_earlier_hub_instance_is_not_evidence) ... ok
+test_close_without_instance_is_not_evidence (tests.test_stage2b.StorageFinalization.test_close_without_instance_is_not_evidence) ... ok
+test_closed_without_final_heartbeat_is_incomplete (tests.test_stage2b.StorageFinalization.test_closed_without_final_heartbeat_is_incomplete) ... ok
+test_confirmed_close_passes (tests.test_stage2b.StorageFinalization.test_confirmed_close_passes) ... ok
+test_earlier_failed_close_is_not_masked (tests.test_stage2b.StorageFinalization.test_earlier_failed_close_is_not_masked) ... ok
+test_failed_direct_close_fails (tests.test_stage2b.StorageFinalization.test_failed_direct_close_fails) ... ok
+test_failed_finalization_fails (tests.test_stage2b.StorageFinalization.test_failed_finalization_fails) ... ok
+test_missing_direct_close_is_incomplete (tests.test_stage2b.StorageFinalization.test_missing_direct_close_is_incomplete) ... ok
+test_missing_storage_final_is_incomplete (tests.test_stage2b.StorageFinalization.test_missing_storage_final_is_incomplete) ... ok
+test_na_with_a_configured_store_fails (tests.test_stage2b.StorageFinalization.test_na_with_a_configured_store_fails) ... ok
+test_refused_results_are_surfaced (tests.test_stage2b.StorageFinalization.test_refused_results_are_surfaced) ... ok
+test_store_fail_during_run_fails (tests.test_stage2b.StorageFinalization.test_store_fail_during_run_fails) ... ok
+test_unconfirmed_is_incomplete (tests.test_stage2b.StorageFinalization.test_unconfirmed_is_incomplete) ... ok
+test_graded_defaults_to_and_requires_fixed_target (tests.test_stage2b.WorkloadPlan.test_graded_defaults_to_and_requires_fixed_target) ... ok
+test_rehearsal_may_declare_no_target (tests.test_stage2b.WorkloadPlan.test_rehearsal_may_declare_no_target) ... ok
+test_unknown_workload_refused (tests.test_stage2b.WorkloadPlan.test_unknown_workload_refused) ... ok
+test_complete_graded_run_passes (tests.test_verdict.Baseline.test_complete_graded_run_passes) ... ok
+test_main_writes_derived_only (tests.test_verdict.Baseline.test_main_writes_derived_only) ... ok
+test_forced_shutdown_fails (tests.test_verdict.Continuity.test_forced_shutdown_fails) ... ok
+test_nonzero_exit_status_fails (tests.test_verdict.Continuity.test_nonzero_exit_status_fails) ... ok
+test_reboot_fails (tests.test_verdict.Continuity.test_reboot_fails) ... ok
+test_resumed_run_without_exit_status_is_incomplete (tests.test_verdict.Continuity.test_resumed_run_without_exit_status_is_incomplete) ... ok
+test_second_supervisor_session_fails (tests.test_verdict.Continuity.test_second_supervisor_session_fails) ... ok
+test_unexpected_supervisor_exit_fails (tests.test_verdict.Continuity.test_unexpected_supervisor_exit_fails) ... ok
+test_exactly_48_hours_passes (tests.test_verdict.Duration.test_exactly_48_hours_passes) ... ok
+test_one_second_short_fails (tests.test_verdict.Duration.test_one_second_short_fails) ... ok
+test_runner_clock_disagreeing_with_log_needs_review (tests.test_verdict.Duration.test_runner_clock_disagreeing_with_log_needs_review) ... ok
+test_altered_raw_file_fails (tests.test_verdict.Evidence.test_altered_raw_file_fails) ... ok
+test_foreign_run_id_fails (tests.test_verdict.Evidence.test_foreign_run_id_fails) ... ok
+test_sequence_gap_from_a_missed_rotation_is_incomplete (tests.test_verdict.Evidence.test_sequence_gap_from_a_missed_rotation_is_incomplete) ... ok
+test_unfinalized_run_is_incomplete (tests.test_verdict.Evidence.test_unfinalized_run_is_incomplete) ... ok
+test_attempt_without_outcome_is_incomplete (tests.test_verdict.Faults.test_attempt_without_outcome_is_incomplete) ... ok
+test_degradation_must_be_visible (tests.test_verdict.Faults.test_degradation_must_be_visible) ... ok
+test_duplicate_injection_fails (tests.test_verdict.Faults.test_duplicate_injection_fails) ... ok
+test_no_recovered_fault_fails_course (tests.test_verdict.Faults.test_no_recovered_fault_fails_course) ... ok
+test_one_unrecovered_fault_fails_project_not_course (tests.test_verdict.Faults.test_one_unrecovered_fault_fails_project_not_course) ... ok
+test_skipped_fault_is_explicit_and_fails_project (tests.test_verdict.Faults.test_skipped_fault_is_explicit_and_fails_project) ... ok
+test_unexpected_restart_needs_review (tests.test_verdict.Faults.test_unexpected_restart_needs_review) ... ok
+test_counter_regression_fails (tests.test_verdict.Heartbeats.test_counter_regression_fails) ... ok
+test_first_heartbeat_at_exactly_one_hour_passes (tests.test_verdict.Heartbeats.test_first_heartbeat_at_exactly_one_hour_passes) ... ok
+test_gap_boundary (tests.test_verdict.Heartbeats.test_gap_boundary) ... ok
+test_hub_status_bits_may_drop (tests.test_verdict.Heartbeats.test_hub_status_bits_may_drop) ... ok
+test_late_first_heartbeat_fails (tests.test_verdict.Heartbeats.test_late_first_heartbeat_fails) ... ok
+test_missing_heartbeats_before_the_end_fail (tests.test_verdict.Heartbeats.test_missing_heartbeats_before_the_end_fail) ... ok
+test_binary_changed_during_run_fails (tests.test_verdict.Identity.test_binary_changed_during_run_fails) ... ok
+test_build_problems_fail_graded_run (tests.test_verdict.Identity.test_build_problems_fail_graded_run) ... ok
+test_headless_graded_run_needs_approval (tests.test_verdict.Identity.test_headless_graded_run_needs_approval) ... ok
+test_simulated_startup_in_graded_run_fails (tests.test_verdict.Identity.test_simulated_startup_in_graded_run_fails) ... ok
+test_gap_over_an_hour_is_incomplete (tests.test_verdict.Monitor.test_gap_over_an_hour_is_incomplete) ... ok
+test_missing_end_is_not_assumed_healthy (tests.test_verdict.Monitor.test_missing_end_is_not_assumed_healthy) ... ok
+test_short_gap_is_only_a_warning (tests.test_verdict.Monitor.test_short_gap_is_only_a_warning) ... ok
+test_graded_flag_with_simulated_input_is_not_graded (tests.test_verdict.Rehearsal.test_graded_flag_with_simulated_input_is_not_graded) ... ok
+test_live_rehearsal_is_still_a_rehearsal (tests.test_verdict.Rehearsal.test_live_rehearsal_is_still_a_rehearsal) ... ok
+test_missing_meta_is_incomplete (tests.test_verdict.Rehearsal.test_missing_meta_is_incomplete) ... ok
+test_rehearsal_never_qualifies_as_graded_pass (tests.test_verdict.Rehearsal.test_rehearsal_never_qualifies_as_graded_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 93 tests in 4.876s
+
+OK
+OpenChair soak verdict: PASS
+  course requirements (CS370 3.4/12): PASS
+  project acceptance:                 PASS
+  evidence class: LIVE
+
+[course]
+  PASS       evidence_integrity
+             {"sha256sums": {"files": 7}, "absent": [], "foreign_run_id": [], "monitor_unparseable": 0}
+  PASS       timestamped_startup
+             {"supervisor_start": "OCFL1 seq=1 mono=1000.010000000 wall=1700000000.000 sess=00000000000000aa", "startup_complete": "OCFL1 seq=14 mono=1005.000000000 wall=1700000005.000 sess=00000000000000aa"}
+  PASS       continuous_duration
+             {"boot_ids": ["boot-1"], "sessions": ["00000000000000aa"], "discontinuities": [], "seq_gaps": [], "missing_prefix": [], "conflicts": [], "malformed": 0, "duration_s": 174600.0, "required_s": 172800.0, "runner_stop_vs_flog_s": 0.01}
+  PASS       hourly_heartbeats
+             {"hub": {"n": 291, "lead_s": 600.0, "tail_s": 0.0, "max_gap_s": 600.0, "gaps_over": [], "ok": true}, "light": {"n": 291, "lead_s": 600.0, "tail_s": 0.0, "max_gap_s": 600.0, "gaps_over": [], "ok": true}, "distance": {"n": 291, "lead_s": 600.0, "tail_s": 0.0, "max_gap_s": 600.0, "gaps_over": [], "ok": true}}
+  PASS       process_liveness
+             {"hb_without_fields": [], "states": ["READY"]}
+  PASS       resident_memory
+             {"children_from_hb_summary": "rss_kib in every HB_SUMMARY", "supervisor_from_monitor": {"n": 727, "lead_s": 239.0, "tail_s": 121.0}}
+  PASS       cumulative_counts
+             {"regressions": [], "supervisor_counters": "events=1"}
+  PASS       injected_fault_recovered
+             {"recovered_with_degradation_and_restoration": ["f1", "f2", "f3", "f4"]}
+  PASS       orderly_end
+             {"stopping": "reason=SIGTERM", "stop": "exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0", "forced": false, "exit": {"type": "SUPERVISOR_EXIT", "run_id": "r1", "mono_ns": 175606000000000, "wall": 1700174606.0, "boot_id": "boot-1", "gen": 0, "source": "waitpid", "returncode": 0}, "last_event": "LOG_CLOSE"}
+
+[project]
+  PASS       graded_configuration
+             {"mode": "graded", "input": "live", "startup_origin": "LIVE", "workload": "fixed-target", "build_problems": [], "binary_unchanged": true, "ui": "cli3", "headless_approved": false}
+  PASS       storage_finalization
+             {"storage_final": "storage=unknown status=closed final_heartbeat=1", "store_fail_events": [], "store_close": {"rc": "0", "diag_saved": "0", "diag_unsaved": "0", "diag_quota": "0", "inst": "7"}, "store_close_lines": 1, "store_close_final_inst": "7", "diag_quota": 0, "store_configured": true, "note": "exit status 0 is not storage finalization; summary and direct close evidence (from the same hub instance) are both required", "reason": "confirmed: final heartbeat and STORE_CLOSE rc=0"}
+  PASS       all_planned_faults
+             [{"id": "f1", "comp": "light", "kind": "crash", "attempts": 1, "injections": 1, "postponed": false, "skipped": false, "outcome": "RECOVERED", "recovery_required": "valid+service", "recovery_level": "valid+service", "degraded_visible": true, "restored": true, "trial_status": "RECOVERED", "reasons": [], "detect_ms": 1.0, "valid_ms": 1060.0, "service_ms": 1300.0, "missing": null}, {"id": "f2", "comp": "distance", "kind": "crash", "attempts": 1, "injections": 1, "postponed": false, "skipped": false, "outcome": "RECOVERED", "recovery_required": "valid+service", "recovery_level": "valid+service", "d...
+  PASS       no_unexplained_restarts
+             {"unexpected_spawns": [], "restart_exhausted": []}
+  PASS       monitor_coverage
+             {"n": 727, "lead_s": 239.0, "tail_s": 121.0, "max_gap_s": 240.0, "gaps_over": [], "ok": true, "generations": 1}
+  PASS       runner_continuity_and_disk
+             {"resumes": [], "disk_guard": [], "collect_errors": [], "operator_stops": [], "runner_errors": [], "runner_error_count": 0, "disk_records": [{"type": "DISK", "run_id": "r1", "mono_ns": 1006000000000, "wall": 1700000006.0, "boot_id": "boot-1", "gen": 0, "free": 10000000000, "used": 1000, "rate_bph": 0.0, "decision": "ok"}]}
+
+[performance]
+  PASS       resources
+             {"warnings": [], "summary": {"processes": [{"pid": 500, "starttime": 500, "role": "supervisor", "inst": null, "samples": 728, "first_mono_ns": 1004000000000, "last_mono_ns": 175484000000000, "cpu_pct": 1.0, "rss_kib": {"first": 2400, "last": 2400, "min": 2400, "max": 2400}, "fds": {"first": 9, "last": 9, "min": 9, "max": 9}, "threads_max": 1}, {"pid": 507, "starttime": 507, "role": "hub", "inst": 7, "samples": 728, "first_mono_ns": 1004000000000, "last_mono_ns": 175484000000000, "cpu_pct": 1.0, "rss_kib": {"first": 2400, "last": 2400, "min": 2400, "max": 2400}, "fds": {"first": 9, "last": 9, "...
+  PASS       heartbeat_regularity
+             {"gaps_over_2x_interval": {"hub": [], "light": [], "distance": []}, "interval_ms": 600000}
+
+facts: {"run_id": "r1", "mode": "graded", "input": "live", "graded": true, "ui_fail_lines": 0}
+exit=0

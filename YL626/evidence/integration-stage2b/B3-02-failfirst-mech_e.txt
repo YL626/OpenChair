@@ -1,0 +1,17 @@
+# B3 fail-first (mech_e): new ServiceRecovery tests against tools/eval at HEAD a52a47d
+Mon Dec  7 05:34:58 UTC 2026
+ERROR: test_default_still_requires_valid (tests.test_mech_e.ServiceRecovery.test_default_still_requires_valid)
+KeyError: 'service_ms'
+ERROR: test_hub_service_needs_both_pipelines (tests.test_mech_e.ServiceRecovery.test_hub_service_needs_both_pipelines)
+TypeError: analyze_trial() got an unexpected keyword argument 'expect_valid'
+ERROR: test_no_criterion_is_refused (tests.test_mech_e.ServiceRecovery.test_no_criterion_is_refused)
+TypeError: analyze_trial() got an unexpected keyword argument 'expect_valid'
+ERROR: test_service_before_the_replacement_does_not_count (tests.test_mech_e.ServiceRecovery.test_service_before_the_replacement_does_not_count)
+TypeError: analyze_trial() got an unexpected keyword argument 'require_service'
+ERROR: test_service_only_recovery_is_labelled (tests.test_mech_e.ServiceRecovery.test_service_only_recovery_is_labelled)
+TypeError: analyze_trial() got an unexpected keyword argument 'expect_valid'
+ERROR: test_service_required_and_missing (tests.test_mech_e.ServiceRecovery.test_service_required_and_missing)
+TypeError: analyze_trial() got an unexpected keyword argument 'expect_valid'
+Ran 29 tests in 0.005s
+FAILED (errors=6)
+exit=1

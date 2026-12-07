@@ -1,0 +1,16 @@
+# 2026-12-06T22:51:15-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ env OC_TEST_ONLY=e_health_ make memcheck-supervisor
+rm -f build/valgrind-sup-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 6 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --trace-children-skip='*/test_supervisor' --log-file=build/valgrind-sup-%p.log \
+	./build/plain/test_supervisor
+== e_health_no_target_is_healthy
+== e_health_light_saturation_is_not_a_fault
+== e_health_fault_recovers_to_no_range
+== e_health_fault_recovers_to_valid
+== e_health_requires_reader_evidence
+== e_health_not_inherited_by_replacement
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+memcheck-supervisor: no errors; logs in build/valgrind-sup-*.log
+exit=0

@@ -1,0 +1,38 @@
+# 2026-12-06T22:53:58-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ o2
+# strict -O2 compile of Stage 2B-changed C sources with the Makefile's WARNFLAGS: -std=c23 -Wall -Wextra -Werror -pedantic
+src/oc_light.c: ok
+src/oc_reader_backend.c: ok
+src/oc_role.c: ok
+src/oc_role_hub.c: ok
+src/oc_role_reader.c: ok
+src/oc_role_supervisor.c: ok
+src/oc_sim_source.c: ok
+tests/ctl_fake_child.c: ok
+tests/test_supervisor.c:35:2: error: #error "OPENCHAIR_BIN must be defined"
+   35 | #error "OPENCHAIR_BIN must be defined"
+      |  ^~~~~
+tests/test_supervisor.c:38:2: error: #error "KILLSEAM_BIN must be defined"
+   38 | #error "KILLSEAM_BIN must be defined"
+      |  ^~~~~
+tests/test_supervisor.c:41:2: error: #error "FAKE_CHILD_BIN must be defined"
+   41 | #error "FAKE_CHILD_BIN must be defined"
+      |  ^~~~~
+tests/test_supervisor.c: In function ‘main’:
+tests/test_supervisor.c:3252:18: error: ‘OPENCHAIR_BIN’ undeclared (first use in this function)
+ 3252 |     if (realpath(OPENCHAIR_BIN, g_abs_bin) == NULL || realpath(FAKE_CHILD_BIN, g_abs_fake) == NULL ||
+      |                  ^~~~~~~~~~~~~
+tests/test_supervisor.c:3252:18: note: each undeclared identifier is reported only once for each function it appears in
+tests/test_supervisor.c:3252:64: error: ‘FAKE_CHILD_BIN’ undeclared (first use in this function)
+ 3252 |     if (realpath(OPENCHAIR_BIN, g_abs_bin) == NULL || realpath(FAKE_CHILD_BIN, g_abs_fake) == NULL ||
+      |                                                                ^~~~~~~~~~~~~~
+tests/test_supervisor.c:3253:18: error: ‘KILLSEAM_BIN’ undeclared (first use in this function)
+ 3253 |         realpath(KILLSEAM_BIN, g_abs_seam) == NULL) {
+      |                  ^~~~~~~~~~~~
+tests/test_supervisor.c: FAIL
+tests/test_light.c: ok
+tests/test_backoff.c: ok
+tests/test_role_args.c: ok
+tests/test_diag_fmt.c: ok
+tests/test_flash.c: ok
+exit=1

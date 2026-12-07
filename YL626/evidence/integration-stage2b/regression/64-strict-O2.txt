@@ -1,0 +1,18 @@
+# 2026-12-06T22:58:11-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes, final)
+$ o2
+# strict -O2 compile, Makefile WARNFLAGS (-std=c23 -Wall -Wextra -Werror -pedantic); test_supervisor.c with the Makefile's -D*_BIN defines (50-strict-O2 omitted them: command error)
+src/oc_light.c: ok
+src/oc_reader_backend.c: ok
+src/oc_role.c: ok
+src/oc_role_hub.c: ok
+src/oc_role_reader.c: ok
+src/oc_role_supervisor.c: ok
+src/oc_sim_source.c: ok
+tests/ctl_fake_child.c: ok
+tests/test_light.c: ok
+tests/test_backoff.c: ok
+tests/test_role_args.c: ok
+tests/test_diag_fmt.c: ok
+tests/test_flash.c: ok
+tests/test_supervisor.c: ok
+exit=0
