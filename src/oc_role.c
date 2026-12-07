@@ -29,7 +29,7 @@ enum opt_id {
     O_SIMULATE, O_INPUT, O_I2C_DEV, O_UNSUP, O_DROPCONN, O_DIR, O_SESSION, O_INSTANCE, O_LIGHT_INST,
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
-    O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
+    O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_SIM_INVALID, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
     O_UI, O_UI_IN, O_UI_OUT, O_COUNT
 };
 
@@ -68,6 +68,7 @@ static const struct optdef OPTS[] = {
     {"--heartbeat-ms", true, R_ALL, O_HB_MS},
     {"--sim-flash-pattern", false, R_LIGHT, O_SIM_FLASH},
     {"--sim-move-after-ms", true, R_DIST, O_SIM_MOVE},
+    {"--sim-invalid-after-ms", true, R_READER, O_SIM_INVALID},
     {"--fusion-test-begin-ms", true, R_HUB, O_FUS_BEGIN},
     {"--fusion-test-attempts", true, R_HUB, O_FUS_ATTEMPTS},
     {"--store-dir", true, R_HUB, O_STORE_DIR},
@@ -267,6 +268,11 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
             return fail(err, errcap, "--sim-move-after-ms must be 1..86400000", val);
         o->sim_move_after_ms = (uint32_t)v;
         return 0;
+    case O_SIM_INVALID:
+        if (!parse_u64(val, 86400000ull, &v) || v < 1)
+            return fail(err, errcap, "--sim-invalid-after-ms must be 1..86400000", val);
+        o->sim_invalid_after_ms = (uint32_t)v;
+        return 0;
     case O_FUS_BEGIN:
         if (!parse_u64(val, 86400000ull, &v) || v < 1)
             return fail(err, errcap, "--fusion-test-begin-ms must be 1..86400000", val);
@@ -357,10 +363,12 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         if (seen[O_FAULT] || seen[O_DROPCONN] || seen[O_HEADROOM] || seen[O_FSIZE])
             return fail(err, errcap, "fault-injection options require --input sim", nullptr);
         /* The synthetic flash generator and test timing profile must never meet LIVE data. */
-        if (seen[O_SIM_FLASH] || seen[O_SIM_MOVE] || seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
+        if (seen[O_SIM_FLASH] || seen[O_SIM_MOVE] || seen[O_SIM_INVALID] || seen[O_FUS_BEGIN] ||
+            seen[O_FUS_ATTEMPTS])
             return fail(err, errcap,
-                        "--sim-flash-pattern, --sim-move-after-ms and --fusion-test-begin-ms "
-                        "require --input sim (SYNTHETIC test profile, never a LIVE diagnosis)",
+                        "--sim-flash-pattern, --sim-move-after-ms, --sim-invalid-after-ms and "
+                        "--fusion-test-begin-ms require --input sim (SYNTHETIC test profile, never a "
+                        "LIVE diagnosis)",
                         nullptr);
         if (o->role != OC_ROLE_HUB && o->i2c_dev == nullptr)
             o->i2c_dev = OC_I2C_DEV_DEFAULT;
@@ -538,6 +546,7 @@ void oc_role_usage(FILE *out)
           "                 [--period-ms N] [--stat-ms N] [--lifetime-ms N]\n"
           "                 [--fault-every N] [--drop-conn-on-sigusr1]      (sim only, testing)\n"
           "                 [--sim-flash-pattern] (light) [--sim-move-after-ms N] (distance)\n"
+          "                 [--sim-invalid-after-ms N] (readers: no target / saturated)\n"
           "                                                                 (sim only, testing)\n"
           "       openchair --role hub|light|distance ... --supervised [--heartbeat-ms N]\n"
           "                 (S4: run under the supervisor with the control channel on fd 3;\n"

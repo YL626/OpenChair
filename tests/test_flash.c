@@ -260,7 +260,8 @@ static void test_clean_candidate_and_frozen(void)
     CHECK(r->quality.flags == 0 && r->quality.origin == OC_ORIGIN_SIMULATED);
 
     /* frozen: more data, a NACK, a far tick */
-    struct oc_flash_result r0 = *r;
+    struct oc_flash_result r0;
+    memcpy(&r0, r, sizeof r0);   /* byte snapshot (padding included): the frozen result must not change */
     CHECK(feed(&f, NULL, cut, n) == 0);
     struct oc_sample nack = buf[n - 1];
     nack.seq++;

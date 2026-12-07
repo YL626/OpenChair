@@ -1193,6 +1193,7 @@ Kacper reviewed #50 at `2410e7b` from the storage and distance-reader side (CHAN
   - (d) keep the historical `degraded=` field compatible with existing parsers. If the soak needs current health or recovery, add a new field rather than changing this one;
   - (e) review S10's soak runner and evaluation tools: the runner waits for SYSTEM_STATE `complete` before fault injection, and the analyzer requires SENSOR_VALID to establish valid-measurement recovery. With today's semantics an idle device with nothing in front of the VL6180X never reaches `complete`, and every lift-off is a SENSOR_FAIL. A healthy idle soak must not depend on a target being present. S10 tooling is not changed on this branch.
 - **Classifier delivered (Kacper, 2026-12-06; host-tested, SIMULATED, plus a LIVE replay):** `oc_distance_health` in `include/oc_distance.h`, specified in `docs/vl6180x.md` §3 "Hardware health". MEASURED / NO_RANGE / FAULT per sample, no debounce; codes 1–5, 9 and 10 and every bus failure are FAULT, scene codes are NO_RANGE. `oc_position` now uses the same rule for its range-error verdicts (codes 9 and 10 move from NO_TARGET to FAULT). Items (a)–(e) above are **still to do**: no consumer calls the classifier yet. A consumer treats only FAULT (or `-EINVAL`) as a sensor failure.
+- *Integrated at Stage 2B (YL626-integration, section 38):* (a)–(c) in the readers and the supervisor (38.2–38.3); (d) historical `degraded=` unchanged, with the new `service=` token in SYSTEM_STATE for current readiness; (e) in the soak runner, verdict and `mech_e` (38.4).
 
 **R3 (non-blocking, fixed): stale README statements.** README now states that:
 - the supervisor exists;
@@ -2571,6 +2572,7 @@ The #53-only simulation predicted 2 conflicting files. Merging `main` into S10 a
    - `hub_store_fault()` combines the two; it drives the STORE_FAILED bit and DEGRADED;
    - `note_store_failure()` is restricted to `cap_store_fault()`. #50's version would have dereferenced `h->cap == NULL` once `hub_store_fault()` covered the persistent store. That is a crash this resolution avoids. The persistent store keeps its own STORE_FAIL path (`store_service`).
    - `store_open` is shared by both owners. That is sound only because the parser makes `--capture-dir` and `--store-dir` mutually exclusive (one store per hub). #50's clear at capture finish applies to the capture store only. The persistent store stays open until shutdown, and the final STOPPING heartbeat is sent before `oc_store_close`.
+   - *Superseded (historical description of the Stage 1 merge):* Stage 2A separated the two owners. `store_open` became the capture-only `cap_store_open`, the persistent store has its own latched `store_errno`, and the persistent store is now closed **before** the final STOPPING heartbeat. See 37.2 for the corrected storage ownership and semantics.
    - Diff check: the merged file differs from `56b64ce` applied to S10 only in these lines.
 2. **`tests/test_supervisor.c` (1 hunk, the RUN list).** Union: #50's `e_capture_end_clears_store_ok` and `e_capture_open_failure_reports_failed`, plus S10's four `e_sui_*` scenarios. The rest of `56b64ce`'s test changes, including `e_reconcile_dropped_pipeline_sensor_storage` at `--capture-ms 5000`, merged automatically. The S10→merged diff is line-for-line `56b64ce`'s test diff.
 3. **`Makefile` (2 hunks, the `test` and `asan` prerequisite lists).** S10's lists are a strict superset of `main`'s (they add `test-fusion test-diag test-ui test-lathist` and the `asan-*` equivalents). The merged Makefile is byte-identical to S10's.
@@ -2678,6 +2680,9 @@ median3 removes the interference only while one range overlaps at most one 20 ms
 | Persistent store closed cleanly at shutdown | none in the final heartbeat | unknown (neutral, `phase=stopping`) | no | closed (= "no failure and nothing open" in the final heartbeat; the hub's `STORE_CLOSE rc=0` line is the close evidence) |
 | Run-time failure, or close failure at shutdown | STORE_FAILED (+ STORE_FAIL) | failed: never cleared by the same hub instance or while stopping (a hub death resets it to unknown; a replacement hub's own evidence may then report ok; `degraded=` stays historical) | yes; while stopping `restart=none phase=stopping` | failed |
 | Final heartbeat missing, storage not failed | — | last value | — | unconfirmed (never "closed") |
+| Evidence stream at its `max_segments` cap: a result append returns `-EDQUOT` (added at Stage 2B, 38.5) | STORE_OK (unchanged: the store is open and not failed) | ok | no | closed (if the close succeeds) |
+
+*`-EDQUOT` (Stage 2B, Kacper's PR #61 review item 3).* Capacity exhaustion is not a store failure. `oc_store` refuses the record before any I/O and stays OK; nothing is rotated or deleted, because evidence is protected. The hub latches no STORE_FAIL and claims no durability for the refused result. Every refused result is reported as `DIAGRESULT saved=0 store_err=-122` and shown `[UNSAVED] session only`. The hub writes one `STORE_CAPACITY` warning per hub instance on its run log (stdout) and counts refusals in `STORE_CLOSE … diag_quota=`. The control protocol has no capacity event, so the warning does not reach the supervisor's fallback log (38.9).
 
 STORE_OK remains a health indication (approved #50 semantics), never a durability claim. Record durability is still only what the capture result (durable/uncertain) or the store's sync state reports.
 
@@ -2730,6 +2735,7 @@ The checks are rewritten as ordered evidence for hub instance 3 and then instanc
 ### 37.8 Stage 2B dependencies (not implemented here; clarified at Stage 2A acceptance, 2026-12-06)
 
 - **Hardware health is governed by Kacper's distance hardware-health classifier (`oc_distance`).** The classifier decides hardware-health reporting: the distance reader's SENSOR_FAIL / SENSOR_OK events and reader health in the supervisor. A transient "no target" or out-of-range reading must not count as hardware failure (#50 R2). The interface needed is a per-sample or per-window verdict that separates hardware failure (NACK, timeout, IO_ERR, persistent RANGE_ERR) from measurement invalidity.
+  - *Corrected at Stage 2B (Kacper's PR #61 review, item 1):* "persistent RANGE_ERR" above is wrong. A RANGE_ERR, persistent or not, is not by itself a hardware failure. The delivered contract (#62, `oc_distance_health`) is per sample, with no memory, debounce or strike rule. RANGE_ERR with a scene code (6–8, 11–15) is NO_RANGE: a working sensor without a usable range. Persistent NO_RANGE is healthy idle operation; the real VL6180X reports NO_CONVERGE (7) on every attempt with nothing in front of it. RANGE_ERR with code 1–5, 9 or 10, and NACK, TIMEOUT or IO_ERR, are FAULT. A sample the classifier rejects (`-EINVAL`) is never healthy. Stage 2B integrates exactly this rule (38.2).
 - **Measurement validity keeps its semantics.** DISTANCE_VALID (hub heartbeat) and SENSOR_VALID keep their approved "fresh usable measurement" meaning (#50 R2, settled). The classifier does not redefine them, and the heartbeat layout is unchanged, so no new bit is assumed.
 - **Diagnostic readiness remains separate, in fusion.** Placement, stability and capture validity are decided by `oc_fusion` / `oc_position`. They are neither a hardware-health nor a measurement-validity status (36.8 item 4).
 - **Healthy idle operation must not require a distance target.** An idle device with nothing in front of the sensor is healthy: not degraded and not failed, and able to reach soak `complete` (36.8 item 5; #50 R2(e), F5). The same applies after a clean bounded capture (storage `unknown`).
@@ -2796,3 +2802,222 @@ The checks are rewritten as ordered evidence for hub instance 3 and then instanc
   - The supervisor's own restarter decision before the 48 h soak.
   - The Pi measurements still open: p99 UI service latency, start-up history scan, SD forced-sync latency, restart-policy values.
   - The remaining evaluation and submission items in section 35.
+
+## 38. Strategy B consolidation, Stage 2B: health and soak integration (2026-12-06; host-only, SIMULATED; UNCOMMITTED for review)
+
+**Scope.** Stage 2B on `YL626-integration`, resumed from `1faf9b0` (the PR #61 head Kacper reviewed). It covers B1–B4 of the Stage 2B brief and items 1–9 of Kacper's PR #61 review (38.8). B1 is committed as a merge. Everything else is left unstaged and uncommitted for review. Nothing is pushed. #61 is not merged. The graded soak and the Stage 3 acceptance campaign are not started. There was no physical access to the Pi, so nothing in this section is hardware evidence.
+
+**Unchanged, by instruction:** the provisional optical and positioning thresholds; the ranging cadence; the optical filtering; `oc_store`; hardware pin mappings (none implemented); the control-message and heartbeat byte layouts; the serialized capture and result formats. Raw evidence: `YL626/evidence/integration-stage2b/`.
+
+### 38.1 B1: merge of `main`
+
+`a52a47d` merges `main` at `fd31c8d` (#60: M3 Pi evidence; #62: `oc_distance_health`) into `YL626-integration` with a normal merge (no rebase, no force-push). There were no conflicts, as in Kacper's trial merge. Kacper's classifier, its tests, the replay evidence (`kacperm37/evidence/distance-health-2026-12-06`) and his PROMPTLOG are preserved unchanged. With #62, `oc_position` reports RANGE_ERR codes 9 and 10 as FAULT, following the classifier. The Stage 2A corrections (section 37) are preserved: A1 domain validation, A2/A3 storage health and STORAGE_FINAL, A6.
+
+### 38.2 B2: reader hardware health (`src/oc_role_reader.c`, `src/oc_light.c`)
+
+Four properties are kept apart:
+
+| Property | Decided by | Reported as |
+|---|---|---|
+| Hardware health | the reader, per sample, by the source's classifier | ctl SENSOR_FAIL / SENSOR_OK; heartbeat READY / DEGRADED; supervisor `reader_l` / `reader_d` |
+| Pipeline availability | the hub (source connected, samples arriving) | PIPELINE_UP / DOWN; `pipeline_l` / `pipeline_d` |
+| Measurement validity | the hub (fresh OK measurement) | LIGHT_VALID / DISTANCE_VALID; SENSOR_VALID; `valid_l` / `valid_d` (semantics unchanged) |
+| Diagnostic readiness | `oc_fusion` / `oc_position` | capture acceptance or rejection (unchanged) |
+
+- **Distance:** `oc_distance_health` exactly as delivered in #62. MEASURED and NO_RANGE are healthy. FAULT, and any sample the classifier rejects (`-EINVAL`), are failures. The rule is per sample, with no debounce or strike rule (item 1).
+- **Light (item 2):** the new `oc_light_health` follows the same pattern. OK is MEASURED. SATURATED is SATURATED and healthy: a working ADC whose input is at full scale, for example under strong light, is not an ADC hardware failure. NACK, TIMEOUT and IO_ERR are FAULT. Anything else, or a sample that fails `oc_sample_validate` or is not a light sample, is `-EINVAL` and never healthy.
+- **SENSOR_FAIL / SENSOR_OK** are now hardware-health transitions. The event layout is unchanged. The heartbeat state is READY only when the reader is connected and its latest sample is hardware-healthy.
+- **What is preserved:**
+  - Every sample is still sent to the hub.
+  - `non_ok` still counts every non-OK sample. A new `hw_fault` counter (a subset of `non_ok`) is added to STAT and SUMMARY.
+  - A SATURATED or RANGE_ERR sample is still not a valid measurement and still cannot enter a capture (optical rejection unchanged).
+  - Provenance is unchanged.
+- **Test seam `--sim-invalid-after-ms N`** (readers, SIMULATED only; refused together with `--live`): after N ms the simulated distance source gives RANGE_ERR with aux `0x71` (NO_CONVERGE, the real no-target signature), and the simulated light source gives SATURATED. Injected faults still take precedence. This is a test input only, not a calibration.
+
+### 38.3 B2: supervisor service and health evidence (`src/oc_role_supervisor.c`)
+
+- SYSTEM_STATE gains `reader_l=` / `reader_d=` (`down|starting|ok|failing`), and `service=ok|partial` at the end of the line. Existing tokens and their order are unchanged, so `storage=ok complete` still matches. `complete` keeps its meaning: hub ready, both pipelines up, both measurements valid, storage healthy.
+- **service=ok** means hub READY, both readers `ok`, both pipelines up, and storage `ok`, or storage `unknown` only after this hub instance's own clean capture close. It does not require valid measurements. It is the healthy-idle condition (#50 R2(e)).
+- **Reader `ok`** requires a READY heartbeat from the current instance with attempted (c0) greater than 0. Stale, missing or previous-instance evidence cannot establish current health:
+  - a reader is `starting` until its own first classified sample;
+  - a replacement starts again from `starting`;
+  - DEGRADED gives `failing`;
+  - a SENSOR_FAIL event from the live instance gives `failing` immediately.
+- **Storage `unknown` after a close:** `storage_closed_inst` records the hub instance whose OK→unknown capture close was observed. A new hub instance, or `unknown` without an observed close, does not count.
+- **Historical `degraded=` is unchanged.** `service=` is the current-readiness signal. Losses of service are written immediately; improvements are coalesced as before.
+- **Log texts:** SENSOR_FAIL now says "(hardware fault)". SENSOR_OK says "hardware healthy again … (not a valid-measurement claim)".
+
+### 38.4 B3: soak workload, readiness, verdict and `mech_e`
+
+- **Workloads** (`tools/soak/ocsoak.py`, `--workload`):
+  - `fixed-target` is the graded workload. It is the default and is required for `--mode graded`. A fixed physical target is in front of the VL6180X, so both measurements stay valid.
+  - `no-target` is for rehearsals only.
+  - An unknown workload is refused. A run whose meta declares no workload is held to `fixed-target`.
+  - The graded LIVE workload is therefore unattended: device idle in its fixture, fixed target present, scheduled fault injection, no operator.
+- **Readiness for fault injection** no longer depends on `complete`. It uses the workload's whole-word tokens: `service=ok valid_l=1 valid_d=1` (fixed-target) or `service=ok valid_l=1` (no-target), plus the existing settle window. A no-target device is ready for a no-target workload. A `complete` line without `service=ok` is not ready.
+- **Recovery levels** (`soak_verdict.py`, `mech_e.analyze_trial`):
+  - Service recovery is the first `service=ok` after the replacement's PIPELINE_UP and CHILD_READY; for a hub fault, after both readers' PIPELINE_UP.
+  - Service recovery is always required in the soak.
+  - Valid-measurement recovery is additionally required for every reader the workload expects valid: both for fixed-target, light only for no-target.
+  - Rows report `recovery_level` (`service`, `valid+service`), `service_ms`, `valid_ms` and `missing`. A distance fault in a no-target rehearsal recovers at `service` level and is never reported as a valid-measurement recovery.
+  - The `mech_e` default criterion for Mechanism E experiments is unchanged: valid-measurement recovery, with a target present. Service timing is an additional field (`require_service=False` by default).
+- **storage_finalization** (new verdict check, project class; obligation 37.11 items 1–2; review item 4):
+  - **PASS** needs both pieces of evidence: the supervisor's summary (`STORAGE_FINAL status=closed|open final_heartbeat=1`, exactly once) and the hub's direct evidence (`STORE_CLOSE rc=0 … inst=N` in `raw/supervisor.stdout` from the same hub instance N as STORAGE_FINAL; a close by an earlier instance, or without `inst=`, is not evidence, per review finding 1 in 38.10).
+  - **FAIL:** `status=failed`, `storage=failed`, any STORE_FAIL, a non-zero `rc` on any STORE_CLOSE line (an earlier instance's failed close is not masked), `n/a` with a configured store, or more than one STORAGE_FINAL.
+  - **INCOMPLETE:** STORAGE_FINAL missing, `unconfirmed`, `final_heartbeat=0`, or no `STORE_CLOSE rc=0` from the final hub instance.
+  - Refused results (`diag_quota`) are reported in the check's detail; capacity exhaustion is not a failure (38.5).
+  - Exit status 0 is never sufficient. Shutdown exit semantics are unchanged.
+- **Preserved:** `graded_configuration` now also requires the fixed-target workload. Continuity, duration, build identity, fault-injection and raw-evidence requirements are unchanged. No criterion was relaxed to obtain a pass.
+
+### 38.5 Evidence capacity, `-EDQUOT` (review item 3)
+
+See the 37.2 table row and paragraph. `src/oc_role_hub.c`:
+- When a result append returns `-EDQUOT`, the hub writes one critical `STORE_CAPACITY origin=… errno=122 stream=evidence` line per hub instance.
+- `diag_quota=` in STORE_CLOSE counts the refused results.
+- Each refused result stays `DIAGRESULT saved=0 store_err=-122`, shown `[UNSAVED]`.
+- No STORE_FAIL is latched, and `oc_store` is not changed. Nothing is rotated or deleted.
+- Test `e_store_evidence_full_warns_once`: the store is filled to its real cap, then two manual entries are made. It checks: two unsaved results, exactly one STORE_CAPACITY, no STORE_FAIL, `storage=ok`, `degraded=0`, `STORAGE_FINAL status=closed final_heartbeat=1`, `STORE_CLOSE rc=0 diag_quota=2`, and that the store directory did not shrink.
+
+### 38.6 Emitter IDs and result format v1 (review item 5); smaller items
+
+- **Format v1 approval recorded:** Kacper approved diag result format v1 in his PR #61 review; `include/oc_diag_fmt.h` STATUS updated.
+- **Emitter IDs** are now defined once in `include/oc_emitter.h`. It depends only on `<stdint.h>`, so there is no circular include. `oc_capture_fmt.h` and `oc_diag_fmt.h` include it. Values 1–4 are unchanged, and `test_diag_fmt` pins them. Serialized formats and provenance contracts are unchanged.
+- **Item 6:** §36.4's historical `store_open` description now points to 37.2.
+- **Item 7:** `tests/test_flash.c` takes the frozen snapshot with `memcpy` before the bytewise compare. The other `memcmp` snapshots in the tests were inspected; they already use `memcpy`. No assertion changed.
+
+### 38.7 Fail-first evidence
+
+| Item | Against | Before the change | After |
+|---|---|---|---|
+| Health scenarios (`e_health_*`) | supervisor and readers at HEAD, new tests | `B2-01`: no-target (status 5) and saturation (status 2) reported as SENSOR_FAIL, the no-target run degraded; no `service=` token; no `hw_fault` counter | pass |
+| Health from zero evidence | HEAD | `B2-01b`: SYSTEM_STATE showed `reader_l=ok` from a reader with zero attempted samples (the HEAD `reader_health` did not require evidence) | pass |
+| Evidence-full warning | HEAD, corrected fixture | `B2-01b`: no STORE_CAPACITY, no `diag_quota` (the first fixture left room for small records, `B2-01`) | pass |
+| Soak tools | `tools/soak` at HEAD | `B3-01`: 6 failures, 13 errors | 89 OK |
+| `mech_e` service stage | `tools/eval` at HEAD | `B3-02`: 6 errors | 67 OK |
+| Review finding 1, verdict | `soak_verdict.py` before the fix | `B3-03`: 3 failures, 1 error (stale-instance close, close without `inst=`, masked earlier failure, `diag_quota` detail) | 93 OK (`60`) |
+| Review finding 1, hub | `e_store_clean_close` with the hub's old STORE_CLOSE format | `B2-02`: the `inst=` check fails (line 1488) | passes (same file, after the fix) |
+
+Unit additions (`test_light` health, `test_backoff` invalid reading, `test_role_args` seam options, `test_diag_fmt` emitter pin) are new API tests with no prior implementation to fail against.
+
+### 38.8 Kacper's independent PR #61 review (head `1faf9b0`), as received
+
+- **Conclusions:** no blockers. A clean-worktree `make test` on Fedora passed. A6 passed with an inherited fd 103. A trial merge of `main` `fd31c8d` succeeded without conflicts and passed `make test`.
+- **Items and where they are handled:**
+  1. Correct 37.8 on RANGE_ERR: 37.8 and 38.2.
+  2. Light SATURATED: 38.2.
+  3. `-EDQUOT`: 37.2 and 38.5.
+  4. STORAGE_FINAL in the verdict, and the summary kept distinct from direct evidence: 38.4.
+  5. Format v1 and emitter IDs: 38.6.
+  6. 36.4 cross-reference: 38.6.
+  7. `test_flash` memcpy: 38.6.
+  8. Pi storage-latency obligation: 38.11.
+  9. This record.
+- **Limits of the review, preserved:** it is not formal approval of #61. It does not cover the entire UI, the Python tooling or the sanitizer campaign.
+
+### 38.9 Verification (targeted, host-only; raw logs in `YL626/evidence/integration-stage2b/regression/`)
+
+- **Regression batch** (`00-index.txt` lines 01–52, then BATCH_DONE). It ran on the Stage 2B code BEFORE the review fix for finding 1, which touches one hub log format string, the verdict, the synth fixture and two tests. Results:
+  - `make test`; `test-multiproc`, `test-capture`, `test-live`, `test-stress`, `test-ctl-child`, `test-fusion-mp` (including F4a), `test-ui-mp`; `test-soaktools` (89), `test-evaltools` (67). All exit 0.
+  - ASan/UBSan: light, roles, optic, diag, distance, position, multiproc, live, capture, ctl-child, fusion-mp, ui-mp. All exit 0.
+  - ASan supervisor groups: `e_health_` (6 scenarios), `e_store_` (6), `e_reconcile_`, `e_validity_`, `e_stale_validity`, `e_flapping_sensor`, `e_orderly_shutdown`, `e_reader_crash_recovers`, `e_hub_sigkill_recovers`, `e_supervised_pipeline`, `e_live_without_hardware`, `e_sui_store`. All exit 0. The 0–1 s groups were checked to have run their scenario.
+  - Valgrind: light, optic, diag, multiproc, live, capture; supervisor `e_health_`, `e_store_evidence_full`, `e_reconcile_degraded_reader`, `e_flapping_sensor` (children traced). All exit 0.
+  - `soak-smoke` (SIMULATED, about 3 min): exit 0. `git diff --check`: clean.
+  - `50-strict-O2`: exit 1, a **command error**. The 7 changed `src/` files and the C tests compiled clean. `tests/test_supervisor.c` failed only because my command omitted the Makefile's `-DOPENCHAIR_BIN/-DKILLSEAM_BIN/-DFAKE_CHILD_BIN` defines (`#error … must be defined`). The raw file is kept. It was rerun correctly as `64`.
+- Before the batch, the full plain `test_supervisor` (74 scenarios) passed on the Stage 2B C code (`sup-full-plain-pre.txt`).
+- **Post-review re-checks on the final code** (index lines 60–66, all exit 0):
+  - `test-soaktools` (93 tests);
+  - `e_store_` plain, ASan and Valgrind (6 scenarios);
+  - strict `-O2 -Werror -pedantic` over the 7 changed `src/` files and the changed C tests, with the defines;
+  - `soak-smoke`, where `storage_finalization` PASSES with the instance-tied close;
+  - `git diff --check`.
+- **Not rerun after the review fix:** the full `make test`, the multiprocess suites and the other ASan/Valgrind groups. The fix changes no logic they exercise: one format string gains a trailing ` inst=%u`, and no C consumer parses STORE_CLOSE beyond `rc=` and `diag_quota=` substrings.
+
+### 38.10 Independent focused review (fresh context, read-only)
+
+The reviewer read the reader, light classifier, supervisor, hub, sim seam, `mech_e`, `ocsoak` and `soak_verdict` diffs and `oc_emitter.h`. It built and ran nothing, and it did not inspect the C tests or the docs. It found no blocker or major issue. All findings were PLAUSIBLE.
+
+1. *Minor, fixed:* the direct close evidence was not tied to the final hub instance. The verdict took the last STORE_CLOSE line, which carried no identity. That allowed two failures:
+   - a stale `rc=0` from an earlier instance could pass a final hub killed after its STOPPING heartbeat but before closing;
+   - an earlier non-zero rc could be masked by a later clean close.
+
+   Fix: the hub appends ` inst=N` to STORE_CLOSE. The verdict requires `rc=0` from the STORAGE_FINAL hub instance and FAILs on any non-zero rc. Fail-first in `B3-03` and `B2-02`. Appending a trailing token to a run-log line is not a control-protocol change.
+2. *Minor, documented (not changed):* a light sensor stuck at the rail (OUT shorted to 3.3 V, or a railed floating ADC input) reports SATURATED, which is classified healthy, so `reader_l=ok` and `service=ok` can persist. This follows the brief and Kacper's item 2. It is acceptable only because measurement validity still rejects it: `valid_l=0`, no capture, and the graded fixed-target workload needs `valid_l=1` for readiness and recovery, so a graded run would not become ready. A no-target rehearsal would not notice. A long-run SATURATED indicator is a possible future addition that would need agreement (38.11).
+3. *Nit, accepted:* `storage_closed_inst` can be set by an ordering race, when a STORE_OK event is processed before an older heartbeat without the bit. The next heartbeat restores `ok`. `storage_closed_inst` is used only while storage is `unknown` for the same READY instance, and the reviewer found no path to a false `service=ok`. Not hardened, to keep the corrective diff small; noted for Stage 3 review.
+4. *Nit, fixed:* capacity exhaustion was invisible to the verdict. The `storage_finalization` detail now reports `diag_quota` (summed over STORE_CLOSE lines). It remains not a failure.
+5. *Nit, documented:* reader `ok` and `service=ok` are only as fresh as the last heartbeat, and SYSTEM_STATE is written on change. A long-lived `service=ok` line is not a liveness statement; hangs are caught by the restart policy (HANG / NO_HEARTBEAT). Recovery analysis takes the first `service=ok` after the replacement's PIPELINE_UP and ready stage, so this cannot produce a false RECOVERED.
+
+The reviewer also confirmed these points as correct:
+- valid-measurement semantics are unchanged;
+- the first-sample race is covered;
+- stale or previous-instance evidence cannot establish health;
+- `-EINVAL` is never healthy;
+- `complete` is unchanged;
+- the EDQUOT path does not latch;
+- workload spoofing and `n/a` cases are handled;
+- the `mech_e` default criterion is unchanged;
+- the seam is refused with live input;
+- emitter values are unchanged;
+- no thresholds, cadence, filtering or pin mappings changed.
+
+### 38.11 Limitations and carried obligations
+
+- **Host-only, SIMULATED.** Nothing ran on the Pi. The no-target behaviour is tested with the simulated NO_CONVERGE signature, plus Kacper's LIVE replay of the 2026-12-03 Pi samples through `oc_distance_health` (#62). The integrated reader and supervisor path has not seen a real VL6180X or ADS1115.
+- **STORE_CAPACITY** reaches only the hub's run log (stdout). The control protocol has no capacity event, so the warning is not in the supervisor's fallback log. The UI store status still shows `[OK]` while results show `[UNSAVED]`. Changing either needs a protocol or UI decision with Kacper.
+- **SATURATED is hardware-healthy** (finding 2). The validity gate, not health, catches a railed sensor.
+- **Freshness** (finding 5): reader health is only as fresh as the last heartbeat.
+- **The graded workload needs a physical fixed target** in the fixture. Its geometry and distance are not yet chosen and depend on positioning calibration (gate D). The graded LIVE soak is not started and must not start before Stage 3 acceptance (gate E).
+- **Not run here:** the full `make asan`, `make memcheck`, full `memcheck-supervisor`, strict `-O2` over all sources, the mutation campaign and benchmarks. These belong to the Stage 3 acceptance campaign, which is deferred.
+- **Pi obligation (Kacper's item 8):** on the Pi, measure the store's forced-sync latency (`append_ns_max` and its distribution, not only the maximum) against the supervisor's hub heartbeat deadline. During storage operations, also inspect sample loss (the hub's lost-sequence counters) and UI responsiveness. This joins the open Pi measurements: SD forced-sync latency, p99 UI service latency, start-up history scan, restart-policy values.
+- Carried unchanged:
+  - 37.11 item 3 (`close_range` on the Pi OS) and item 4 (no end-to-end capture-mode shutdown store-failure test). Items 1–2 are now implemented (38.4).
+  - The VL6180X IR-interference measurement (36.7).
+  - The supervisor's own restarter decision before the 48 h soak.
+
+### 38.12 Stage 2B provisional acceptance: confirmations (2026-12-06)
+
+Alan provisionally accepted Stage 2B on the report and asked for these points to be confirmed and recorded before the commit. No further implementation defect was found. One regression test was added (item 2).
+
+1. **Fixed target is a graded-soak workload decision only.** It is not a hardware-health or normal-operation requirement:
+   - `fixed-target` exists only in `tools/soak` (`ocsoak.WORKLOADS`, `graded_configuration`).
+   - Nothing in the C system requires a target.
+   - Persistent NO_RANGE is healthy and non-degraded operation. `e_health_no_target_is_healthy` checks `service=ok`, `reader_d=ok`, no SENSOR_FAIL, no DEGRADED event and `degraded=0` at SUPERVISOR_STOP.
+   - The fixed target exists so that the graded soak can show valid-measurement recovery of both readers.
+2. **No-target rehearsals relax distance validity only.**
+   - `WORKLOADS["no-target"]` keeps `expect_valid=("light",)`, and its readiness tokens include `valid_l=1`.
+   - A light fault in a no-target rehearsal still requires a valid light measurement after recovery. Service alone is not recovery.
+   - New test `test_no_target_still_requires_valid_light_recovery`: when the replacement's SENSOR_VALID is dropped, it expects NOT_RECOVERED with `missing` containing `valid` and not `service`, `all_planned_faults` FAIL, and no REHEARSAL-PASS. It passes on the real code and fails on a mutant with `expect_valid=()` (`B3-04`).
+   - Evidence rows keep the two levels apart: `recovery_level` is `service` or `valid+service`, with separate `service_ms` and `valid_ms`. A distance fault in a no-target rehearsal is reported at `service` level, never as valid-measurement recovery.
+3. **`-EDQUOT` means evidence capacity exhaustion, not failed storage hardware.**
+   - The store is open and healthy, and has refused a record at its `max_segments` cap before any I/O (37.2, 38.5).
+   - Refused results stay visibly `[UNSAVED]` (`DIAGRESULT saved=0 store_err=-122`). The verdict reports the refused-result count (`storage_finalization` detail `diag_quota`).
+   - Limitation accepted as is, with no protocol change and no UI redesign: the warning reaches only the hub's run log, and the UI store status reads `[OK]` beside unsaved results.
+4. **Summary and direct evidence stay distinct.**
+   - The supervisor's STORAGE_FINAL is a health summary from the final hub heartbeat.
+   - The matching final hub's `STORE_CLOSE rc=0 … inst=N` is direct close evidence.
+   - Both are required, and they must name the same hub instance.
+   - Regression tests kept: `test_close_from_an_earlier_hub_instance_is_not_evidence`, `test_close_without_instance_is_not_evidence`, `test_earlier_failed_close_is_not_masked`, `test_refused_results_are_surfaced`, and the C check in `e_store_clean_close`.
+5. **Verification status.**
+   - The final targeted checks passed on the final code (38.9, index lines 60–66).
+   - The full `make test` and the multiprocess campaigns (index lines 01–52) predate the review fix for finding 1. They will be rerun on the committed Stage 2B code during Stage 3.
+   - After the item 2 test, `test-soaktools` was rerun (index line 67).
+6. **Pi environment, as reported by Alan** (2026-12-06; not inspected by Claude; no project code has run there):
+
+   | Item | Value |
+   |---|---|
+   | OS | Debian 13.7 "Trixie", aarch64 |
+   | Kernel | Linux 6.18.50+rpt-rpi-v8 |
+   | Compiler | GCC 14.2.0 |
+   | C library | glibc 2.41 |
+   | Device nodes | `/dev/i2c-1`, `/dev/gpiochip0`, `/dev/gpiochip1`; `/dev/fb0` and `/dev/dri/card0` present |
+   | Free storage | about 25 GB |
+
+   - **Display:** which node, if any, drives the PiTFT is NOT verified. No overlay, framebuffer or GPIO mapping is assumed from this list.
+   - **`close_range` (37.11 item 3):** glibc 2.41 (≥ 2.34) and Linux 6.18 (≥ 5.9) support it. Actual execution of the test harness on the Pi is unverified, so the obligation stays open until the suites run there.
+   - **Build:** GCC 14.2 accepts `-std=c23`, but the project has not been built on the Pi yet.
+
+### 38.13 Resume point (2026-12-06)
+
+- **State.** `YL626-integration` = `1faf9b0` (the PR #61 head) + merge `a52a47d` (B1) + the Stage 2B commits: implementation, tests and docs; raw evidence; session transcript. Not pushed. #61 is not merged. Drafts #53–#57 are closed as superseded.
+- **Next: Stage 2C.** Its scope will be set by Alan. Then the Stage 3 acceptance campaign (gates B–C), which includes rerunning the full `make test` and the multiprocess, ASan and Valgrind campaigns on the committed code (38.12 item 5). After that come physical acceptance (gate D) and release and the graded soak (gate E).
+- **Not authorized without approval:** pushing, updating or merging #61, the full acceptance campaign, calibration-threshold changes, the physical UI, and the soak.
+- **Carried obligations:** see 38.11, plus `close_range` on the Pi (38.12 item 6).

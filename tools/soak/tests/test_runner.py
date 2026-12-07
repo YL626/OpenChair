@@ -215,7 +215,7 @@ class Disk(unittest.TestCase):
 
 def args(**kw):
     d = dict(mode="rehearsal", env=None, duration_s=None, schedule=None, min_duration_s=None,
-             expected_bytes_per_hour=None, headless_approved=False)
+             expected_bytes_per_hour=None, headless_approved=False, workload=None)
     d.update(kw)
     return argparse.Namespace(**d)
 

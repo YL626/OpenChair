@@ -121,7 +121,9 @@ struct hub_run {
                                  * 0 if none. Survives the store's close for the final heartbeat. */
     uint64_t store_next_tick;
     bool store_fail_noted;
+    bool store_cap_noted;       /* Stage 2B: STORE_CAPACITY warned (once per hub instance) */
     uint64_t diag_saved, diag_unsaved;
+    uint64_t diag_quota;        /* Stage 2B: results refused with -EDQUOT (evidence cap; store still OK) */
     uint64_t append_ns_last, append_ns_max;   /* forced-sync oc_diag_append (host measurement) */
     /* S9.2: user interface (--ui); fus_on then means "a session is bound" */
     bool ui_on;
@@ -769,6 +771,31 @@ static void fusion_report(struct hub_run *h)
         h->fus_report_rc = frc;     /* separate from the capture's report status */
 }
 
+/* Stage 2B (Kacper's PR #61 review, item 3): the evidence stream reached its
+ * max_segments cap, so oc_store refused the result with -EDQUOT before any
+ * I/O. That is capacity exhaustion, not a store failure: the store stays OK
+ * and open, nothing is rotated or deleted (evidence is protected), STORE_FAIL
+ * is not latched and no durability is claimed for the refused result. Every
+ * refused result is still reported (DIAGRESULT saved=0 store_err=-122) and
+ * shown [UNSAVED]; this warning is written once per hub instance, so a full
+ * store cannot flood the log. The hub has no fallback-log channel of its own
+ * (the control protocol has no capacity event), so the warning is in the
+ * hub's run log. */
+static void note_store_capacity(struct hub_run *h)
+{
+    h->diag_quota++;
+    if (h->store_cap_noted)
+        return;
+    h->store_cap_noted = true;
+    int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "STORE_CAPACITY origin=%s errno=%d stream=evidence (segment cap reached; "
+                                 "this and later results are shown UNSAVED; nothing is rotated or deleted; "
+                                 "the store stays open and is not failed; warned once per hub instance)",
+                                 h->origin_name, EDQUOT);
+    if (frc != 0 && h->fus_report_rc == 0)
+        h->fus_report_rc = frc;
+}
+
 /* S7.2: persist (if a store is open and healthy) and report one diagnostic
  * result. A result is always reported, saved or not; nothing is retried. */
 static void diag_report(struct hub_run *h, const struct oc_diag_result *r, bool *saved_out,
@@ -786,6 +813,8 @@ static void diag_report(struct hub_run *h, const struct oc_diag_result *r, bool 
         if (append_ns > h->append_ns_max)
             h->append_ns_max = append_ns;
         saved = serr == 0;
+        if (serr == -EDQUOT)
+            note_store_capacity(h);
     } else {
         const int se = diag_store_fault(h);   /* 0: no store requested (not a failure) */
         serr = se != 0 ? -se : 0;
@@ -1752,8 +1781,9 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         if (crc != 0 && h.store_errno == 0)
             h.store_errno = crc < 0 ? -crc : EIO;
         (void)oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
-                                 "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu", crc,
-                                 (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
+                                 "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu diag_quota=%llu inst=%u",
+                                 crc, (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved,
+                                 (unsigned long long)h.diag_quota, h.opts->instance);
         note_diag_store_failure(&h, ev_now(&h));
     }
     if (h.ctl.enabled) {

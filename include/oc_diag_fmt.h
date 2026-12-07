@@ -3,9 +3,10 @@
 
 /* oc_diag_fmt: on-disk payload of one diagnostic result (S7.2, #35).
  *
- * STATUS: [REVIEW: Kacper]. The emitter values, the record kind used for
- * manual entry and this payload layout are PROVISIONAL until reviewed with
- * the oc_store owner. They use only existing oc_store features: one
+ * STATUS: APPROVED (format v1). Kacper, the oc_store owner, approved the
+ * emitter values, the record kind used for manual entry and this payload
+ * layout in his PR #61 review (IMPLEMENTATION_NOTES section 38). They use
+ * only existing oc_store features: one
  * OC_REC_RESULT record in OC_STREAM_EVIDENCE, appended with
  * OC_STORE_FORCE_SYNC (DESIGN.md section 4: results force a sync).
  *
@@ -50,17 +51,15 @@
 #include <stdint.h>
 
 #include "oc_diag.h"
+#include "oc_emitter.h"
 #include "oc_store.h"
 
 #define OC_DIAG_FMT_VERSION 1u
 #define OC_DIAG_FMT_SIZE 192u
 
-/* oc_prov.emitter values [REVIEW: Kacper]; distinct from OC_EMIT_LIGHT_READER (1)
- * and OC_EMIT_DISTANCE_READER (2) in oc_capture_fmt.h. */
-enum oc_diag_emitter : uint8_t {
-    OC_EMIT_HUB_DIAG = 3,
-    OC_EMIT_MANUAL_ENTRY = 4
-};
+/* oc_prov.emitter values OC_EMIT_HUB_DIAG (3) and OC_EMIT_MANUAL_ENTRY (4),
+ * defined with every other emitter in oc_emitter.h (distinct from the sensor
+ * readers' 1 and 2). */
 
 /* Provenance for r. -EINVAL for NULL or an unknown method. */
 int oc_diag_prov(const struct oc_diag_result *r, struct oc_prov *out);

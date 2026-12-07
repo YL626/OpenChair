@@ -83,3 +83,16 @@ int oc_sim_moving_reading(uint32_t seq, struct oc_sim_reading *out)
     *out = (struct oc_sim_reading){.status = OC_ST_OK, .value = seq % 2u ? 60 : 40};
     return 0;
 }
+
+int oc_sim_invalid_reading(uint8_t source, struct oc_sim_reading *out)
+{
+    if (out == nullptr)
+        return -EINVAL;
+    if (source == OC_SOURCE_DISTANCE)
+        *out = (struct oc_sim_reading){.status = OC_ST_RANGE_ERR, .value = 0, .aux = OC_SIM_NO_TARGET_AUX};
+    else if (source == OC_SOURCE_LIGHT)
+        *out = (struct oc_sim_reading){.status = OC_ST_SATURATED, .value = 0, .aux = 0};
+    else
+        return -EINVAL;
+    return 0;
+}

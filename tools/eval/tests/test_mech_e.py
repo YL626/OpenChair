@@ -316,5 +316,85 @@ class Targets(unittest.TestCase):
         self.assertEqual(s["by_isolation"]["isolated"]["trials"], 0)
 
 
+class ServiceRecovery(unittest.TestCase):
+    """Stage 2B: hardware/service recovery (SYSTEM_STATE service=ok) is a separate stage from
+    valid-measurement recovery (SENSOR_VALID). The default criterion is unchanged."""
+
+    SERVICE = "hub=READY light=READY distance=READY valid_d=0 partial reader_d=ok service=ok"
+
+    def no_target_distance_crash(self, service=True):
+        log = Log()
+        log.add(0, "SPAWN", "distance", 2, 102, "role=x exec=ok")
+        log.add(1, "CHILD_READY", "distance", 2, 102)
+        log.add(20, "PIPELINE_UP", "distance", 2, 102)
+        log.add(5000.3, "CONTROL_EOF", "distance", 2, 102)
+        log.add(5000.5, "RECOVERY_STATE", "distance", 2, 102, "from=READY to=BACKOFF reason=CRASH")
+        log.add(6000, "SPAWN", "distance", 5, 105, "role=x exec=ok")
+        log.add(6001, "CHILD_READY", "distance", 5, 105)
+        log.add(6020, "PIPELINE_UP", "distance", 5, 105)                  # no SENSOR_VALID: no target
+        if service:
+            log.add(6300, "SYSTEM_STATE", "supervisor", "-", 1, self.SERVICE)
+        return log
+
+    def test_default_still_requires_valid(self):
+        t = mech_e.analyze_trial(inj(5000, "distance", 2, 102), self.no_target_distance_crash().events(), None)
+        self.assertEqual(t["status"], "NOT_RECOVERED")                     # unchanged: valid is recovery
+        self.assertAlmostEqual(t["service_ms"], 1300.0, places=3)          # still measured, not counted
+        self.assertEqual(t["missing"], ["valid"])
+
+    def test_service_only_recovery_is_labelled(self):
+        t = mech_e.analyze_trial(inj(5000, "distance", 2, 102), self.no_target_distance_crash().events(), None,
+                                 expect_valid=("light",), require_service=True)
+        self.assertEqual((t["status"], t["recovery_level"]), ("RECOVERED", "service"))
+        self.assertNotIn("valid_ms", t)
+        self.assertAlmostEqual(t["recovered_ms"], 1300.0, places=3)
+
+    def test_service_required_and_missing(self):
+        log = self.no_target_distance_crash(service=False)
+        t = mech_e.analyze_trial(inj(5000, "distance", 2, 102), log.events(), None,
+                                 expect_valid=("light",), require_service=True)
+        self.assertEqual((t["status"], t["missing"]), ("NOT_RECOVERED", ["service"]))
+
+    def test_service_before_the_replacement_does_not_count(self):
+        log = Log()
+        log.add(0, "SPAWN", "light", 1, 101, "role=x exec=ok")
+        log.add(1, "CHILD_READY", "light", 1, 101)
+        log.add(20, "PIPELINE_UP", "light", 1, 101)
+        log.add(21, "SENSOR_VALID", "light", 1, 101)
+        log.add(5000.3, "CONTROL_EOF", "light", 1, 101)
+        log.add(5000.4, "SYSTEM_STATE", "supervisor", "-", 1, self.SERVICE)   # stale: before the spawn
+        log.add(6000, "SPAWN", "light", 4, 104, "role=x exec=ok")
+        log.add(6001, "CHILD_READY", "light", 4, 104)
+        log.add(6020, "PIPELINE_UP", "light", 4, 104)
+        log.add(6021, "SENSOR_VALID", "light", 4, 104)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None, require_service=True)
+        self.assertEqual((t["status"], t["missing"]), ("NOT_RECOVERED", ["service"]))
+
+    def test_hub_service_needs_both_pipelines(self):
+        log = Log()
+        reader_start(log, 0, "hub", 3, 103)
+        reader_start(log, 10, "light", 1, 101)
+        reader_start(log, 10, "distance", 2, 102)
+        log.add(5000.2, "CONTROL_EOF", "hub", 3, 103)
+        log.add(6000, "SPAWN", "hub", 6, 106)
+        log.add(6001, "CHILD_READY", "hub", 6, 106)
+        log.add(6500, "PIPELINE_UP", "light", 1, 101)
+        log.add(6501, "SENSOR_VALID", "light", 1, 101)
+        log.add(6510, "SYSTEM_STATE", "supervisor", "-", 1, self.SERVICE)   # before distance's pipeline
+        log.add(6540, "PIPELINE_UP", "distance", 2, 102)
+        t = mech_e.analyze_trial(inj(5000, "hub", 3, 103), log.events(), None, expect_valid=("light",),
+                                 require_service=True)
+        self.assertEqual(t["status"], "NOT_RECOVERED")
+        log.add(6600, "SYSTEM_STATE", "supervisor", "-", 1, self.SERVICE)
+        t = mech_e.analyze_trial(inj(5000, "hub", 3, 103), log.events(), None, expect_valid=("light",),
+                                 require_service=True)
+        self.assertEqual((t["status"], t["recovery_level"]), ("RECOVERED", "valid+service"))
+        self.assertAlmostEqual(t["service_ms"], 1600.0, places=3)
+
+    def test_no_criterion_is_refused(self):
+        with self.assertRaises(ValueError):
+            mech_e.analyze_trial(inj(5000), [], None, expect_valid=(), require_service=False)
+
+
 if __name__ == "__main__":
     unittest.main()

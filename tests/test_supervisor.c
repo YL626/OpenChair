@@ -1475,8 +1475,17 @@ static void e_store_clean_close(void)
     CHECK(line_from(f, stop, "ev=RECONCILED comp=hub", "fact=storage value=unknown") > stop);
     CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "degraded=0") > stop);
     CHECK(line_with(f, "ev=STORAGE_FINAL", "storage=unknown status=closed final_heartbeat=1") > stop);
+    /* Stage 2B review finding 1: the direct close names the same hub instance as STORAGE_FINAL,
+     * so a verdict can tie the two (a close by an earlier instance is not evidence). */
+    char itok[32] = "";
+    const long fl = line_with(f, "ev=STORAGE_FINAL", NULL);
+    const char *ip = fl >= 0 ? strstr(f + fl, " inst=") : NULL;
+    unsigned inst = 0;
+    CHECK(ip != NULL && sscanf(ip, " inst=%u", &inst) == 1 && inst > 0);
+    snprintf(itok, sizeof itok, " inst=%u", inst);
     free(f);
     CHECK(out_has(&r, "STORE_CLOSE rc=0", NULL));
+    CHECK(inst > 0 && out_has(&r, "STORE_CLOSE rc=0", itok));
 }
 
 /* The final STOPPING heartbeat never arrives: the last claim (ok) is not
@@ -2052,6 +2061,204 @@ static void e_stale_validity_expires(void)
     WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "valid_l=0 valid_d=1"), 3000);
     CHECK(flog_has(&r, "ev=SYSTEM_STATE", "reader_l=ok"));
     CHECK(counted_for(&r, "light") == 0);
+    finish(&r);
+}
+
+static long long out_last(struct run *r, const char *a, const char *b, const char *key);
+
+/* Offset of the first line at or after `from` that contains a, b and c, or -1. */
+static long line3(const char *text, long from, const char *a, const char *b, const char *c)
+{
+    for (long o = line_from(text, from, a, b); o >= 0; o = line_from(text, o + 1, a, b))
+        if (line_with(text + o, c, NULL) == 0)
+            return o;
+    return -1;
+}
+
+static long long g_tree_bytes;
+
+static int tree_add(const char *path, const struct stat *st, int flag, struct FTW *ftw)
+{
+    (void)path;
+    (void)ftw;
+    if (flag == FTW_F)
+        g_tree_bytes += (long long)st->st_size;
+    return 0;
+}
+
+/* Total size of the regular files under dir, or -1. */
+static long long dir_bytes(const char *dir)
+{
+    g_tree_bytes = 0;
+    return nftw(dir, tree_add, 16, FTW_PHYS) == 0 ? g_tree_bytes : -1;
+}
+
+/* ---- Stage 2B: hardware health, measurement validity, readiness ----
+ * The readers classify every sample (oc_distance_health, oc_light_health):
+ * only FAULT (or an input the classifier rejects) is a sensor failure. A
+ * working sensor without a usable measurement (no distance target, a
+ * saturated light code) is healthy hardware with no valid measurement:
+ * no SENSOR_FAIL, not DEGRADED, reader_X=ok, valid_X=0. SYSTEM_STATE's
+ * service= token is hardware/service readiness (every process ready, both
+ * pipelines up, both readers' hardware healthy on fresh current-instance
+ * evidence, storage ok or n/a); complete/partial keeps its meaning (also
+ * both measurements valid). */
+
+/* A pass-through hub proxy (drops nothing), so OC_FAKE_APPEND reaches the
+ * real readers. */
+static bool start_append(struct run *r, const char *app, const char *const *extra)
+{
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "99", "OC_FAKE_APPEND", app, NULL};
+    return start_env(r, "hub_proxy_drop", extra, env);
+}
+
+/* Shared body: one reader (`role`) gives a healthy-but-invalid reading from
+ * its second sample on (distance: RANGE_ERR NO_CONVERGE = no target; light:
+ * SATURATED). Healthy idle operation: never a sensor failure, never
+ * degraded, service ready without a valid measurement; the non-OK samples
+ * are still counted (reader non_ok) and are not hardware faults. */
+static void healthy_without_measurement(const char *role)
+{
+    struct run r;
+    char app[64], fail[48], vtok[16], htok[32];
+    snprintf(app, sizeof app, "%s:--sim-invalid-after-ms 1", role);
+    snprintf(fail, sizeof fail, "ev=SENSOR_FAIL comp=%s", role);
+    const bool light = strcmp(role, "light") == 0;
+    snprintf(vtok, sizeof vtok, "valid_%s=0", light ? "l" : "d");
+    snprintf(htok, sizeof htok, "reader_%s=ok", light ? "l" : "d");
+    if (!start_append(&r, app, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", vtok) && flog_has(&r, "ev=SYSTEM_STATE", "service=ok"), 10000);
+    nap(2000 * (int)g_scale);
+    char *f = slurp(r.flog);
+    const long st = line3(f, 0, "ev=SYSTEM_STATE", vtok, "service=ok");     /* one line: both */
+    CHECK(st >= 0);
+    CHECK(st >= 0 && line_with(f + st, htok, NULL) == 0);
+    CHECK(st >= 0 && line_with(f + st, " partial ", NULL) == 0);           /* not complete */
+    CHECK(line_with(f, fail, NULL) < 0);
+    CHECK(line_with(f, "ev=DEGRADED", NULL) < 0);
+    CHECK(line_with(f, "ev=SYSTEM_STATE", light ? "reader_l=failing" : "reader_d=failing") < 0);
+    free(f);
+    CHECK(counted_for(&r, role) == 0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=0"));
+    char sum[48];
+    snprintf(sum, sizeof sum, "SUMMARY role=%s", role);
+    CHECK(out_last(&r, sum, NULL, " non_ok=") > 0);                            /* accounting kept */
+    CHECK(out_last(&r, sum, NULL, " hw_fault=") == 0);                         /* not a hardware fault */
+}
+
+static void e_health_no_target_is_healthy(void)
+{
+    healthy_without_measurement("distance");
+}
+
+static void e_health_light_saturation_is_not_a_fault(void)
+{
+    healthy_without_measurement("light");
+}
+
+/* Shared body: the distance sensor alternates a genuine hardware fault
+ * (TIMEOUT) with `then` (no target, or a valid range) every 400 ms (x scale),
+ * so heartbeats see both. Each fault is a SENSOR_FAIL and degrades the run
+ * (historical degraded=1); hardware health recovers (SENSOR_OK, then
+ * reader_d=ok) in both cases, but only a valid range restores the
+ * measurement (SENSOR_VALID, valid_d=1, complete). */
+static void fault_then(bool valid_after)
+{
+    struct run r;
+    char app[96];
+    snprintf(app, sizeof app, "distance:--fault-every 2 --period-ms %u%s", 400u * g_scale,
+             valid_after ? "" : " --sim-invalid-after-ms 1");
+    if (!start_append(&r, app, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SENSOR_OK comp=distance", NULL), 10000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "reader_d=failing"), 10000);
+    nap(3000 * (int)g_scale);
+    char *f = slurp(r.flog);
+    const long sf = line_with(f, "ev=SENSOR_FAIL comp=distance", "status=4");     /* TIMEOUT */
+    const long fl = line_with(f, "ev=SYSTEM_STATE", "reader_d=failing");
+    CHECK(sf >= 0 && fl >= 0);
+    CHECK(line3(f, 0, "ev=SYSTEM_STATE", "reader_d=failing", "service=partial") == fl);   /* not ready */
+    CHECK(line_from(f, sf, "ev=SENSOR_OK comp=distance", "hardware healthy again") > sf);
+    CHECK(line_from(f, sf, "ev=DEGRADED comp=distance", "reason=sensor_fail") > sf);
+    const long ok = line_from(f, fl, "ev=SYSTEM_STATE", "reader_d=ok");            /* hardware recovered */
+    CHECK(ok > fl);
+    if (valid_after) {
+        /* measurement recovered: the hub accepted an OK sample after a fault (SENSOR_VALID per
+         * event; a 400 ms valid spell is shorter than SYSTEM_STATE's 1 s coalescing of
+         * improvements, so valid_d=1 need not appear in a SYSTEM_STATE line here) */
+        const long so = line_from(f, sf, "ev=SENSOR_OK comp=distance", NULL);
+        CHECK(so > sf && line_from(f, so, "ev=SENSOR_VALID comp=distance", NULL) > so);
+    } else {
+        CHECK(line_from(f, sf, "ev=SENSOR_VALID comp=distance", NULL) < 0);        /* hardware only */
+        CHECK(line_from(f, sf, "ev=SYSTEM_STATE", "valid_d=1") < 0);
+        CHECK(line_from(f, sf, "ev=SYSTEM_STATE", " complete ") < 0);
+        CHECK(line3(f, fl, "ev=SYSTEM_STATE", "reader_d=ok", "service=ok") >= ok);   /* service, not validity */
+    }
+    free(f);
+    CHECK(counted_for(&r, "distance") == 0);                                       /* no restart */
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1"));                      /* historical */
+    CHECK(out_last(&r, "SUMMARY role=distance", NULL, " hw_fault=") > 0);
+}
+
+static void e_health_fault_recovers_to_no_range(void)
+{
+    fault_then(false);
+}
+
+static void e_health_fault_recovers_to_valid(void)
+{
+    fault_then(true);
+}
+
+/* Missing evidence: a READY light reader whose heartbeats show no classified
+ * sample (attempted=0; proxy) never counts as healthy, so the service is
+ * never ready, while measurement validity (hub evidence) is unaffected. */
+static void e_health_requires_reader_evidence(void)
+{
+    struct run r;
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "99", "OC_FAKE_ZERO_READER_ATTEMPTED", "1", NULL};
+    if (!start_env(&r, "light_proxy_drop", RECOVERY_OPTS, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "valid_l=1 valid_d=1"), 8000);
+    nap(2000 * (int)g_scale);
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "reader_l=starting"));
+    CHECK(!flog_has(&r, "ev=SYSTEM_STATE", "reader_l=ok"));
+    CHECK(!flog_has(&r, "ev=SYSTEM_STATE", "service=ok"));
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "reader_d=ok"));                      /* control */
+    finish(&r);
+}
+
+/* Previous-instance evidence: after the distance reader dies, its health is
+ * gone (reader_d=down, service=partial) and only the replacement's own
+ * heartbeats can make it healthy again, after its spawn and readiness. */
+static void e_health_not_inherited_by_replacement(void)
+{
+    struct run r;
+    if (!start(&r, NULL, RECOVERY_OPTS))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "service=ok"), 8000);
+    pid_t ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
+    CHECK(kill(ds, SIGKILL) == 0);
+    WAIT_FOR(flog_has(&r, "ev=CHILD_READY comp=distance", "inst=4"), 10000);
+    WAIT_FOR(flog_count(&r, "ev=SYSTEM_STATE", "service=ok") >= 2, 8000);
+    char *f = slurp(r.flog);
+    const long ce = line_with(f, "ev=CHILD_EXIT comp=distance", NULL);
+    const long down = line_from(f, ce, "ev=SYSTEM_STATE", "reader_d=down");
+    const long sp = line_from(f, ce, "ev=SPAWN comp=distance", "inst=4");
+    const long rd = line_from(f, sp, "ev=CHILD_READY comp=distance", "inst=4");
+    CHECK(ce >= 0 && down > ce && sp > ce && rd > sp);
+    CHECK(down >= 0 && line_with(f + down, "service=partial", NULL) == 0);
+    const long back = line_from(f, ce, "ev=SYSTEM_STATE", "reader_d=ok");
+    CHECK(back > rd);                                       /* nothing healthy before the new instance */
+    CHECK(line_from(f, ce, "ev=SYSTEM_STATE", "service=ok") >= back);
+    free(f);
     finish(&r);
 }
 
@@ -2766,6 +2973,86 @@ static void e_sui_store_ui_recovery(void)
     close(in[1]);
 }
 
+/* Fills the store at `dir` (the hub's stream configuration) until the
+ * evidence stream is at its max_segments cap: the next append is refused
+ * with -EDQUOT. Returns false if the cap was not reached. */
+static bool prepare_full_store(const char *dir)
+{
+    if (mkdir(dir, 0700) != 0)
+        return false;
+    const struct oc_store_cfg cfg = {
+        .dir = dir,
+        .stream = {[OC_STREAM_EVIDENCE] = {4u << 20, 16}, [OC_STREAM_TRACE] = {2u << 20, 16}},
+        .batch_records = 32, .batch_ms = 500};
+    struct oc_store *st = NULL;
+    struct oc_store_report rep;
+    if (oc_store_open(&cfg, &st, &rep) != 0)
+        return false;
+    static uint8_t pay[60000];
+    memset(pay, 0x5A, sizeof pay);
+    const struct oc_prov sys = {.kind = OC_KIND_SYSTEM, .origin = OC_ORIGIN_NONE, .emitter = 9, .session_id = 1};
+    int rc = 0;
+    for (int i = 0; i < 4000 && rc == 0; i++)
+        rc = oc_store_append(st, OC_STREAM_EVIDENCE, OC_REC_EVENT, &sys, pay, sizeof pay, 0, NULL);
+    /* then the space left in the newest segment, with records of a result's size, so even
+     * the smallest result no longer fits */
+    int rc2 = rc == -EDQUOT ? 0 : -1;
+    for (int i = 0; i < 100000 && rc2 == 0; i++)
+        rc2 = oc_store_append(st, OC_STREAM_EVIDENCE, OC_REC_EVENT, &sys, pay, 192, 0, NULL);
+    return oc_store_close(st) == 0 && rc == -EDQUOT && rc2 == -EDQUOT;
+}
+
+/* Kacper's PR #61 review, item 3: a persistent store whose evidence stream is
+ * full refuses results with -EDQUOT. That is capacity exhaustion, not a store
+ * failure: results are shown [UNSAVED] and reported saved=0 store_err=-122;
+ * one STORE_CAPACITY warning per hub instance; no STORE_FAIL, storage stays
+ * ok, the run is not degraded; nothing in the store is rotated or deleted. */
+static void e_store_evidence_full_warns_once(void)
+{
+    char dir[160];
+    store_dir_path(dir, sizeof dir, "fullstore");
+    if (!prepare_full_store(dir)) {
+        CHECK(!"cannot fill the persistent store to its evidence cap");
+        return;
+    }
+    const long long before = dir_bytes(dir);
+    struct run r;
+    int in[2];
+    CHECK(pipe2(in, O_CLOEXEC) == 0);
+    g_sup_stdin = in[0];
+    const char *ex[] = {"--store-dir", dir, "--ui", "cli3", "--ui-in", "@KEYS", "--ui-out", "@SCREEN", NULL};
+    bool ok = start(&r, NULL, ex);
+    g_sup_stdin = -1;
+    close(in[0]);
+    if (!ok) {
+        close(in[1]);
+        return;
+    }
+    scr_reset();
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR((scr_pump(&r), scr_has("> Diagnose")), 10000);
+    for (int k = 0; k < 2; k++) {
+        CHECK(ui_key(&r, 'e', "unavailable", 5000) && ui_key(&r, 'e', "Code 1", 5000) &&
+              ui_key(&r, 'e', "[UNSAVED]", 5000));
+        CHECK(ui_key(&r, 'e', "> Diagnose", 5000));                 /* Done: back to the main menu */
+    }
+    WAIT_FOR(out_count(&r, "DIAGRESULT", "saved=0") == 2, 5000);
+    CHECK(out_count(&r, "DIAGRESULT", "store_err=-122") == 2);
+    CHECK(out_count(&r, "DIAGRESULT", "saved=1") == 0);
+    CHECK(out_count(&r, "STORE_CAPACITY", "errno=122") == 1);       /* once per hub instance */
+    CHECK(!out_has(&r, "STORE_FAIL", NULL));
+    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok"));
+    finish(&r);
+    CHECK(!flog_has(&r, "ev=STORE_FAIL", NULL) && !flog_has(&r, "storage=failed", NULL));
+    CHECK(!flog_has(&r, "ev=DEGRADED", NULL));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=0"));
+    CHECK(flog_has(&r, "ev=STORAGE_FINAL", "status=closed final_heartbeat=1"));
+    CHECK(out_has(&r, "STORE_CLOSE rc=0", "diag_quota=2"));
+    CHECK(dir_bytes(dir) >= before);                                /* nothing rotated away */
+    CHECK(g_scr.bad == 0);
+    close(in[1]);
+}
+
 /* Single store owner: a hub that cannot be confirmed dead (KILL_PENDING) is
  * never replaced, so no second process opens the store; the replacement opens
  * it only after the reap. */
@@ -3018,6 +3305,7 @@ int main(void)
     RUN(e_store_final_evidence_missing);
     RUN(e_sui_store_ui_recovery);
     RUN(e_sui_store_kill_pending);
+    RUN(e_store_evidence_full_warns_once);
     RUN(e_sui_endpoint_missing);
     RUN(e_sui_display_full_then_gone);
     RUN(e_hub_replacement_startup_failure);
@@ -3039,6 +3327,12 @@ int main(void)
     RUN(e_reconcile_degraded_reader);
     RUN(e_validity_requires_hub_evidence);
     RUN(e_stale_validity_expires);
+    RUN(e_health_no_target_is_healthy);
+    RUN(e_health_light_saturation_is_not_a_fault);
+    RUN(e_health_fault_recovers_to_no_range);
+    RUN(e_health_fault_recovers_to_valid);
+    RUN(e_health_requires_reader_evidence);
+    RUN(e_health_not_inherited_by_replacement);
     RUN(e_orderly_shutdown);
     RUN(e_sigterm_before_hub_ready);
     RUN(e_shutdown_escalates_stopped_children);

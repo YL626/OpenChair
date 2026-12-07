@@ -6,6 +6,8 @@
 
 #include "oc_backoff.h"
 #include "oc_sample.h"
+#include "oc_distance.h"
+#include "oc_light.h"
 #include "oc_sim_source.h"
 
 static int failures;
@@ -70,6 +72,26 @@ static void test_sim_deterministic_and_ranges(void)
         CHECK(oc_sim_reading(OC_SOURCE_DISTANCE, seq, 0, &a) == 0);
         CHECK(a.value >= 38 && a.value <= 42);
     }
+}
+
+/* Stage 2B generator: a working sensor's reading without a usable measurement,
+ * classified as healthy by the readers' classifiers (never FAULT). */
+static void test_sim_invalid_reading(void)
+{
+    struct oc_sim_reading r;
+    CHECK(oc_sim_invalid_reading(OC_SOURCE_DISTANCE, &r) == 0);
+    CHECK(r.status == OC_ST_RANGE_ERR && r.value == 0 && r.aux == OC_SIM_NO_TARGET_AUX);
+    struct oc_sample s = {.t_mono_ns = 1, .seq = 0, .source = OC_SOURCE_DISTANCE, .origin = OC_ORIGIN_SIMULATED,
+                          .status = r.status, .value = r.value, .aux = r.aux};
+    uint8_t h = 0;
+    CHECK(oc_sample_validate(&s) == 0 && oc_distance_health(&s, &h) == 0 && h == OC_DIST_HEALTH_NO_RANGE);
+    CHECK(oc_sim_invalid_reading(OC_SOURCE_LIGHT, &r) == 0);
+    CHECK(r.status == OC_ST_SATURATED && r.value == 0 && r.aux == 0);
+    s.source = OC_SOURCE_LIGHT;
+    s.status = r.status;
+    s.aux = r.aux;
+    CHECK(oc_light_health(&s, &h) == 0 && h == OC_LIGHT_HEALTH_SATURATED);
+    CHECK(oc_sim_invalid_reading(9, &r) == -EINVAL && oc_sim_invalid_reading(OC_SOURCE_LIGHT, nullptr) == -EINVAL);
 }
 
 static void test_sim_fault_every(void)
@@ -149,6 +171,7 @@ int main(void)
     test_sim_valid_samples();
     test_sim_deterministic_and_ranges();
     test_sim_fault_every();
+    test_sim_invalid_reading();
     test_sim_bad_source_leaves_output();
     test_sim_flash_pattern();
     test_sim_moving();

@@ -66,3 +66,41 @@ int oc_light_sample(struct oc_light *l, struct oc_sample *out, int *io_errno)
     };
     return 0;
 }
+
+int oc_light_health(const struct oc_sample *s, uint8_t *out)
+{
+    if (s == nullptr || out == nullptr || oc_sample_validate(s) != 0 || s->source != OC_SOURCE_LIGHT)
+        return -EINVAL;
+    uint8_t health;
+    switch (s->status) {
+    case OC_ST_OK:
+        health = OC_LIGHT_HEALTH_MEASURED;
+        break;
+    case OC_ST_SATURATED:
+        health = OC_LIGHT_HEALTH_SATURATED;
+        break;
+    case OC_ST_NACK:
+    case OC_ST_TIMEOUT:
+    case OC_ST_IO_ERR:
+        health = OC_LIGHT_HEALTH_FAULT;
+        break;
+    default:
+        return -EINVAL;   /* RANGE_ERR, STALE: not light statuses */
+    }
+    *out = health;
+    return 0;
+}
+
+const char *oc_light_health_name(uint8_t health)
+{
+    switch (health) {
+    case OC_LIGHT_HEALTH_MEASURED:
+        return "MEASURED";
+    case OC_LIGHT_HEALTH_SATURATED:
+        return "SATURATED";
+    case OC_LIGHT_HEALTH_FAULT:
+        return "FAULT";
+    default:
+        return "?";
+    }
+}

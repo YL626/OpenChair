@@ -32,6 +32,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "eval"))
 import mech_e  # noqa: E402
+import ocsoak  # noqa: E402
 import oclog  # noqa: E402
 import ocmon  # noqa: E402
 
@@ -139,7 +140,15 @@ def coverage(times: list[int], start: int, stop: int, end_max: int, gap_max: int
 
 
 def fault_trials(meta, inj_recs, events, start, stop):
-    """Per planned fault: outcome from the injection records and mech_e trial analysis."""
+    """Per planned fault: outcome from the injection records and mech_e trial analysis.
+
+    Stage 2B: recovery is judged against the run's declared workload (ocsoak.WORKLOADS;
+    a run without one is held to fixed-target, the strongest). Every fault needs
+    HARDWARE/SERVICE recovery (SYSTEM_STATE service=ok after the replacement's data reached
+    the hub) AND VALID-MEASUREMENT recovery (SENSOR_VALID) of every reader the workload
+    guarantees a valid measurement for. restored = a later SYSTEM_STATE showing every
+    readiness token of the workload on one line. The row says which recovery was shown."""
+    wl = ocsoak.workload_of(meta)
     injections = [r for r in inj_recs if r.get("type") == "injection"]
     out = []
     for fid, comp, kind, _off in meta.get("schedule", []):
@@ -160,22 +169,80 @@ def fault_trials(meta, inj_recs, events, start, stop):
         else:
             rec = mine[0]
             nxt = min((r["mono_ns"] for r in injections if r["mono_ns"] > rec["mono_ns"]), default=stop)
-            t = mech_e.analyze_trial(rec, events, nxt)
+            t = mech_e.analyze_trial(rec, events, nxt, expect_valid=wl["expect_valid"], require_service=True)
             row["trial"] = t
             row["outcome"] = t["status"]
+            row["recovery_required"] = t.get("recovery_required")
+            row["recovery_level"] = t.get("recovery_level")
             t0 = rec["mono_ns"]
-            valid_ns = t0 + int(t["valid_ms"] * 1e6) if "valid_ms" in t else None
+            rec_ns = t0 + int(t["recovered_ms"] * 1e6) if "recovered_ms" in t else None
             deg = first(events, "DEGRADED", lambda e: e.comp == comp and e.mono_ns and e.mono_ns >= t0
-                        and (valid_ns is None or e.mono_ns <= valid_ns))
+                        and (rec_ns is None or e.mono_ns <= rec_ns))
             row["degraded_visible"] = deg is not None
-            row["restored"] = valid_ns is not None and first(
-                events, "SYSTEM_STATE", lambda e: e.mono_ns and e.mono_ns >= valid_ns and " complete" in f" {e.msg}") \
-                is not None
+            row["restored"] = rec_ns is not None and first(
+                events, "SYSTEM_STATE", lambda e: e.mono_ns and e.mono_ns >= rec_ns
+                and ocsoak.state_has(e.msg, wl["ready"])) is not None
             if comp == "hub" and meta.get("store_dir"):
-                row["store_recovered"] = valid_ns is not None and first(
+                row["store_recovered"] = rec_ns is not None and first(
                     events, "STORE_RECOVER", lambda e: e.mono_ns and e.mono_ns >= t0) is not None
         out.append(row)
     return out
+
+
+def storage_finalization(meta, events, raw) -> tuple[str, dict]:
+    """Stage 2B (notes 37.11, Kacper's PR #61 review item 4). The run's persistent store must
+    be finalized and that must be EVIDENCED, never inferred from an exit status (the hub exits
+    0 after a failed close). Two independent pieces of evidence, both required:
+      summary  the supervisor's STORAGE_FINAL: status=closed (or open) with final_heartbeat=1,
+               i.e. the current hub's final STOPPING heartbeat claimed neither a failure nor
+               (for closed) an open store. A health summary, not proof of a durable close.
+      direct   the hub's own STORE_CLOSE rc=0 on its stdout (raw/supervisor.stdout), from the
+               SAME hub instance as STORAGE_FINAL (inst=; a killed hub writes none, and a close
+               by an earlier instance, or one without inst=, is not evidence for the final one).
+    FAIL: status=failed, storage=failed, any STORE_FAIL in the run, a non-zero rc on ANY
+    STORE_CLOSE line (an earlier instance's failed close is not masked by a later clean one),
+    or n/a although the run configured a store. INCOMPLETE (missing or unconfirmed evidence;
+    never a pass): no STORAGE_FINAL, status=unconfirmed or final_heartbeat=0, or no STORE_CLOSE
+    rc=0 from the final hub instance. Results refused at the evidence cap (diag_quota) are
+    reported in the detail; capacity exhaustion is not a storage failure (notes 37.2)."""
+    fin = [e for e in events if e.ev == "STORAGE_FINAL"]
+    fails = [e.seq for e in events if e.ev == "STORE_FAIL"]
+    closes = []
+    path = os.path.join(raw, "supervisor.stdout")
+    if os.path.exists(path):
+        with open(path, errors="replace") as f:
+            for line in f:
+                t = oclog.parse_tagged(line)
+                if t is not None and t[0] == "STORE_CLOSE":
+                    closes.append(t[1])
+    final_inst = str(fin[-1].inst) if fin and fin[-1].inst is not None else None
+    own = [c for c in closes if final_inst is not None and c.get("inst") == final_inst]
+    quota = 0
+    for c in closes:
+        try:
+            quota += int(c.get("diag_quota", "0"))
+        except ValueError:
+            pass
+    d = {"storage_final": fin[-1].msg if fin else None, "store_fail_events": fails[:20],
+         "store_close": own[-1] if own else None, "store_close_lines": len(closes),
+         "store_close_final_inst": final_inst, "diag_quota": quota,
+         "store_configured": bool(meta.get("store_dir")),
+         "note": "exit status 0 is not storage finalization; summary and direct close evidence "
+                 "(from the same hub instance) are both required"}
+    kv = fin[-1].kv if fin else {}
+    status, stg, fhb = kv.get("status"), kv.get("storage"), kv.get("final_heartbeat")
+    last_rc = own[-1].get("rc") if own else None
+    if len(fin) > 1:
+        return "FAIL", dict(d, reason="more than one STORAGE_FINAL")
+    if fails or status == "failed" or stg == "failed" or any(c.get("rc") != "0" for c in closes):
+        return "FAIL", dict(d, reason="storage failure or failed close")
+    if status == "n/a":
+        return ("FAIL" if d["store_configured"] else "PASS"), dict(d, reason="no store reported")
+    if not fin or status not in ("closed", "open") or fhb != "1":
+        return "INCOMPLETE", dict(d, reason="final storage status missing or unconfirmed")
+    if last_rc != "0":
+        return "INCOMPLETE", dict(d, reason="no direct STORE_CLOSE rc=0 from the final hub instance")
+    return "PASS", dict(d, reason="confirmed: final heartbeat and STORE_CLOSE rc=0")
 
 
 def fault_ok(row) -> bool:
@@ -299,7 +366,7 @@ def evaluate(run: str) -> dict:
         for cid in ("hourly_heartbeats", "process_liveness", "resident_memory", "cumulative_counts"):
             ck.add(cid, "course", "INCOMPLETE", "no STARTUP_COMPLETE..SUPERVISOR_STOPPING interval")
 
-    # ---- injected faults: detection, degradation, valid-service recovery
+    # ---- injected faults: detection, degradation, service and (per workload) valid-measurement recovery
     rows = fault_trials(meta, inj, events, start or 0, stop or (1 << 62)) if events else []
     ok_rows = [r for r in rows if fault_ok(r)]
     ck.add("injected_fault_recovered", "course", "PASS" if ok_rows else ("INCOMPLETE" if not events else "FAIL"),
@@ -328,6 +395,7 @@ def evaluate(run: str) -> dict:
     origin_live = sc is not None and sc.origin == "LIVE"
     ui_ok = bool(meta.get("ui")) or bool(meta.get("headless_approved"))
     pc = {"mode": meta.get("mode"), "input": meta.get("input"), "startup_origin": sc.origin if sc else None,
+          "workload": meta.get("workload"),
           "build_problems": bp, "binary_unchanged": sha_end_ok, "ui": meta.get("ui"),
           "headless_approved": meta.get("headless_approved")}
     if not graded:
@@ -335,7 +403,10 @@ def evaluate(run: str) -> dict:
                dict(pc, note="not a graded run (rehearsal or not LIVE): REHEARSAL verdict only"))
     else:
         ck.add("graded_configuration", "project",
-               "PASS" if (not bp and sha_end_ok and origin_live and ui_ok) else "FAIL", pc)
+               "PASS" if (not bp and sha_end_ok and origin_live and ui_ok
+                          and meta.get("workload") == ocsoak.GRADED_WORKLOAD) else "FAIL", pc)
+    sfst, sfd = storage_finalization(meta, events, raw)
+    ck.add("storage_finalization", "project", sfst, sfd)
     bad_faults = [r for r in rows if not fault_ok(r)]
     unknown = [r["id"] for r in rows if r["outcome"] == "UNKNOWN"]
     fst = "PASS" if rows and not bad_faults else ("INCOMPLETE" if unknown and len(unknown) == len(bad_faults)
@@ -344,7 +415,9 @@ def evaluate(run: str) -> dict:
            [{k: v for k, v in r.items() if k != "trial"} | ({"trial_status": r["trial"]["status"],
                                                             "reasons": r["trial"]["reasons"],
                                                             "detect_ms": r["trial"].get("detect_ms"),
-                                                            "valid_ms": r["trial"].get("valid_ms")}
+                                                            "valid_ms": r["trial"].get("valid_ms"),
+                                                            "service_ms": r["trial"].get("service_ms"),
+                                                            "missing": r["trial"].get("missing")}
                                                            if "trial" in r else {}) for r in rows])
     expected_spawns = {(r["comp"], r["trial"].get("new_inst")) for r in rows if "trial" in r}
     spawns = [(e.comp, e.inst, e.seq) for e in events

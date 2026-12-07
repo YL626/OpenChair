@@ -425,6 +425,29 @@ static void test_fusion_options(void)
     PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
           "--instance", "1", "--sim-move-after-ms", "0");
     CHECK(rc == -EINVAL);
+
+    /* Stage 2B: a working sensor without a usable measurement (readers, sim only) */
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-invalid-after-ms", "1");
+    CHECK(rc == 0 && o.sim_invalid_after_ms == 1);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-invalid-after-ms", "86400000");
+    CHECK(rc == 0 && o.sim_invalid_after_ms == 86400000);
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1");
+    CHECK(rc == 0 && o.sim_invalid_after_ms == 0);                   /* off by default */
+    PARSE(rc, o, "distance", "--input", "live", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-invalid-after-ms", "10");
+    CHECK(rc == -EINVAL && strstr(err, "--input sim") != nullptr);  /* never with LIVE input */
+    PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", "/tmp/x",
+          "--session-id", "5", "--sim-invalid-after-ms", "10");
+    CHECK(rc == -EINVAL);                                            /* readers only */
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-invalid-after-ms", "0");
+    CHECK(rc == -EINVAL);
+    PARSE(rc, o, "distance", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--sim-invalid-after-ms", "86400001");
+    CHECK(rc == -EINVAL);
 }
 
 /* S7.2: hub-owned result store and repeated test attempts. */

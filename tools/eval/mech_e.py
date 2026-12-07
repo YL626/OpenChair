@@ -24,7 +24,21 @@ instance's SPAWN line):
                 replacement hub's SPAWN)
   valid         SENSOR_VALID: the hub accepted an OK sample from the
                 replacement (hub fault: BOTH readers SENSOR_VALID after the
-                replacement hub's SPAWN). Only this counts as recovery.
+                replacement hub's SPAWN). VALID-MEASUREMENT recovery.
+  service       (Stage 2B) the first SYSTEM_STATE with service=ok after the
+                replacement's first sample (hub fault: after BOTH readers'
+                PIPELINE_UP): every process ready, both pipelines up, both
+                readers' HARDWARE healthy on current-instance evidence,
+                storage ok/n/a. HARDWARE/SERVICE recovery; it says nothing
+                about measurement validity (no distance target is healthy).
+
+Default (controlled Mechanism E experiments, unchanged): only `valid` counts
+as recovery (expect_valid = both readers, require_service = False). The soak
+verdict passes require_service=True and the readers whose valid measurement
+the workload guarantees (expect_valid); a trial is then RECOVERED only with
+service recovery AND valid recovery of every expected reader. Each trial
+records recovery_level ("valid", "service" or "valid+service"), so the two
+kinds of recovery are never confused in the evidence.
 
 A trial is RECOVERED, NOT_DETECTED, NOT_RECOVERED (with the last stage
 reached), INCONSISTENT (with reasons) or INJECTION_FAILED. Nothing missing is
@@ -76,7 +90,10 @@ def _first(events, start_ns, end_ns, pred):
     return None
 
 
-def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int | None) -> dict:
+def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int | None,
+                  expect_valid: tuple = READERS, require_service: bool = False) -> dict:
+    if not require_service and not expect_valid:
+        raise ValueError("a trial needs valid-measurement or service recovery as its criterion")
     t = {"id": inj.get("id"), "kind": inj.get("kind"), "comp": inj.get("comp"), "pid": inj.get("pid"),
          "inst": inj.get("inst"), "origin": inj.get("origin"), "reasons": []}
     if not inj.get("ok"):
@@ -125,17 +142,29 @@ def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int |
                 fs = _first(timed, sp.mono_ns, window_end_ns,
                             lambda e: e.ev == "PIPELINE_UP" and e.comp == comp and e.inst == sp.inst)
                 va = _first(timed, sp.mono_ns, window_end_ns,
-                            lambda e: e.ev == "SENSOR_VALID" and e.comp == comp and e.inst == sp.inst)
+                            lambda e: e.ev == "SENSOR_VALID" and e.comp == comp and e.inst == sp.inst) \
+                    if comp in expect_valid else None
+                pipes = fs
             else:
                 fs = _first(timed, sp.mono_ns, window_end_ns,
                             lambda e: e.ev == "PIPELINE_UP" and e.comp in READERS)
+                need = [r for r in READERS if r in expect_valid]
                 per = [_first(timed, sp.mono_ns, window_end_ns,
-                              lambda e, r=r: e.ev == "SENSOR_VALID" and e.comp == r) for r in READERS]
-                va = max(per, key=lambda e: e.mono_ns) if all(per) else None
+                              lambda e, r=r: e.ev == "SENSOR_VALID" and e.comp == r) for r in need]
+                va = max(per, key=lambda e: e.mono_ns) if need and all(per) else None
+                both = [_first(timed, sp.mono_ns, window_end_ns,
+                               lambda e, r=r: e.ev == "PIPELINE_UP" and e.comp == r) for r in READERS]
+                pipes = max(both, key=lambda e: e.mono_ns) if all(both) else None
             if fs is not None:
                 stages["first_sample"] = fs
             if va is not None:
                 stages["valid"] = va
+            if pipes is not None:
+                # hardware/service readiness after the replacement's own data reached the hub
+                sv = _first(timed, max(pipes.mono_ns, rd.mono_ns if rd is not None else 0), window_end_ns,
+                            lambda e: e.ev == "SYSTEM_STATE" and e.kv.get("service") == "ok")
+                if sv is not None:
+                    stages["service"] = sv
     for name, e in stages.items():
         t[f"{name}_ms"] = (e.mono_ns - t0) / 1e6
     order = ["detect", "spawn", "ready", "valid"]
@@ -145,15 +174,21 @@ def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int |
             t["reasons"].append(f"order_{b}_before_{a}")
     if "first_sample" in stages and "spawn" in stages and stages["first_sample"].mono_ns < stages["spawn"].mono_ns:
         t["reasons"].append("order_first_sample_before_spawn")
+    need_valid = (comp in expect_valid) if comp in READERS else any(r in expect_valid for r in READERS)
+    t["recovery_required"] = "+".join(x for x, on in (("valid", need_valid), ("service", require_service)) if on)
     if t["reasons"]:
         t["status"] = "INCONSISTENT"
     elif "detect" not in stages:
         t["status"] = "NOT_DETECTED"
-    elif "valid" not in stages:
+    elif (need_valid and "valid" not in stages) or (require_service and "service" not in stages):
         t["status"] = "NOT_RECOVERED"
         t["last_stage"] = present[-1]
+        t["missing"] = [x for x, on in (("valid", need_valid), ("service", require_service))
+                        if on and x not in stages]
     else:
         t["status"] = "RECOVERED"
+        t["recovery_level"] = t["recovery_required"]
+        t["recovered_ms"] = max(t[f"{x}_ms"] for x in t["recovery_required"].split("+"))
     return t
 
 

@@ -64,6 +64,7 @@ int oc_reader_backend_open(struct oc_reader_backend *b, const struct oc_role_opt
         b->sim_flash = source == OC_SOURCE_LIGHT && o->sim_flash_pattern;
         b->sim_move_after_ns = source == OC_SOURCE_DISTANCE
                                    ? (uint64_t)o->sim_move_after_ms * 1000000ull : 0;
+        b->sim_invalid_after_ns = (uint64_t)o->sim_invalid_after_ms * 1000000ull;
         return 0;
     }
     if (o->input != OC_INPUT_LIVE || o->i2c_dev == nullptr)
@@ -105,7 +106,9 @@ static int acquire_sim(struct oc_reader_backend *b, struct oc_sample *out, int *
     }
     const uint64_t rel = t >= b->sim_t0 ? t - b->sim_t0 : 0;
     if (rd.status == OC_ST_OK) {
-        if (b->sim_flash)
+        if (b->sim_invalid_after_ns != 0 && rel >= b->sim_invalid_after_ns)
+            rc = oc_sim_invalid_reading(b->source, &rd);   /* healthy sensor, no usable value */
+        else if (b->sim_flash)
             rc = oc_sim_flash_reading(rel, &rd);
         else if (b->sim_move_after_ns != 0 && rel >= b->sim_move_after_ns)
             rc = oc_sim_moving_reading(seq, &rd);

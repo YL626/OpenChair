@@ -39,7 +39,9 @@
  * --capture-trace-segments.
  *
  * S6.2 fusion testing (all --input sim only, rejected with --input live):
- * --sim-flash-pattern (light), --sim-move-after-ms N (distance) and, on an
+ * --sim-flash-pattern (light), --sim-move-after-ms N (distance),
+ * --sim-invalid-after-ms N (readers, Stage 2B: a working sensor without a
+ * usable measurement: distance no target, light saturated) and, on an
  * unsupervised hub, --fusion-test-begin-ms N, which runs one position-gated
  * capture attempt (oc_fusion) with a SYNTHETIC test timing profile. Its
  * results are labelled profile=SYNTHETIC-TEST diagnosis=NONE and can never be
@@ -121,6 +123,8 @@ struct oc_role_opts {
     /* S6.2 testing controls (--input sim only; SYNTHETIC, never diagnostic) */
     bool sim_flash_pattern;          /* light: oc_sim_flash_reading instead of the triangle wave */
     uint32_t sim_move_after_ms;      /* distance: 0 = off, else oc_sim_moving_reading after N ms */
+    uint32_t sim_invalid_after_ms;   /* readers: 0 = off, else oc_sim_invalid_reading after N ms
+                                      * (Stage 2B: healthy sensor, no usable measurement) */
     uint32_t fusion_test_begin_ms;   /* hub: 0 = fusion off, else one oc_fusion attempt N ms
                                       * after READY with the SYNTHETIC test flash profile */
     uint32_t fusion_test_attempts;   /* hub: attempts to run, N ms apart (default 1) */

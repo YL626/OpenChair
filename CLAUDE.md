@@ -887,18 +887,30 @@ remaining requirements), section 34 (S10.5/S10.6 review), section 27 (gate
 verbatim); sections 23-33 for detail.
 
 - INTEGRATION (Strategy B, 2026-12-06; host-only, SIMULATED; NOT pushed):
-  branch YL626-integration. Stage 1: S10 tip 578bf69 + merge of main as
-  3833674 (notes section 36). Stage 2A ACCEPTED and committed: corrections
-  955d871, evidence b3791ff (notes section 37: fusion domain check on restart
-  paths, separate capture/persistent storage health, shutdown-time storage
-  evidence and STORAGE_FINAL, test robustness, docs). NEXT: Stage 2B (needs
-  Kacper's distance hardware-health classifier; notes 37.8), then the full
-  acceptance campaign (gates B-C), then the ONE consolidated PR. No push, no
-  PR, drafts #53-#57 stay open and untouched, no merge into main until approved.
-  Carried obligations (notes 37.11): STORAGE_FINAL in the soak verdict
-  (closed/open confirmed vs failed vs unconfirmed); exit 0 is not storage
-  finalization; verify close_range on the Pi OS install; keep the capture-mode
-  shutdown storage-failure test limitation documented.
+  branch YL626-integration = consolidated PR #61 (drafts #53-#57 closed as
+  superseded; Kacper's #61 review of 1faf9b0: no blockers, NOT formal
+  approval). Stage 1 (notes section 36), Stage 2A (section 37) and Stage 2B
+  (section 38) COMMITTED; Stage 2B provisionally accepted by Alan. Stage 2B:
+  merge of main a52a47d (#60, #62 oc_distance_health); reader hardware health
+  via oc_distance_health / oc_light_health (persistent NO_RANGE and SATURATED
+  are healthy, non-degraded; validity semantics unchanged); SYSTEM_STATE
+  reader_*/service=; soak workloads (fixed-target = graded-soak decision
+  only; no-target rehearsals relax distance validity only); service vs
+  valid-measurement recovery; storage_finalization in the verdict
+  (STORAGE_FINAL summary + matching final hub STORE_CLOSE inst=); -EDQUOT =
+  evidence capacity exhaustion, not failed storage (results UNSAVED, verdict
+  diag_quota); oc_emitter.h; format v1 approved.
+  NEXT: Stage 2C (scope set by Alan), then Stage 3 acceptance (gates B-C),
+  which reruns the full make test and multiprocess campaigns (they predate
+  the last Stage 2B review fix; notes 38.12). Do not push, merge #61, change
+  calibration, implement the physical UI or start the soak without approval.
+  Pi environment (reported by Alan, notes 38.12): Debian 13.7 Trixie
+  aarch64, Linux 6.18.50+rpt-rpi-v8, GCC 14.2.0, glibc 2.41, /dev/i2c-1,
+  gpiochip0/1, /dev/fb0 + /dev/dri/card0 (PiTFT association NOT verified),
+  ~25 GB free; close_range supported by the versions, Pi execution
+  unverified. Carried: capture-mode shutdown storage-failure test limitation;
+  Pi forced-sync latency vs the hub heartbeat deadline, sample loss and UI
+  responsiveness during storage (notes 38.11).
 
 - PHASE: hardware-independent development is FINISHED. Application stages
   S1-S9 and all six S10 integration-preparation slices (S10.1-S10.6) are

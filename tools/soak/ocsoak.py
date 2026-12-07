@@ -97,6 +97,39 @@ REHEARSAL_SCHEDULE = (("f1", "light", "crash", 600.0), ("f2", "distance", "crash
                       ("f3", "light", "hang", 2400.0), ("f4", "hub", "crash", 3000.0))
 REHEARSAL_PLANNED_S = H
 LOCKED_EXIT = 75
+
+# Unattended workloads (Stage 2B). Health never requires a distance target (a working VL6180X
+# with nothing in front of it is NO_RANGE: healthy hardware, no valid measurement), so the
+# runner's readiness and the verdict's recovery criteria come from the declared workload:
+#   fixed-target  GRADED: a static, rigidly mounted matte target inside the placement window in
+#                 front of the VL6180X, the light sensor in steady ambient light (no LED, no
+#                 controller; automatic LIVE diagnosis stays disabled). Both readers give valid
+#                 measurements, so every fault must show service AND valid-measurement recovery
+#                 of both readers (the strongest criterion).
+#   no-target     rehearsals only: nothing in front of the VL6180X. Service recovery for every
+#                 fault, valid-measurement recovery for the light reader only; the distance
+#                 reader's recovery is hardware/service recovery (NO_RANGE), never claimed as
+#                 valid-measurement recovery.
+# `expect_valid` lists the readers whose valid measurement the workload guarantees; `ready`
+# lists the SYSTEM_STATE tokens that must all be on one line before a fault is injected.
+WORKLOADS = {
+    "fixed-target": {"expect_valid": ("light", "distance"),
+                     "ready": ("service=ok", "valid_l=1", "valid_d=1")},
+    "no-target": {"expect_valid": ("light",), "ready": ("service=ok", "valid_l=1")},
+}
+GRADED_WORKLOAD = "fixed-target"
+
+
+def workload_of(meta: dict) -> dict:
+    """The run's workload; a run that does not declare one (older format) is held to the
+    strongest criterion (fixed-target), never a weaker one."""
+    return WORKLOADS.get(meta.get("workload"), WORKLOADS[GRADED_WORKLOAD])
+
+
+def state_has(msg: str, tokens) -> bool:
+    """Every token appears as a whole key=value word of one SYSTEM_STATE message."""
+    words = set(msg.split())
+    return all(t in words for t in tokens)
 FLOG_NAMES = ("fallback.log",) + tuple(f"fallback.log.{k}" for k in range(1, 9))
 
 COLLECT_S = 5.0
@@ -567,9 +600,12 @@ class Runner:
 
     # -- faults
     def system_ready(self, settle_ns: int) -> bool:
-        """The latest SYSTEM_STATE says complete and nothing degraded, exited or
-        respawned within the settle window."""
-        if self.last_state is None or " complete" not in f" {self.last_state.msg}":
+        """The latest SYSTEM_STATE shows every readiness token of the workload (service=ok:
+        processes, pipelines, reader hardware health and storage; plus the valid measurements
+        the workload guarantees) and nothing degraded, exited or respawned within the settle
+        window. `complete` is not required: it needs a valid distance measurement, which a
+        healthy no-target device never has."""
+        if self.last_state is None or not state_has(self.last_state.msg, workload_of(self.meta)["ready"]):
             return False
         now = mono_ns()
         return not any(e.mono_ns and now - e.mono_ns < settle_ns for e in self.recent)
@@ -591,7 +627,8 @@ class Runner:
                     continue
                 if not f.postponed:
                     self.inj.put({"type": "POSTPONED", "id": f.fid, "comp": f.comp, "kind": f.kind,
-                                  "mono_ns": now, "reason": "system not ready (not complete or settling)"})
+                                  "mono_ns": now, "reason": "system not ready (workload readiness not shown, "
+                                                            "or settling)"})
                     f.postponed = True
                 return
             self.inj.put({"type": "ATTEMPT", "id": f.fid, "comp": f.comp, "kind": f.kind, "mono_ns": mono_ns(),
@@ -781,13 +818,19 @@ def plan(a) -> dict:
         if not env.get("OC_UI") and not a.headless_approved:
             raise ValueError("a graded run uses the integrated physical UI (OC_UI); a headless graded run needs "
                              "--headless-approved (an approved, documented deviation)")
+        if a.workload not in (None, GRADED_WORKLOAD):
+            raise ValueError(f"a graded run uses the {GRADED_WORKLOAD} workload (valid-measurement recovery of "
+                             "both readers is required)")
     planned = GRADED_PLANNED_S if graded else (a.duration_s or REHEARSAL_PLANNED_S)
     schedule = list(GRADED_SCHEDULE) if graded else (parse_schedule(a.schedule) if a.schedule
                                                      else list(REHEARSAL_SCHEDULE))
     if any(off >= planned for *_x, off in schedule):
         raise ValueError("every fault must be scheduled before the planned stop")
+    workload = a.workload or GRADED_WORKLOAD
+    if workload not in WORKLOADS:
+        raise ValueError(f"unknown workload {workload!r} (one of {', '.join(WORKLOADS)})")
     return {"env": env, "graded": graded, "planned": planned, "schedule": schedule,
-            "min_duration_s": GRADED_MIN_S if graded else (a.min_duration_s or planned)}
+            "min_duration_s": GRADED_MIN_S if graded else (a.min_duration_s or planned), "workload": workload}
 
 
 def cmd_start(a) -> int:
@@ -820,6 +863,7 @@ def cmd_start(a) -> int:
         "input": env["OC_INPUT"], "origin": "LIVE" if env["OC_INPUT"] == "live" else "SIMULATED",
         "planned_duration_s": p["planned"], "min_duration_s": p["min_duration_s"],
         "schedule": p["schedule"], "settle_s": a.settle_s, "max_postpone_s": a.max_postpone_s,
+        "workload": p["workload"],
         "monitor_interval_s": a.monitor_interval_s, "hb_log_ms": int(env.get("OC_HB_LOG_MS", "60000")),
         "ui": env.get("OC_UI"), "headless_approved": bool(a.headless_approved),
         "exe": exe, "exe_sha256": sha256_file(exe), "launcher": LAUNCHER, "launcher_sha256": sha256_file(LAUNCHER),
@@ -965,6 +1009,8 @@ def main(argv=None) -> int:
     s.add_argument("--settle-s", type=float, default=120.0)
     s.add_argument("--max-postpone-s", type=float, default=2 * H)
     s.add_argument("--headless-approved", action="store_true")
+    s.add_argument("--workload", choices=sorted(WORKLOADS),
+                   help=f"unattended workload (default and graded: {GRADED_WORKLOAD}); see WORKLOADS")
     s.set_defaults(fn=cmd_start)
     s = sub.add_parser("resume")
     s.add_argument("run")

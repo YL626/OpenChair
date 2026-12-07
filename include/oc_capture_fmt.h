@@ -40,6 +40,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "oc_emitter.h"
 #include "oc_sample.h"
 #include "oc_store.h"
 
@@ -48,11 +49,9 @@
 #define OC_CAP_MAX_COUNT 32u
 #define OC_CAP_MAX_PAYLOAD (OC_CAP_HEADER_SIZE + OC_CAP_MAX_COUNT * OC_SAMPLE_SIZE)
 
-/* oc_prov.emitter values for sensor-sample records. */
-enum oc_capture_emitter {
-    OC_EMIT_LIGHT_READER = 1,
-    OC_EMIT_DISTANCE_READER = 2
-};
+/* oc_prov.emitter values for sensor-sample records: OC_EMIT_LIGHT_READER (1)
+ * and OC_EMIT_DISTANCE_READER (2), defined with every other emitter in
+ * oc_emitter.h. */
 
 struct oc_cap_batch {
     uint8_t source;

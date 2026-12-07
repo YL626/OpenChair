@@ -53,7 +53,8 @@ The signal is sent through a pidfd (C4). After `pidfd_open` the target's startti
 | spawn | `SPAWN` of a new instance of the component | process started, **not** recovery |
 | ready | `CHILD_READY` of the replacement | process readiness |
 | first_sample | `PIPELINE_UP` of the replacement (hub fault: first `PIPELINE_UP` of either reader after the new hub's SPAWN) | data reaches the hub |
-| valid | `SENSOR_VALID` of the replacement (hub fault: **both** readers after the new hub's SPAWN) | valid service resumed: the only stage counted as recovery |
+| valid | `SENSOR_VALID` of the replacement (hub fault: **both** readers after the new hub's SPAWN) | valid-measurement recovery: by default the only stage counted as recovery |
+| service | (Stage 2B) the first `SYSTEM_STATE ... service=ok` after the replacement's first sample (hub fault: after both readers' `PIPELINE_UP`) | hardware/service recovery (processes, pipelines, reader hardware health, storage); says nothing about measurement validity. Always measured (`service_ms`); counted only when a caller passes `require_service=True` (the soak verdict), which also names the readers whose valid recovery is required (`expect_valid`). Each trial records `recovery_level` |
 
 **Policy backoff.** `policy_backoff_ms` and `fails_in_window` come from the old instance's `RECOVERY_STATE to=BACKOFF`.
 

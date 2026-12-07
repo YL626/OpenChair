@@ -18,9 +18,9 @@
 #include <stdint.h>
 
 struct oc_sim_reading {
-    uint8_t status;     /* enum oc_sample_status: OK or TIMEOUT */
+    uint8_t status;     /* enum oc_sample_status: OK or TIMEOUT (generators: see below) */
     int32_t value;      /* 0 unless status is OK */
-    uint32_t aux;       /* always 0 in simulation */
+    uint32_t aux;       /* 0 in simulation, except a no-target range-status byte */
 };
 
 int oc_sim_reading(uint8_t source, uint32_t seq, uint32_t fault_every,
@@ -49,5 +49,20 @@ int oc_sim_reading(uint8_t source, uint32_t seq, uint32_t fault_every,
 
 int oc_sim_flash_reading(uint64_t rel_ns, struct oc_sim_reading *out);
 int oc_sim_moving_reading(uint32_t seq, struct oc_sim_reading *out);
+
+/* ---- Stage 2B test generator (SYNTHETIC; SIMULATED readers only) ----
+ *
+ * oc_sim_invalid_reading: the reading of a WORKING sensor that gives no usable
+ * measurement, used after --sim-invalid-after-ms to test hardware health
+ * against measurement validity:
+ *   DISTANCE  RANGE_ERR with range-status byte OC_SIM_NO_TARGET_AUX (code 7,
+ *             NO_CONVERGE: what the real VL6180X reported with nothing in
+ *             front of it, docs/vl6180x.md section 3); oc_distance_health
+ *             calls it NO_RANGE
+ *   LIGHT     SATURATED (digital clipping); oc_light_health calls it SATURATED
+ * value is 0. Returns 0, or -EINVAL for NULL or an unknown source. */
+#define OC_SIM_NO_TARGET_AUX 0x71u   /* bits 7:4 = 7 (NO_CONVERGE), bit 0 = device ready */
+
+int oc_sim_invalid_reading(uint8_t source, struct oc_sim_reading *out);
 
 #endif

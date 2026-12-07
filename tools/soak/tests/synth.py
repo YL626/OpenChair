@@ -24,8 +24,13 @@ def mono(t: float) -> int:
 
 class Synth:
     def __init__(self, duration_s: float = 48.5 * H, graded: bool = True, input_mode: str = "live",
-                 hb_s: float = 600.0, mon_s: float = 240.0, schedule=ocsoak.GRADED_SCHEDULE):
+                 hb_s: float = 600.0, mon_s: float = 240.0, schedule=ocsoak.GRADED_SCHEDULE,
+                 workload: str | None = "fixed-target", distance_target: bool = True):
         self.duration = duration_s
+        # Stage 2B: distance_target=False is a healthy device with nothing in front of the VL6180X
+        # (NO_RANGE): never SENSOR_VALID for distance, SYSTEM_STATE valid_d=0 partial service=ok.
+        self.distance_target = distance_target
+        self.stdout: list[str] = []                       # set after the events (final hub instance)
         self.flog: list[dict] = []
         self.runner: list[dict] = []
         self.inj: list[dict] = []
@@ -38,6 +43,8 @@ class Synth:
                      "schedule": [list(x) for x in schedule], "hb_log_ms": int(hb_s * 1000), "ui": "cli3",
                      "headless_approved": False, "exe": "/x/openchair", "exe_sha256": "abc",
                      "build_problems": [], "boot_id": BOOT, "store_dir": "/x/store", "settle_s": 120.0}
+        if workload is not None:
+            self.meta["workload"] = workload
         self.pid = {"supervisor": 500}
         self.inst = {}
         self.next_pid, self.next_inst = 501, 1
@@ -63,8 +70,18 @@ class Synth:
             self.ev(t + 0.02, "STORE_RECOVER", comp, inst, pid, "ok=1")
         else:
             self.ev(t + 0.05, "PIPELINE_UP", comp, inst, pid, origin=self.origin)
-            self.ev(t + 0.06, "SENSOR_VALID", comp, inst, pid, origin=self.origin)
+            if comp != "distance" or self.distance_target:
+                self.ev(t + 0.06, "SENSOR_VALID", comp, inst, pid, origin=self.origin)
         return inst
+
+    def state(self, ready: bool) -> str:
+        """A SYSTEM_STATE message in the supervisor's format."""
+        vd = 1 if self.distance_target else 0
+        full = ready and vd == 1
+        r = "READY" if ready else "BACKOFF"
+        return (f"hub=READY light={r} distance=READY pipeline_l={int(ready)} pipeline_d=1 valid_l={int(ready)} "
+                f"valid_d={vd} storage=ok {'complete' if full else 'partial'} reader_l={'ok' if ready else 'down'} "
+                f"reader_d=ok service={'ok' if ready else 'partial'}")
 
     # -- the whole run
     def _build(self, hb_s, mon_s):
@@ -75,7 +92,7 @@ class Synth:
         self.ev(0.01, "SUPERVISOR_START", pid=500, msg="input=live", origin=self.origin)
         for c in ("hub", "light", "distance"):
             self.spawn(1.0, c)
-        self.ev(4.0, "SYSTEM_STATE", pid=500, msg="hub=READY complete", origin=self.origin)
+        self.ev(4.0, "SYSTEM_STATE", pid=500, msg=self.state(True), origin=self.origin)
         self.ev(S, "STARTUP_COMPLETE", pid=500, msg="sensors_valid=1", origin=self.origin)
         self.rr(S + 0.1, "STARTUP", flog_mono_ns=mono(S), sess=SESS)
         self.rr(S + 1, "DISK", free=10**10, used=1000, rate_bph=0.0, decision="ok")
@@ -108,6 +125,9 @@ class Synth:
                             "start_mono_ns": mono(S - 1)})
         self.rr(stop - 0.01, "STOP", reason="PLANNED")
         self.ev(stop, "SUPERVISOR_STOPPING", pid=500, msg="reason=SIGTERM")
+        self.stdout = [f"STORE_CLOSE rc=0 diag_saved=0 diag_unsaved=0 diag_quota=0 inst={self.inst['hub']}\n"]
+        self.ev(stop + 0.45, "STORAGE_FINAL", "hub", self.inst["hub"], self.pid["hub"],
+                "storage=unknown status=closed final_heartbeat=1")
         self.ev(stop + 0.5, "SUPERVISOR_COUNTERS", pid=500, msg="events=1")
         self.ev(stop + 0.6, "SUPERVISOR_STOP", pid=500,
                 msg="exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0")
@@ -142,13 +162,14 @@ class Synth:
             self.ev(t + 0.004, "RECOVERY_STATE", comp, inst, pid, "from=READY to=BACKOFF reason=CRASH "
                     "fails_in_window=1 next_delay_ms=1000")
             base = t + 1.0
-        self.ev(base - 0.5, "SYSTEM_STATE", pid=500, msg="partial", origin=self.origin)
+        self.ev(base - 0.5, "SYSTEM_STATE", pid=500, msg=self.state(False), origin=self.origin)
         self.spawn(base, comp)
         if comp == "hub":
             for r in ("light", "distance"):
                 self.ev(base + 0.1, "PIPELINE_UP", r, self.inst[r], self.pid[r], origin=self.origin)
-                self.ev(base + 0.2, "SENSOR_VALID", r, self.inst[r], self.pid[r], origin=self.origin)
-        self.ev(base + 0.3, "SYSTEM_STATE", pid=500, msg="hub=READY complete", origin=self.origin)
+                if r != "distance" or self.distance_target:
+                    self.ev(base + 0.2, "SENSOR_VALID", r, self.inst[r], self.pid[r], origin=self.origin)
+        self.ev(base + 0.3, "SYSTEM_STATE", pid=500, msg=self.state(True), origin=self.origin)
 
     # -- mutations used by tests
     def drop(self, pred) -> int:
@@ -186,8 +207,9 @@ class Synth:
                            ("monitor.jsonl", self.mon)):
             with open(os.path.join(run, "raw", name), "w") as f:
                 f.writelines(json.dumps(r) + "\n" for r in recs)
-        for name in ("supervisor.stdout", "supervisor.stderr"):
-            open(os.path.join(run, "raw", name), "w").close()
+        with open(os.path.join(run, "raw", "supervisor.stdout"), "w") as f:
+            f.writelines(self.stdout)
+        open(os.path.join(run, "raw", "supervisor.stderr"), "w").close()
         if sums:
             ocsoak.write_sums(run)
         return run

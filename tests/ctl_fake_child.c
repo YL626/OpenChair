@@ -74,6 +74,10 @@
  * LIGHT sample); with OC_FAKE_CLEAR_AFTER_MS only after that delay.
  * OC_FAKE_DROP_STOPPING_HB=1 (Stage 2A) with a hub proxy: drops the hub's
  * STOPPING-state heartbeats (its final evidence at shutdown never arrives).
+ * OC_FAKE_ZERO_READER_ATTEMPTED=1 (Stage 2B) with a light proxy: reports
+ * attempted=0 (and sent, dropped, non_ok = 0, as the encoder requires) in
+ * every light heartbeat, i.e. a READY reader that shows no classified sample
+ * (no evidence of current hardware health).
  * OC_FAKE_LIGHT_DROP="2,3" (S4.5D) additionally routes the light reader
  * through a dropping proxy (as light_proxy_drop) whatever OC_FAKE_MODE is, so a
  * hub proxy and a light proxy can be combined.
@@ -266,6 +270,9 @@ static int relay(char **argv, uint8_t role, const char *mode)
                                                 ? strtoull(getenv("OC_FAKE_CLEAR_AFTER_MS"), NULL, 10) * 1000000ull
                                                 : 0))
                     m.u.hb.c[4] &= ~(uint64_t)strtoull(getenv("OC_FAKE_CLEAR_HUB_BITS"), NULL, 10);
+                if (m.type == OC_CTL_HEARTBEAT && role == OC_CTL_ROLE_LIGHT &&
+                    getenv("OC_FAKE_ZERO_READER_ATTEMPTED") != NULL)
+                    m.u.hb.c[0] = m.u.hb.c[1] = m.u.hb.c[2] = m.u.hb.c[3] = 0;   /* consistent: nothing */
                 if (m.type == OC_CTL_HEARTBEAT && role == OC_CTL_ROLE_HUB &&
                     m.u.hb.state == OC_CTL_STATE_STOPPING && getenv("OC_FAKE_DROP_STOPPING_HB") != NULL)
                     continue;            /* the final evidence is lost */

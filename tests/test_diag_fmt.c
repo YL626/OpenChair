@@ -132,6 +132,9 @@ static void test_provenance(void)
 {
     struct oc_prov p;
     const struct oc_diag_result a = auto_result(), m = manual_result();
+    /* on-disk emitter numbers (oc_emitter.h, format v1): fixed forever */
+    CHECK(OC_EMIT_LIGHT_READER == 1 && OC_EMIT_DISTANCE_READER == 2 && OC_EMIT_HUB_DIAG == 3 &&
+          OC_EMIT_MANUAL_ENTRY == 4);
     CHECK(oc_diag_prov(&a, &p) == 0);
     CHECK(p.kind == OC_KIND_DERIVED && p.origin == OC_ORIGIN_SIMULATED &&
           p.emitter == OC_EMIT_HUB_DIAG && p.flags == 0 && p.instance == 11 &&

@@ -367,12 +367,14 @@ struct sup {
     uint64_t ack_unmatched, stale_events;
     enum storage storage;
     bool spawned_now;                   /* a replacement was spawned in this loop iteration */
-    char sysstate[256];                 /* last SYSTEM_STATE line written */
+    char sysstate[256];                 /* key of the last SYSTEM_STATE written (state, reader health, service) */
     uint64_t sysstate_ns;               /* when it was written (coalescing) */
     bool sysstate_pending;              /* a newer state waits for the coalescing interval */
     unsigned sysstate_mask;             /* claims/readiness bits of the last line written */
     enum oc_rec_state pre_stop[C_N];    /* each policy's state just before teardown stopped it */
     uint32_t storage_logged_inst;       /* hub instance whose storage recovery was logged */
+    uint32_t storage_closed_inst;       /* Stage 2B: hub instance whose OWN heartbeats went from STORE_OK to
+                                         * neither bit (a clean bounded-capture close); 0 = none */
     uint64_t reconciled;                /* facts changed by heartbeat evidence (events missing or late) */
     bool force_stop;                    /* S4.6: second SIGTERM/SIGINT during shutdown */
     unsigned stop_exited, stop_killed, stop_pending, stop_failed;   /* S4.6 shutdown outcome */
@@ -810,14 +812,18 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
     case OC_CTL_EV_SENSOR_FAIL:
         if (c->source != 0)
             s->src[c->source].valid = false;   /* sensor recovery ends until the next SOURCE_VALID */
-        logev(s, "SENSOR_FAIL", c, s->origin_tok, inj, "status=%llu consecutive=%llu",
+        if (c->source != 0 && rec_live(c))
+            c->sensor_health = "failing";      /* the current instance's own report (identity checked) */
+        logev(s, "SENSOR_FAIL", c, s->origin_tok, inj, "status=%llu consecutive=%llu (hardware fault)",
               (unsigned long long)e->arg0, (unsigned long long)e->arg1);
         if (s->ph == PH_RUNNING)
             mark_degraded(s, "sensor_fail", c);
         break;
     case OC_CTL_EV_SENSOR_OK:
-        logev(s, "SENSOR_OK", c, s->origin_tok, inj, "reader reads OK again after %llu failures",
-              (unsigned long long)e->arg0);
+        /* Hardware health only: the measurement may still be invalid (no target, saturated); its
+         * validity comes from the hub (SENSOR_VALID). reader_X=ok follows the next heartbeat. */
+        logev(s, "SENSOR_OK", c, s->origin_tok, inj, "hardware healthy again after %llu fault samples "
+              "(not a valid-measurement claim)", (unsigned long long)e->arg0);
         break;
     case OC_CTL_EV_HELLO_REJECTED:
         logev(s, "HELLO_REJECTED", c, nullptr, inj, "reject_reason=%llu", (unsigned long long)e->arg0);
@@ -1329,7 +1335,16 @@ static void rec_adopt_initial(struct sup *s, struct schild *c, uint64_t now)
     c->rec_on = true;
 }
 
-/* Reader-side sensor health, distinct from (hub-validated) measurement availability. */
+/* Reader-side HARDWARE health (Stage 2B), distinct from (hub-validated) measurement validity:
+ *   down      no live process for this reader
+ *   starting  no evidence yet from the CURRENT instance (no heartbeat, or none showing a
+ *             classified sample); evidence of an earlier instance never counts (reset_instance)
+ *   ok        the current instance's latest heartbeat: connected, at least one classified
+ *             sample, latest sample not a hardware fault (a working sensor without a usable
+ *             measurement, i.e. no distance target or a saturated light code, is ok)
+ *   failing   its latest heartbeat or SENSOR_FAIL: disconnected or a hardware fault
+ * The evidence is as fresh as the last heartbeat; a reader that stops heartbeating is
+ * found by the restart policy (HANG / NO_HEARTBEAT) and is then down. */
 static const char *reader_health(const struct schild *c)
 {
     if (!rec_live(c))
@@ -1360,11 +1375,23 @@ static void system_state(struct sup *s, uint64_t now)
     if (s->ph != PH_RUNNING || !s->log_open)
         return;
     const struct schild *h = &s->c[C_HUB], *l = &s->c[C_LIGHT], *d = &s->c[C_DIST];
+    const char *hl = reader_health(l), *hd = reader_health(d);
+    const bool hok_l = strcmp(hl, "ok") == 0, hok_d = strcmp(hd, "ok") == 0;
+    /* Stage 2B: service = hardware/service readiness, independent of measurement validity: every
+     * process ready, both pipelines up, both readers' hardware healthy (fresh current-instance
+     * evidence), storage ok or n/a, or unknown only after THIS hub instance's own clean close of
+     * its bounded capture store (no claim, not a failure; any other unknown has no evidence). */
+    const bool store_fine = s->storage == STG_OK || s->storage == STG_NA ||
+                            (s->storage == STG_UNKNOWN && s->storage_closed_inst != 0 &&
+                             s->storage_closed_inst == h->instance);
+    const bool service = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
+                         l->rec.pipeline && d->rec.pipeline && hok_l && hok_d && store_fine;
     char cur[sizeof s->sysstate];
     snprintf(cur, sizeof cur,
-             "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s",
+             "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s|%s|%s|%d",
              oc_rec_state_name(h->rec.st), oc_rec_state_name(l->rec.st), oc_rec_state_name(d->rec.st),
-             l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage));
+             l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage),
+             hl, hd, service);
     if (strcmp(cur, s->sysstate) == 0) {
         s->sysstate_pending = false;
         return;
@@ -1372,7 +1399,8 @@ static void system_state(struct sup *s, uint64_t now)
     const unsigned mask = (unsigned)l->rec.pipeline | (unsigned)d->rec.pipeline << 1 |
                           (unsigned)l->rec.sensor_valid << 2 | (unsigned)d->rec.sensor_valid << 3 |
                           (unsigned)(s->storage == STG_OK) << 4 | (unsigned)(h->rec.st == OC_REC_READY) << 5 |
-                          (unsigned)(l->rec.st == OC_REC_READY) << 6 | (unsigned)(d->rec.st == OC_REC_READY) << 7;
+                          (unsigned)(l->rec.st == OC_REC_READY) << 6 | (unsigned)(d->rec.st == OC_REC_READY) << 7 |
+                          (unsigned)hok_l << 8 | (unsigned)hok_d << 9 | (unsigned)service << 10;
     const bool loss = (s->sysstate_mask & ~mask) != 0;
     if (!loss && s->sysstate_ns != 0 && now - s->sysstate_ns < (uint64_t)OC_SUP_SYSSTATE_MS * MS_NS) {
         s->sysstate_pending = true;       /* written at sysstate_ns + interval (see the poll deadline) */
@@ -1382,11 +1410,18 @@ static void system_state(struct sup *s, uint64_t now)
     s->sysstate_ns = now;
     s->sysstate_mask = mask;
     snprintf(s->sysstate, sizeof s->sysstate, "%s", cur);
+    /* complete keeps its meaning (also both measurements valid; storage ok or n/a): the
+     * valid-measurement level for controlled Mechanism E experiments. service= is new and
+     * appended, so existing parsers of the line are unaffected. */
     const bool full = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
                       l->rec.pipeline && d->rec.pipeline && l->rec.sensor_valid && d->rec.sensor_valid &&
                       (s->storage == STG_OK || s->storage == STG_NA);
-    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false, "%s %s reader_l=%s reader_d=%s", cur,
-          full ? "complete" : "partial", reader_health(l), reader_health(d));
+    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false,
+          "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s %s "
+          "reader_l=%s reader_d=%s service=%s",
+          oc_rec_state_name(h->rec.st), oc_rec_state_name(l->rec.st), oc_rec_state_name(d->rec.st),
+          l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage),
+          full ? "complete" : "partial", hl, hd, service ? "ok" : "partial");
 }
 
 
@@ -1479,6 +1514,8 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
             storage_failed(s, hub);   /* Stage 2A A3: a lost STORE_FAIL is still a degradation */
             return;
         }
+        if (st == STG_UNKNOWN && s->storage == STG_OK)
+            s->storage_closed_inst = hub->instance;   /* this instance's own ok -> closed (Stage 2B) */
         s->storage = st;
         if (st == STG_UNKNOWN)
             /* No event announces this (a clean capture close, R1): a state change, not a lost
@@ -1548,9 +1585,12 @@ static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ct
     /* Reader-side health (READY = connected and the latest read OK) is reported separately
      * (SYSTEM_STATE reader_*); it can only VOID validity above, never establish it: a healthy
      * reader does not prove the hub accepted fresh OK samples (5D focused check). */
-    c->sensor_health = h->state == OC_CTL_STATE_READY      ? "ok"
-                       : h->state == OC_CTL_STATE_DEGRADED ? "failing"
-                                                           : "starting";
+    /* Stage 2B: "ok" needs evidence: a READY heartbeat of this instance that shows at least one
+     * classified sample (attempted > 0). A READY reader that has classified nothing yet is
+     * still "starting" (missing evidence never establishes health). */
+    c->sensor_health = h->state == OC_CTL_STATE_DEGRADED                ? "failing"
+                       : h->state == OC_CTL_STATE_READY && h->c[0] > 0 ? "ok"
+                                                                        : "starting";
     c->have_prev_rhb = true;
     c->prev_sent = sent;
     c->prev_nonok = nonok;

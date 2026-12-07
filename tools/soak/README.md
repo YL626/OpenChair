@@ -110,18 +110,39 @@ never treated as a healthy one.
 | `process_liveness` | every `HB_SUMMARY` carries state, age, RSS and counters |
 | `resident_memory` | children: `rss_kib` in every `HB_SUMMARY`; supervisor: `/proc` samples within 15 min of both ends |
 | `cumulative_counts` | `HB_SUMMARY` counters never decrease within an instance (the hub's `c4` is status bits, exempt); `SUPERVISOR_COUNTERS` present |
-| `injected_fault_recovered` | at least one delivered fault reached valid service (`mech_e` RECOVERED), with a visible `DEGRADED` between injection and recovery, `SYSTEM_STATE ... complete` afterwards, and `STORE_RECOVER` for a hub fault |
+| `injected_fault_recovered` | at least one delivered fault recovered by the workload's criterion (below; `mech_e` RECOVERED with `require_service`), with a visible `DEGRADED` between injection and recovery, a later `SYSTEM_STATE` showing every readiness token of the workload, and `STORE_RECOVER` for a hub fault |
 | `orderly_end` | `SUPERVISOR_STOP exit=0 shutdown=clean failed=0`; no `SHUTDOWN_FORCED`; the last event is `LOG_CLOSE`; supervisor exit status 0 observed by `waitpid` (unavailable: INCOMPLETE) |
 
 **Project acceptance (ours)**
 
 | Check | Passes when |
 |---|---|
-| `graded_configuration` | graded mode, LIVE input, `STARTUP_COMPLETE origin=LIVE`, no build problems, binary unchanged at the end, physical UI or approved headless deviation |
+| `graded_configuration` | graded mode, LIVE input, `STARTUP_COMPLETE origin=LIVE`, no build problems, binary unchanged at the end, physical UI or approved headless deviation, workload `fixed-target` |
+| `storage_finalization` | Stage 2B: the supervisor's `STORAGE_FINAL status=closed` (or `open`) with `final_heartbeat=1` (a health summary) AND the hub's own `STORE_CLOSE rc=0 … inst=N` in `raw/supervisor.stdout` from the SAME hub instance N as `STORAGE_FINAL` (direct close evidence; a close by an earlier instance, or without `inst=`, does not count). FAIL: `status=failed`, `storage=failed`, any `STORE_FAIL`, a non-zero `rc` on any `STORE_CLOSE` line, or `n/a` with a configured store. INCOMPLETE (never a pass): no `STORAGE_FINAL`, `unconfirmed`, `final_heartbeat=0`, or no `STORE_CLOSE rc=0` from the final hub instance. Results refused at the evidence cap are reported as `diag_quota` in the detail (not a failure). Exit status 0 alone is never storage finalization (the hub exits 0 after a failed close) |
 | `all_planned_faults` | every planned fault delivered exactly once and recovered as above. Duplicate, skipped, failed or not attempted: FAIL. Unknown outcome: INCOMPLETE |
 | `no_unexplained_restarts` | every `SPAWN` during the run is a planned fault's replacement (otherwise REVIEW); no `RESTART_EXHAUSTED` |
 | `monitor_coverage` | supervisor `/proc` samples cover both ends within 15 min; gaps over 5 min listed; a gap over 60 min: INCOMPLETE |
 | `runner_continuity_and_disk` | no disk-guard stop (FAIL); no collector error or unknown fault outcome (INCOMPLETE); resumes, operator stops and runner errors listed (REVIEW) |
+
+**Workload and recovery levels (Stage 2B).** Healthy operation never needs a
+distance target: a working VL6180X with nothing in front of it gives NO_RANGE
+samples (healthy hardware, no valid measurement; `reader_d=ok valid_d=0`), so
+`SYSTEM_STATE ... complete` (which needs both measurements valid) is not a
+health criterion. `SYSTEM_STATE` carries `service=ok|partial`: every process
+ready, both pipelines up, both readers' hardware healthy on current-instance
+evidence, storage ok or n/a. A run declares its unattended workload
+(`--workload`, recorded in `meta/run.json`; `ocsoak.WORKLOADS`):
+
+| Workload | Use | Fault injection waits for | Every fault must show |
+|---|---|---|---|
+| `fixed-target` | GRADED (default, required): a static, rigidly mounted matte target inside the placement window in front of the VL6180X; the light sensor in steady ambient light; no LED or controller; automatic LIVE diagnosis stays disabled | `service=ok valid_l=1 valid_d=1` on one line | service recovery AND valid-measurement recovery (`SENSOR_VALID`) of both readers |
+| `no-target` | rehearsals only: nothing in front of the VL6180X | `service=ok valid_l=1` | service recovery; valid-measurement recovery of the light reader only. The distance reader's recovery is reported as `recovery_level=service`, never as valid-measurement recovery |
+
+A run without a declared workload is held to `fixed-target`. Each fault row
+records `recovery_required`, `recovery_level`, `valid_ms` and `service_ms`, so
+hardware/service recovery and valid-measurement recovery are never confused.
+Controlled Mechanism E experiments (`tools/eval/mech_e.py` defaults) keep
+valid-measurement recovery as their only criterion.
 
 **Performance targets and warnings** (never change the verdict): RSS against
 DESIGN limits (readers 8 MiB, hub 32 MiB), CPU per sample, supervisor fd and
@@ -130,7 +151,7 @@ storage rate (`evidence_bytes_per_hour`), and the `UI_FAIL` count.
 
 ## Tests
 
-- `make test-soaktools` (deterministic): duration and heartbeat boundaries; monitor gaps and missing ends; unrecovered, undegraded, duplicate, skipped and unknown-outcome faults; unexpected restarts; altered or unfinalized evidence; sequence gaps; reboots, second sessions, resumes without exit status, unexpected exits, forced shutdown; build identity; rehearsal labelling. Runner side: rotation during collection, missed rotations detected as gaps, incremental parsing, schedule state, build identity, disk decisions, plan refusals, and real-process launcher and runner locks.
+- `make test-soaktools` (deterministic): Stage 2B readiness by workload (no target, `complete` without `service=ok`, whole-word tokens, settle window), service versus valid-measurement recovery, graded workload, and storage finalization (missing, unconfirmed, failed, no direct close, `n/a`); duration and heartbeat boundaries; monitor gaps and missing ends; unrecovered, undegraded, duplicate, skipped and unknown-outcome faults; unexpected restarts; altered or unfinalized evidence; sequence gaps; reboots, second sessions, resumes without exit status, unexpected exits, forced shutdown; build identity; rehearsal labelling. Runner side: rotation during collection, missed rotations detected as gaps, incremental parsing, schedule state, build identity, disk decisions, plan refusals, and real-process launcher and runner locks.
 - `make soak-smoke` (SIMULATED processes, about 3 min): an uninterrupted run with a concurrent launch and a concurrent runner refused; a runner killed with SIGKILL and resumed with no repeated fault and an unavailable exit status.
 
 ## Not yet established (hardware-dependent)
