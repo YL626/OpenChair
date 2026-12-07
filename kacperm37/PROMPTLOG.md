@@ -707,10 +707,44 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
 
 ---
 
+### Episode 6: Reviewing Alan's PR #50 (the supervisor)
+
+**Prompts:**
+
+> Here is alan's PR #50. If he has PRs after this, do I have to make any actual decisions? *(PR description pasted)*
+
+> yes, start with #50 and draft my review comments
+
+> post it with the inline comments
+
+**What Claude did:**
+
+- **Answered the question first:** yes. #50 lists "Decisions requiring Kacper's review": the control-channel byte layouts, what `STORE_OK` means, the provisional timing and logging values, fail-fast startup, exit code 4, and the supervisor's own restarter. CLAUDE.md also still said E + D was "pending Kacper's confirmation". Of the later PRs, #53 (it connects `oc_position` to capture acceptance) and #57 (store and soak) need decisions from Kacper; the rest are review only.
+- **Checked before reviewing:**
+  - none of Kacper's files change;
+  - his IMPLEMENTATION_NOTES section moved from §9d to §9n with the text unchanged;
+  - the PR merges cleanly with current `main` and keeps the #58 fix.
+- **Read** the hub, reader and option changes, and the supervisor's heartbeat, event and storage handling. It didn't read the rest of the 2,000-line supervisor and didn't run Alan's test suites; the review says so.
+- **Findings:**
+  1. **`STORE_OK` stays set after the store is closed** (blocking). The hub sets `store_open` once and never clears it. Under the supervisor the capture always has a time limit (at most 600 s), and `oc_capture_finish` then closes the store while the hub keeps running. So the heartbeat and the supervisor's final `storage=OK` claim an open store for the rest of the run, while the hub's own log says `store=CLOSED`. Failures at close, reopen or read-back also don't count as a store failure.
+  2. **Nothing in front of the VL6180X counts as a sensor failure** (needs a decision). Every VL6180X range error, "no target" included, becomes `RANGE_ERR`. The reader reports that as SENSOR_FAIL, and the supervisor marks the run degraded and never clears the flag. The Pi evidence (steps 4b and 6a) shows this happens whenever the device isn't held to a target, so an idle soak would show the distance reader "failing" the whole time. Proposal: a sensor failure means a bus or chip fault; "no target" and "out of range" are left to `oc_position`. Kacper offered to write the classifier in `oc_distance`.
+  3. **Stale README lines** (non-blocking): six places still say the supervisor or its fallback log doesn't exist.
+- **Recommendations on Alan's listed decisions:** approve all of them. The provisional values stay provisional, to be measured on the Pi. The supervisor's restarter is deferred but must be settled before the 48 h soak.
+- Wrote the draft to `OpenChairExtra/PR50-review-draft.md` and posted nothing until Kacper said to. Then posted it as **Changes requested** with the three comments on their lines (`src/oc_role_hub.c:422-423`, `src/oc_role_reader.c:248-259`, `README.md:7`): https://github.com/YL626/OpenChair/pull/50#pullrequestreview-6182422869
+- **Claude's mistakes:**
+  - In its first answer it had planned to recommend accepting `STORE_OK` with a caveat. Reading the capture code for the review turned that into a real bug.
+  - While posting, it added a line to comment 2 through an unquoted shell heredoc, so the shell ran the backticked file name as a command and dropped it. It noticed in the output, checked the posted comment and fixed it with an edit. The comment shows as "edited" on GitHub.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
 ### State at the end of this session
 
 - **Merged:** PR #32 (VL6180X driver and review fixes) and PR #58 (the Pi test fix).
-- **PR open:** the evidence folder and this PROMPTLOG entry.
+- **PR open:** #59, the evidence folder and this PROMPTLOG entry.
+- **Reviewed:** Alan's PR #50, changes requested (one blocking fix, one decision about the distance reader's sensor-failure meaning).
 - **LIVE-verified on the Pi:** the build and tests, the I2C bus, register readback, OK / RANGE_ERR / NO_TARGET / MOVING / STABLE / OUT_OF_RANGE behaviour, the offset carry-over and its sign, the full two-sensor capture with read-back, the distance-reader kill, and store recovery after a hub kill.
 - **Not verified:** distance accuracy against a reference measured from the sensor face, optical decoding, supervisor restart, soak.
 - **Follow-ups:**
@@ -718,4 +752,130 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
   - a fixed-target accuracy run;
   - the reader logging `offset_origin`;
   - the 150 ms reader period;
+  - if Alan agrees on #50 comment 2: a classifier in `oc_distance` separating sensor faults from "no target";
   - copying this transcript into `kacperm37/transcripts/` at the milestone.
+
+---
+
+## Session 2026-12-06: re-review of Alan's PR #50
+
+- **Raw transcript:** `~/.claude/projects/-home-kacper-Documents-OpenChair/3d781ebc-b77f-4b5d-82a4-31331b9b9982.jsonl`. It must be copied into the repository at the milestone, unedited.
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Starting point:** Alan answered the 2026-12-03 review (Episode 6 above) with `56b64ce` (fixes), `b1d7c4b` (merge of `main` with #58 and #59), `aa426b1` (evidence) and `59bfa6b` (his transcript). Earlier in this session Claude also wrote a breadboard wiring guide (PiTFT HAT, ADS1115, ALS-PT19, VL6180X over STEMMA QT) as a PDF outside the repository. That isn't a selected episode.
+
+### Episode 1: Re-reviewing #50 and approving it
+
+**Prompts:**
+
+> A Re-Review for commit #50: *(Alan's reply to the review pasted)*
+
+> yes, post it as an approve review
+
+**What Claude did:**
+
+- **Read the corrective diff** (`include/oc_capture.h`, `oc_ctl_msg.h`, `src/oc_capture.c`, `oc_role_hub.c`, `oc_role_supervisor.c`), Alan's doc changes and his notes section §9o, and the previous review, so it could check each item against what was asked.
+- **Checked:**
+  - none of Kacper's files differ from `main`, and the branch contains current `main`;
+  - the CLAUDE.md note that `oc_position` still awaits Alan's review is kept;
+  - Kacper's decisions are recorded as he gave them.
+- **Ran the tests itself** (the first review hadn't). It used a scratch worktree on `59bfa6b`, removed afterwards:
+  - clean build and the full `make test` (exit 0, about 3 min);
+  - `make asan-capture` (exit 0, no sanitizer reports).
+- **Mutation check:** with the fix (`h->store_open = false` in `finish_and_report`) taken out, Alan's new `e_capture_end_clears_store_ok` failed 4 checks. With it restored, the test passed. So the test really detects the bug Kacper reported.
+- **Assessment:** R1 fixed. One predicate (`hub_store_fault`) now drives the STORE_FAILED bit, the DEGRADED state and the STORE_FAIL event. Close, reopen and storage-side read-back failures count; reader-caused READBACK and ring rotation correctly don't. R2 recorded as Kacper meant it: the `oc_distance` hardware-health classifier is his consolidation task (§9o). R3 fixed.
+- **Non-blocking notes in the review:**
+  1. a storage failure found during shutdown would give `storage=failed degraded=0` in SUPERVISOR_STOP, a self-contradicting final-state line;
+  2. README line 141 still says neither sensor path was verified on hardware;
+  3. the "Branch refresh" paragraph in §9o says the merge of `main` wasn't done, but `b1d7c4b` did it.
+- **Soak note:** after a bounded capture, storage reads `unknown` and SYSTEM_STATE reads `partial`. The 48 h soak needs the persistent store's health reported separately, settled together with the supervisor-restarter decision.
+- **Not checked** (stated in the review): the full ASan and Valgrind suites; anything on the Pi under the supervisor.
+- Drafted the review in chat, posted nothing until Kacper said so, then posted it as **Approve** from a file (avoiding last time's heredoc mistake) and diffed the posted text against the draft: identical apart from GitHub dropping the trailing newline. https://github.com/YL626/OpenChair/pull/50#pullrequestreview-6214357542
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **Approved:** Alan's PR #50 (supervisor, Mechanism E). Alan merged it right after (`6808888`).
+- **Follow-ups:**
+  - Kacper: the `oc_distance` hardware-health classifier (§9o, required before feature freeze);
+  - before the 48 h soak: the supervisor's own restarter, and how the soak judges storage health once the capture's store is closed;
+  - the three non-blocking items above, during consolidation;
+  - wiring the PiTFT build per the guide, then re-running the Pi bring-up checks;
+  - copying this transcript into `kacperm37/transcripts/` at the milestone.
+
+## Session 2026-12-06 (same session, continued): the distance hardware-health classifier
+
+- **Raw transcript:** the same file as the session above.
+- **Starting point:** after approving #50, the session moved on to reviewing Alan's PR #52 (S5 optical, approved with a LIVE-data finding: VL6180X infrared leaking into the ALS-PT19), diagnosing a `test_multiproc` T3 failure on `main` (an fd that VS Code's terminal leaks into child processes, not a code bug), and drawing a hole-by-hole breadboard layout PDF (outside the repository). Those aren't selected episodes here.
+
+### Episode 2: "Did I promise this?" and why it matters
+
+**Prompts:**
+
+> in one of my past reviews did I say that I was going to make a distance sensor hardware health classifer?
+
+> how important is this as a feature and what does REQUIRED consolodation task mean
+
+**What Claude did:**
+
+- **Found the commitment in the sources, not from memory:** the posted #50 re-review via `gh api` ("R2: recorded as I meant it. I'll write the `oc_distance` hardware-health classifier as the consolidation task in §9o"), IMPLEMENTATION_NOTES §9o ("Kacper owns the classifier"), and the CLAUDE.md note.
+- **Explained the terms from the repository:** "consolidation" is merging Alan's S6–S10 branch stack back into `main` (Strategy B). "Required" means a must-do agreed in the review, not a non-blocking note. "Before feature freeze" effectively means before the 48 h soak.
+- **Explained why it matters:** with "status != OK" as the failure test, an idle device with nothing in front of the VL6180X looks broken. The S10 soak runner then never reaches `complete`, and false SENSOR_FAILs would bury the injected faults the soak logs must show. Small in code, important for grading.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 3: Planning, building and shipping the classifier
+
+**Prompts:**
+
+> yes, draft the classifier plan, at the end when implemented and tests passing, create an ELI15
+
+> *(answers to Claude's three questions: codes 9/10 → FAULT; per-sample, no debounce; one shared rule with `oc_position`)*
+
+> yes, push it, open the PR, and add it to my PROMPTLOG
+
+**What Claude did:**
+
+- **Measured before designing.** It tallied the 2026-12-03 Pi evidence and dumped a *copy* of the LIVE capture store with `aux` included. With nothing in front of it, the real sensor reported **NO_CONVERGE (code 7) every time**: 50/50 in the no-target probe, 8/8 range errors in the moving run, 312/312 in the store. The docs had guessed RANGE_OFLOW or SNR. There were 0 bus errors in any run.
+- **Checked for conflicts:** `oc_distance.*` and `oc_role_reader.c` are identical on `main` and Alan's `YL626-S10-integration`, so an additive function won't collide with consolidation.
+- **Presented the plan before writing code** (CLAUDE.md), and asked Kacper only the three real decisions:
+  1. unused codes 9 and 10 → FAULT;
+  2. no debounce;
+  3. `oc_position` shares the rule.
+- **Built it** on `kacperm37-distance-health`:
+  - `oc_distance_health(sample, &health)` → MEASURED / NO_RANGE / FAULT, pure, using only wire fields. Anything the adapter can't produce gives `-EINVAL` ("never treat as healthy").
+  - `oc_position`'s RANGE_ERR verdict now calls it; codes 9/10 move from NO_TARGET to FAULT.
+- **Fail-first:** tests written against a stub returning `-ENOSYS` → 186 failed checks. Then the real code went in and they pass. Coverage:
+  - all 16 codes and every status;
+  - low bits ignored;
+  - every invalid case;
+  - end to end through the fake VL6180X and the wire codec;
+  - position/health agreement.
+- **Mutation:** 15 mutants, all killed. Claude noticed one "kill" came from a compile error (an unused static under `-Werror`), not a test. It re-ran that mutant in a compiling form, and `test_position` caught it.
+- **Full checks on the final code:** `make test` (clean build), `make asan`, `memcheck-distance` and `memcheck-position`, all exit 0.
+- **LIVE replay:** the classifier over all 3,639 per-sample LIVE records gave **0 FAULT, 0 rejected**, 320 NO_RANGE. Raw output, tools and commands are in `kacperm37/evidence/distance-health-2026-12-06/`, and the store checksums are unchanged. It's stated plainly that this shows no false alarms, not that real faults are caught (none happened).
+- **Docs:** `docs/vl6180x.md` §3 "Hardware health" (and the corrected no-target expectation in §4), the `oc_position` contract, and a "delivered; items a–e still to do" line in §9o.
+- **Shipped:** commits `d8e1e07` (code, tests, docs) and `844f655` (evidence), and **PR #62** with Alan as reviewer: https://github.com/YL626/OpenChair/pull/62. The PR lists his integration steps (§9o a–e), the STALE question, and the matching light-side issue (SATURATED isn't a broken ADC).
+- **ELI15:** `OpenChair-distance-health-ELI15.pdf` (outside the repository), including likely demo-day questions.
+- **This entry** went on PR #60's branch rather than #62's, because both append to this file and would conflict.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session (continued)
+
+- **Delivered:** the `oc_distance` hardware-health classifier, Kacper's part of §9o (PR #62, awaiting Alan's review).
+- **Still open:**
+  - integrating it into the reader, the supervisor and the S10 soak tooling (§9o items a–e, mostly Alan's files);
+  - a real FAULT has never been observed on hardware (no unplug test on the Pi);
+  - the light side's equivalent (SATURATED);
+  - confirming codes 1–5 against ST's datasheet.
+- The earlier follow-ups above still stand. The classifier item is done on Kacper's side.
