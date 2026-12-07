@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "oc_diag_fmt.h"
+#include "same_fields.h"
 
 static int failures;
 
@@ -93,7 +94,7 @@ static void test_round_trip(void)
         CHECK(oc_diag_prov(&src[k], &p) == 0);
         struct oc_diag_result back;
         CHECK(oc_diag_decode(buf, OC_DIAG_FMT_SIZE, &p, &back) == 0);
-        CHECK(memcmp(&back, &src[k], sizeof back) == 0);
+        CHECK(same_diag_result(&back, &src[k]));          /* decoded value, not padding bytes */
         CHECK(oc_diag_decode(buf, OC_DIAG_FMT_SIZE, nullptr, &back) == 0);
     }
 }
@@ -197,7 +198,7 @@ static void test_decode_rejects(void)
     CHECK(oc_diag_prov(&a, &p) == 0);
     struct oc_diag_result out, before;
     memset(&out, 0x77, sizeof out);
-    before = out;
+    memcpy(&before, &out, sizeof out);   /* byte snapshot: untouched on error */
     CHECK(oc_diag_decode(good, OC_DIAG_FMT_SIZE - 1, &p, &out) == -EMSGSIZE);
     CHECK(oc_diag_decode(good, OC_DIAG_FMT_SIZE + 1, &p, &out) == -EMSGSIZE);
     CHECK(oc_diag_decode(nullptr, OC_DIAG_FMT_SIZE, &p, &out) == -EINVAL);

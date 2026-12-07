@@ -72,6 +72,8 @@
  * OC_FAKE_CLEAR_HUB_BITS=<mask> (S4.5D) with a hub proxy: clears those c4 status
  * bits in every hub heartbeat (e.g. 16: the hub never reports a fresh valid
  * LIGHT sample); with OC_FAKE_CLEAR_AFTER_MS only after that delay.
+ * OC_FAKE_DROP_STOPPING_HB=1 (Stage 2A) with a hub proxy: drops the hub's
+ * STOPPING-state heartbeats (its final evidence at shutdown never arrives).
  * OC_FAKE_LIGHT_DROP="2,3" (S4.5D) additionally routes the light reader
  * through a dropping proxy (as light_proxy_drop) whatever OC_FAKE_MODE is, so a
  * hub proxy and a light proxy can be combined.
@@ -264,6 +266,9 @@ static int relay(char **argv, uint8_t role, const char *mode)
                                                 ? strtoull(getenv("OC_FAKE_CLEAR_AFTER_MS"), NULL, 10) * 1000000ull
                                                 : 0))
                     m.u.hb.c[4] &= ~(uint64_t)strtoull(getenv("OC_FAKE_CLEAR_HUB_BITS"), NULL, 10);
+                if (m.type == OC_CTL_HEARTBEAT && role == OC_CTL_ROLE_HUB &&
+                    m.u.hb.state == OC_CTL_STATE_STOPPING && getenv("OC_FAKE_DROP_STOPPING_HB") != NULL)
+                    continue;            /* the final evidence is lost */
                 if (drop && m.type == OC_CTL_EVENT && dl != NULL) {
                     char code[16];
                     snprintf(code, sizeof code, ",%u,", (unsigned)m.u.ev.code);

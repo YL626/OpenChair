@@ -18,6 +18,7 @@
 
 #include "oc_fusion.h"
 #include "optic_synth.h"
+#include "same_fields.h"
 
 static int failures;
 
@@ -76,6 +77,9 @@ struct scen {
 };
 
 static struct scen X;
+
+static void enter_closing(uint64_t lat_d);
+static void check_no_rejected_push(void);
 
 static struct oc_fusion_cfg fcfg(void)
 {
@@ -333,7 +337,8 @@ static void test_input_validation(void)
                                     .generation = 1, .source = OC_SOURCE_DISTANCE,
                                     .origin = OC_ORIGIN_SIMULATED};
     const uint64_t now = s.t_mono_ns + MS;
-    struct oc_fusion_stats before = *S();
+    struct oc_fusion_stats before;
+    memcpy(&before, S(), sizeof before);   /* byte snapshot: untouched on error */
 
     CHECK(oc_fusion_on_sample(nullptr, &in, now) == -EINVAL);
     CHECK(oc_fusion_on_sample(&X.f, nullptr, now) == -EINVAL);
@@ -413,7 +418,8 @@ static void test_accept_distance_ahead(void)
     CHECK(S()->accepted == 1);
 
     /* Frozen: later samples, a source loss and ticks change nothing. */
-    struct oc_fusion_result copy = *r;
+    struct oc_fusion_result copy;
+    memcpy(&copy, r, sizeof copy);   /* byte snapshot: the frozen result must not change */
     run_all();
     ev(OC_HUB_EV_SOURCE_DOWN, OC_SOURCE_DISTANCE, X.now + MS);
     CHECK(tick(X.now + 60000 * MS) == 0);
@@ -631,6 +637,7 @@ static void test_out_of_domain(void)
         run_while(OC_FUS_CAPTURING);
         expect_reject(OC_FUR_DISTANCE_OUT_OF_DOMAIN, 0);
         CHECK(S()->out_of_domain == 1);
+        check_no_rejected_push();
     }
     /* 255 is in domain (but out of the placement range: MOVING, not domain) */
     scen_init(MS, MS);
@@ -647,6 +654,7 @@ static void test_out_of_domain(void)
     run_until(D[5].t_mono_ns + MS);
     CHECK(st() == OC_FUS_IDLE);
     CHECK(S()->out_of_domain == 3);
+    check_no_rejected_push();
     struct oc_fusion_status s;
     CHECK(oc_fusion_status(&X.f, X.now, &s) == 0);
     CHECK(s.position.n == 0);
@@ -668,9 +676,157 @@ static void test_out_of_domain(void)
     run_all();
     CHECK(st() == OC_FUS_ACCEPTED);
     CHECK(S()->out_of_domain == 1);
+    check_no_rejected_push();
 }
 
 /* Pauses distance and delivers light up to `until` only. */
+/* Stage 2A A1 helpers. The next distance sample starts a new reader instance
+ * (seq restarts at 0) and carries `value`. Returns its index. */
+static size_t dist_new_instance(int32_t value)
+{
+    X.sd.instance++;
+    X.sd.generation++;
+    X.sd.have = false;
+    const size_t first = X.sd.i;
+    for (size_t k = first; k < X.sd.n; k++)
+        D[k].seq = (uint32_t)(k - first);
+    D[first].value = value;
+    return first;
+}
+
+/* The next distance sample is lost (the hub reports a gap); the sample after
+ * the gap carries `value`. Returns its index. */
+static size_t dist_gap(int32_t value)
+{
+    const size_t at = X.sd.i;
+    memmove(&D[at], &D[at + 1], (X.sd.n - at - 1) * sizeof D[0]);
+    X.sd.n--;
+    D[at].value = value;
+    return at;
+}
+
+/* Every sample that reaches oc_position_push passed the domain check: the
+ * position gate never had to reject one (its count survives window resets). */
+static void check_no_rejected_push(void)
+{
+    CHECK(X.f.pos.rejected == 0);
+    if (X.f.pos.rejected != 0)
+        fprintf(stderr, "  oc_position rejected %u pushed sample(s)\n", X.f.pos.rejected);
+}
+
+/* Stage 2A A1: the domain check also guards the restart paths (a new reader
+ * instance, a discontinuity), in every state. Simultaneous violations keep the
+ * existing precedence (identity, then discontinuity, then domain) for the
+ * terminal reason, are counted once in out_of_domain, and the sample is never
+ * pushed, so the window restarts at the next in-domain sample. */
+static void test_out_of_domain_restart_paths(void)
+{
+    struct oc_fusion_status s;
+
+    /* IDLE, new instance whose first sample is out of domain */
+    scen_init(MS, MS);
+    run_until(3000 * MS);
+    size_t at = dist_new_instance(300);
+    run_until(D[at].t_mono_ns + MS);
+    CHECK(st() == OC_FUS_IDLE);
+    CHECK(S()->identity_changes == 1 && S()->out_of_domain == 1);
+    CHECK(oc_fusion_status(&X.f, X.now, &s) == 0 && s.position.n == 0);
+    check_no_rejected_push();
+    run_until(D[at + 6].t_mono_ns + MS);              /* restarts on the new instance */
+    CHECK(oc_fusion_status(&X.f, X.now, &s) == 0 && s.position.state == OC_POS_STABLE);
+    check_no_rejected_push();
+
+    /* IDLE, discontinuity whose post-gap sample is out of domain */
+    scen_init(MS, MS);
+    run_until(3000 * MS);
+    at = dist_gap(-1);
+    run_until(D[at].t_mono_ns + MS);
+    CHECK(S()->discontinuities == 1 && S()->out_of_domain == 1);
+    CHECK(oc_fusion_status(&X.f, X.now, &s) == 0 && s.position.n == 0);
+    check_no_rejected_push();
+
+    /* ARMING: both restart paths delay the anchor and never push the value */
+    scen_init(MS, MS);
+    begin_at_req();
+    run_until(1250 * MS);
+    at = dist_new_instance(INT32_MAX);
+    run_while(OC_FUS_ARMING);
+    CHECK(st() == OC_FUS_CAPTURING);
+    CHECK(R()->t_anchor_ns == D[at + 5].t_mono_ns);   /* window starts after the bad one */
+    CHECK(S()->out_of_domain == 1);
+    check_no_rejected_push();
+
+    scen_init(MS, MS);
+    begin_at_req();
+    run_until(1250 * MS);
+    at = dist_gap(INT32_MIN);
+    run_while(OC_FUS_ARMING);
+    CHECK(st() == OC_FUS_CAPTURING);
+    CHECK(R()->t_anchor_ns == D[at + 5].t_mono_ns);
+    CHECK(S()->discontinuities == 1 && S()->out_of_domain == 1);
+    check_no_rejected_push();
+
+    /* CAPTURING: identity keeps precedence over the domain violation */
+    scen_init(MS, MS);
+    run_to_capturing();
+    run_until(8000 * MS);
+    at = dist_new_instance(OC_FUSION_DIST_MM_MAX + 1);
+    run_while(OC_FUS_CAPTURING);
+    expect_reject(OC_FUR_IDENTITY_CHANGED, OC_SOURCE_DISTANCE);
+    CHECK(R()->t_decided_ns == D[at].t_mono_ns + MS);
+    CHECK(S()->identity_changes == 1 && S()->out_of_domain == 1);
+    CHECK(S()->rejected[OC_FUR_IDENTITY_CHANGED] == 1 &&
+          S()->rejected[OC_FUR_DISTANCE_DISCONTINUITY] == 0);
+    check_no_rejected_push();
+
+    /* CAPTURING: discontinuity (gap) keeps precedence */
+    scen_init(MS, MS);
+    run_to_capturing();
+    run_until(8000 * MS);
+    at = dist_gap(300);
+    run_while(OC_FUS_CAPTURING);
+    expect_reject(OC_FUR_DISTANCE_DISCONTINUITY, 0);
+    CHECK(R()->t_decided_ns == D[at].t_mono_ns + MS);
+    CHECK(S()->discontinuities == 1 && S()->out_of_domain == 1);
+    check_no_rejected_push();
+
+    /* CAPTURING: discontinuity (time going backwards) with an out-of-domain value */
+    scen_init(MS, MS);
+    at = d_idx(10000 * MS);
+    D[at].t_mono_ns = D[at - 1].t_mono_ns - 1;
+    D[at].value = 256;
+    run_to_capturing();
+    run_while(OC_FUS_CAPTURING);
+    expect_reject(OC_FUR_DISTANCE_DISCONTINUITY, 0);
+    CHECK(S()->discontinuities == 1 && S()->out_of_domain == 1);
+    check_no_rejected_push();
+
+    /* CLOSING: a new distance instance with an out-of-domain first sample */
+    enter_closing(250 * MS);
+    at = dist_new_instance(-5);
+    run_while(OC_FUS_CLOSING);
+    expect_reject(OC_FUR_IDENTITY_CHANGED, OC_SOURCE_DISTANCE);
+    CHECK(S()->out_of_domain == 1);
+    check_no_rejected_push();
+
+    /* terminal: the frozen result is unchanged; monitoring counts once */
+    scen_init(MS, MS);
+    run_to_capturing();
+    run_while(OC_FUS_CAPTURING);
+    run_while(OC_FUS_CLOSING);
+    CHECK(st() == OC_FUS_ACCEPTED);
+    const struct oc_fusion_result frozen = *R();
+    (void)dist_new_instance(INT32_MIN);
+    run_until(X.now + 10 * D_PERIOD);
+    at = dist_gap(300);
+    run_all();
+    CHECK(st() == OC_FUS_ACCEPTED && R()->reason == OC_FUR_NONE);
+    CHECK(R()->t_decided_ns == frozen.t_decided_ns && R()->attempt == frozen.attempt &&
+          R()->dist_covering == frozen.dist_covering);
+    CHECK(S()->identity_changes == 1 && S()->discontinuities == 1 && S()->out_of_domain == 2);
+    check_no_rejected_push();
+}
+
 static void run_light_until(uint64_t until)
 {
     X.sd.paused = true;
@@ -1093,7 +1249,8 @@ static void test_frozen_result_live_status(void)
     begin_at_req();
     run_all();
     CHECK(st() == OC_FUS_ACCEPTED);
-    struct oc_fusion_result copy = *R();
+    struct oc_fusion_result copy;
+    memcpy(&copy, R(), sizeof copy);   /* byte snapshot: frozen */
     struct oc_fusion_status s;
     CHECK(oc_fusion_status(&X.f, X.now, &s) == 0);
     CHECK(s.position.state == OC_POS_MOVING);
@@ -1114,12 +1271,12 @@ static void test_determinism(void)
     scen_init(150 * MS, 250 * MS);
     begin_at_req();
     run_all();
-    a = *R();
+    memcpy(&a, R(), sizeof a);
     scen_init(150 * MS, 250 * MS);
     begin_at_req();
     run_all();
     CHECK(a.state == OC_FUS_ACCEPTED);
-    CHECK(memcmp(&a, R(), sizeof a) == 0);
+    CHECK(same_fusion_result(&a, R()));   /* two runs: value equality, not padding bytes */
 }
 
 static void test_memory_bounded(void)
@@ -1142,6 +1299,7 @@ int main(void)
     RUN(test_distance_discontinuity);
     RUN(test_coverage_spacing_boundary);
     RUN(test_out_of_domain);
+    RUN(test_out_of_domain_restart_paths);
     RUN(test_future_timestamps);
     RUN(test_stale_backlog);
     RUN(test_distance_silence);

@@ -356,6 +356,9 @@ struct sup {
     uint64_t phase_deadline;
     /* degraded is historical: degraded at any point in the run; never cleared (R2, notes 9o) */
     bool startup_failed, stop_requested, stopping, degraded, runtime_failed;
+    /* Stage 2A A3: a STOPPING-state heartbeat of the current hub instance was accepted while
+     * stopping: the final storage evidence (the hub sends it after closing its store). */
+    bool hub_final_hb;
     const char *stop_reason;
     char fail_reason[96];
     char exe[PATH_MAX];
@@ -403,7 +406,7 @@ static bool critical_ev(const char *ev)
         "RECOVERED", "REAUTHORIZE", "REAUTHORIZED", "HUB_AUTH_FAILURE", "AUTHORIZE", "AUTH_ACK",
         "AUTH_REJECTED", "CONTROL_EOF", "CONTROL_PROTOCOL_ERROR", "PROTOCOL_VIOLATION", "CHILD_FATAL",
         "SUPERVISOR_STOPPING", "CHILD_STOP_REQUESTED", "SUPERVISOR_STOP", "SHUTDOWN_SENT", "SHUTDOWN_FORCED",
-        "SUPERVISOR_COUNTERS"};
+        "SUPERVISOR_COUNTERS", "STORAGE_FINAL"};
     for (size_t i = 0; i < sizeof CRIT / sizeof CRIT[0]; i++)
         if (strcmp(ev, CRIT[i]) == 0)
             return true;
@@ -472,8 +475,17 @@ static void fail_startup(struct sup *s, const char *fmt, ...)
 
 static void mark_degraded(struct sup *s, const char *why, const struct schild *c)
 {
-    if (s->stopping)
+    if (s->stopping) {
+        /* Exits, EOFs and closures during an orderly shutdown are expected, not faults. A
+         * genuine storage failure found while stopping (e.g. the store's close) still makes
+         * the run historically degraded (Stage 2A A3); nothing is restarted. */
+        if (strcmp(why, "store_fail") != 0)
+            return;
+        logev_class(s, "DEGRADED", c, !s->degraded, "reason=%s first=%d restart=none phase=stopping", why,
+                    !s->degraded);
+        s->degraded = true;
         return;
+    }
     /* Every cause is evidence (rate-limited by the log), not only the first. Sensor, source and
      * storage reports are routine (a flapping sensor repeats them); everything else is a process
      * failure and critical. */
@@ -482,6 +494,18 @@ static void mark_degraded(struct sup *s, const char *why, const struct schild *c
     logev_class(s, "DEGRADED", c, !routine || !s->degraded, "reason=%s first=%d restart=%s", why, !s->degraded,
                 c != nullptr && c->rec_on ? "policy" : "not-implemented");
     s->degraded = true;
+}
+
+/* Stage 2A A3: storage reported failed for the current hub instance, by its
+ * STORE_FAIL event or by its STORE_FAILED status bit. Degradation is recorded
+ * once per transition into FAILED (a failure is evidence, and historical
+ * degraded= must include it, also at startup and while stopping). */
+static void storage_failed(struct sup *s, const struct schild *hub)
+{
+    if (s->storage == STG_NA || s->storage == STG_FAILED)
+        return;
+    s->storage = STG_FAILED;
+    mark_degraded(s, "store_fail", hub);
 }
 
 /* ======================= children ======================= */
@@ -576,6 +600,7 @@ static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, u
 static void sync_claims(struct sup *s, struct schild *c, uint64_t now);
 static void hub_auth_failure(struct sup *s, struct schild *r, const char *why, uint64_t now);
 static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint64_t now);
+static void reconcile_storage_stopping(struct sup *s, const struct schild *hub, const struct oc_ctl_heartbeat *h);
 static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ctl_heartbeat *h, uint64_t now);
 static bool rec_live(const struct schild *c);
 static const char *storage_tok(enum storage st);
@@ -728,6 +753,8 @@ static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_he
             reconcile_hub(s, h, c->last_hb_ns);
         else
             reconcile_reader(s, c, h, c->last_hb_ns);
+    } else if (c->source == 0 && c->rec_on && c->st == CS_RUNNING && s->stopping) {
+        reconcile_storage_stopping(s, c, h);   /* Stage 2A A3: storage only, no claims or restarts */
     }
 }
 
@@ -796,11 +823,9 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
         logev(s, "HELLO_REJECTED", c, nullptr, inj, "reject_reason=%llu", (unsigned long long)e->arg0);
         break;
     case OC_CTL_EV_STORE_FAIL:
-        if (c->source == 0 && s->storage != STG_NA)
-            s->storage = STG_FAILED;
         logev(s, "STORE_FAIL", c, nullptr, inj, "errno=%llu", (unsigned long long)e->arg0);
-        if (s->ph == PH_RUNNING)
-            mark_degraded(s, "store_fail", c);
+        if (c->source == 0)
+            storage_failed(s, c);      /* degraded once per transition, in any phase */
         break;
     case OC_CTL_EV_STORE_RECOVER:
         logev(s, "STORE_RECOVER", c, nullptr, inj, "records_kept=%llu segments=%llu torn_bytes=%llu",
@@ -1449,6 +1474,11 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
                       : (bits & OC_CTL_HUB_STORE_OK) != 0   ? STG_OK
                                                             : STG_UNKNOWN;
     if (st != s->storage) {
+        if (st == STG_FAILED) {
+            reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "");
+            storage_failed(s, hub);   /* Stage 2A A3: a lost STORE_FAIL is still a degradation */
+            return;
+        }
         s->storage = st;
         if (st == STG_UNKNOWN)
             /* No event announces this (a clean capture close, R1): a state change, not a lost
@@ -1462,6 +1492,39 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
         s->storage_logged_inst = hub->instance;
         logev(s, "RECOVERED", hub, nullptr, false,
               "level=storage (the replacement hub reports its store open and not failed; heartbeat evidence)");
+    }
+}
+
+/* Stage 2A A3 (PR #50 review F1): while stopping, the current hub instance's
+ * authenticated heartbeats (identity checked in on_ctl_msg) still carry its
+ * storage status, so a STORE_FAIL lost at shutdown is recovered from the
+ * STORE_FAILED bit. Only storage is reconciled: pipeline and sensor claims are
+ * not resurrected and nothing is restarted. A failure is never cleared while
+ * stopping. Its STOPPING-state heartbeat is the final evidence: the hub sends
+ * it after closing its store, so "neither bit" then means closed cleanly. */
+static void reconcile_storage_stopping(struct sup *s, const struct schild *hub, const struct oc_ctl_heartbeat *h)
+{
+    if (s->storage == STG_NA)
+        return;
+    if (h->state == OC_CTL_STATE_STOPPING)
+        s->hub_final_hb = true;
+    const uint64_t bits = h->c[4];
+    const enum storage st = (bits & OC_CTL_HUB_STORE_FAILED) != 0 ? STG_FAILED
+                            : (bits & OC_CTL_HUB_STORE_OK) != 0   ? STG_OK
+                                                                  : STG_UNKNOWN;
+    if (st == s->storage || s->storage == STG_FAILED)
+        return;
+    if (st == STG_FAILED) {
+        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "phase=stopping ");
+        storage_failed(s, hub);
+    } else if (st == STG_UNKNOWN) {
+        s->storage = st;
+        logev(s, "RECONCILED", hub, s->origin_tok, false,
+              "fact=storage value=unknown reason=hub_status_bits phase=stopping (store closed at shutdown; "
+              "no claim; no event expected)");
+    } else {
+        s->storage = st;
+        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "phase=stopping ");
     }
 }
 
@@ -2030,6 +2093,19 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     /* Two lines (S4.7): a fallback-log line is at most OC_FLOG_LINE_MAX bytes and one line held
      * everything until the shutdown outcome no longer fit (its tail was truncated). The
      * counters go first; SUPERVISOR_STOP keeps the outcome and the per-child state. */
+    /* Stage 2A A3: the final storage status and its evidence. Without the current hub's final
+     * STOPPING heartbeat a last "ok" is reported as unconfirmed, never as a verified clean
+     * close. status: n/a | failed | closed (final heartbeat: no failure, nothing open) | open
+     * (final heartbeat: open and not failed) | unconfirmed. Health, not durability. */
+    {
+        const char *fst = s->storage == STG_NA       ? "n/a"
+                          : s->storage == STG_FAILED ? "failed"
+                          : !s->hub_final_hb         ? "unconfirmed"
+                          : s->storage == STG_OK     ? "open"
+                                                     : "closed";
+        logev(s, "STORAGE_FINAL", s->storage == STG_NA ? nullptr : &s->c[C_HUB], nullptr, false,
+              "storage=%s status=%s final_heartbeat=%d", storage_tok(s->storage), fst, s->hub_final_hb);
+    }
     logev(s, "SUPERVISOR_COUNTERS", nullptr, nullptr, false,
           "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu reconciled=%llu",
           (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,

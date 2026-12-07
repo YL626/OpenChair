@@ -354,8 +354,8 @@ static void on_light(struct oc_fusion *f, const struct oc_hub_sample_info *i, ui
     }
 }
 
-/* Distance-only checks 4-5. Returns the rejection reason or NONE. */
-static uint8_t distance_checks(struct oc_fusion *f, const struct oc_hub_sample_info *i)
+/* Distance check 4 (continuity). Returns DISCONTINUITY or NONE. */
+static uint8_t continuity_check(struct oc_fusion *f, const struct oc_hub_sample_info *i)
 {
     const struct oc_sample *s = i->sample;
     if (i->gap != 0 || i->ts_backwards ||
@@ -363,11 +363,13 @@ static uint8_t distance_checks(struct oc_fusion *f, const struct oc_hub_sample_i
         f->stats.discontinuities++;
         return OC_FUR_DISTANCE_DISCONTINUITY;
     }
-    if (s->status == OC_ST_OK && (s->value < 0 || s->value > OC_FUSION_DIST_MM_MAX)) {
-        f->stats.out_of_domain++;
-        return OC_FUR_DISTANCE_OUT_OF_DOMAIN;
-    }
     return OC_FUR_NONE;
+}
+
+/* Distance check 5 (domain): an OK value oc_position cannot hold. */
+static bool out_of_domain(const struct oc_sample *s)
+{
+    return s->status == OC_ST_OK && (s->value < 0 || s->value > OC_FUSION_DIST_MM_MAX);
 }
 
 /* Coverage rules for one pushed, checked distance sample (CAPTURING/CLOSING). */
@@ -406,7 +408,16 @@ static void cover(struct oc_fusion *f, const struct oc_sample *s, uint64_t now)
 
 /* Every state: a sample that fails a check is never pushed; an identity
  * change or discontinuity restarts the window with this sample. During a
- * capture the same conditions reject first; monitoring then continues. */
+ * capture the same conditions reject first; monitoring then continues.
+ *
+ * Domain (Stage 2A A1): check 5 runs on EVERY sample that would otherwise be
+ * pushed, including the two restart paths (new identity, discontinuity), so
+ * no out-of-domain value reaches oc_position_push. Simultaneous violations:
+ * the terminal reason keeps the precedence identity > discontinuity > domain;
+ * out_of_domain is still counted (once per sample); the sample is not pushed,
+ * so the window restarts at the next in-domain sample of the stream. Samples
+ * refused by checks 1-2 (timestamp, backlog) are not domain-checked: their
+ * value is never looked at. */
 static void on_distance(struct oc_fusion *f, const struct oc_hub_sample_info *i, uint64_t now)
 {
     const struct oc_sample *s = i->sample;
@@ -421,9 +432,17 @@ static void on_distance(struct oc_fusion *f, const struct oc_hub_sample_info *i,
     if (r == OC_FUR_IDENTITY_CHANGED) {
         restart = true;
     } else if (r == OC_FUR_NONE) {
-        r = distance_checks(f, i);
+        r = continuity_check(f, i);
         detail = 0;
         restart = r == OC_FUR_DISTANCE_DISCONTINUITY;
+    }
+    if ((r == OC_FUR_NONE || restart) && out_of_domain(s)) {
+        f->stats.out_of_domain++;
+        restart = false;                 /* reset, but never push this value */
+        if (r == OC_FUR_NONE) {
+            r = OC_FUR_DISTANCE_OUT_OF_DOMAIN;
+            detail = 0;
+        }
     }
     if (r != OC_FUR_NONE) {
         window_reset(f);
@@ -434,7 +453,10 @@ static void on_distance(struct oc_fusion *f, const struct oc_hub_sample_info *i,
             return;
         }
     }
-    if (oc_position_push(&f->pos, s) != 0) {   /* validated input; unreachable */
+    if (oc_position_push(&f->pos, s) != 0) {
+        /* Defensive only: every check oc_position applies was applied above.
+         * Kept so a future mismatch fails closed (window reset, attempt
+         * rejected) instead of using a rejected sample. */
         window_reset(f);
         f->dist.have_last = false;
         if (capturing(f->state))

@@ -76,8 +76,11 @@ struct lat_acc {
 
 struct hub_run {
     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
-    bool store_open;            /* S4.5D: this process opened and recovered the store and it is still
-                                 * open (STORE_OK bit); cleared when the bounded capture closes it (R1) */
+    bool cap_store_open;        /* S4.5D: this process opened and recovered the BOUNDED CAPTURE's store
+                                 * and it is still open (STORE_OK evidence); cleared when the capture
+                                 * closes it (R1). The persistent store's state is separate (store,
+                                 * store_errno below); one hub has at most one of the two (the parser
+                                 * makes --capture-dir and --store-dir mutually exclusive). */
     const char *origin_name;
     struct oc_runlog log;
     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
@@ -113,6 +116,9 @@ struct hub_run {
     int fus_report_rc;          /* nonzero if a CRITICAL FUSRESULT/DIAGRESULT was not delivered */
     /* S7.2: hub-owned result store (--store-dir); NULL without it or if it could not open */
     struct oc_store *store;
+    int store_errno;            /* Stage 2A A2: the persistent store's first failure (failed open of a
+                                 * requested store, FAILED during the run, or a failed close), latched;
+                                 * 0 if none. Survives the store's close for the final heartbeat. */
     uint64_t store_next_tick;
     bool store_fail_noted;
     uint64_t diag_saved, diag_unsaved;
@@ -492,8 +498,14 @@ static int cap_store_fault(const struct hub_run *h)
 
 static int diag_store_fault(const struct hub_run *h)
 {
+    if (h->store_errno != 0)
+        return h->store_errno;          /* latched: open, run-time or close failure */
     struct oc_store_status hs;
-    if (h->store == nullptr || oc_store_status(h->store, &hs) != 0 || hs.state != OC_STORE_FAILED)
+    if (h->store == nullptr)
+        return 0;
+    if (oc_store_status(h->store, &hs) != 0)
+        return EIO;                     /* status unreadable: fail closed, never claim health */
+    if (hs.state != OC_STORE_FAILED)
         return 0;
     return hs.last_errno > 0 ? hs.last_errno : EIO;
 }
@@ -508,6 +520,14 @@ static int hub_store_fault(const struct hub_run *h)
     return ce != 0 ? ce : diag_store_fault(h);
 }
 
+/* STORE_OK evidence: the owning store is open, recovered and not failed.
+ * Health only, never a durability claim. A closed store (bounded capture
+ * finished, or the persistent store closed at shutdown) makes no claim. */
+static bool hub_store_ok(const struct hub_run *h)
+{
+    return hub_store_fault(h) == 0 && ((h->cap != nullptr && h->cap_store_open) || h->store != nullptr);
+}
+
 /* Finishes the capture (sync, verify, close, reopen, verify) and emits the
  * CRITICAL result lines. A line that cannot be delivered is surfaced through
  * h->cap_report_rc (the process then exits 4). */
@@ -518,7 +538,7 @@ static void finish_and_report(struct hub_run *h)
     struct oc_capture_result r;
     (void)oc_capture_finish(h->cap, &r);
     h->cap_reported = true;
-    h->store_open = false;              /* R1: finish always releases the store; STORE_OK no longer holds */
+    h->cap_store_open = false;          /* R1: finish always releases the store; STORE_OK no longer holds */
     char fl[160];
     oc_capture_flags_str(r.flags, fl, sizeof fl);
     const struct oc_store_stream_status *t = &r.status.stream[OC_STREAM_TRACE];
@@ -591,8 +611,11 @@ static void note_store_failure(struct hub_run *h)
 static void emit_store_recover(struct hub_run *h, const char *dir, const struct oc_store_report *r, int rc)
 {
     if (rc != 0) {
-        CRIT(h, "STORE_OPEN_FAILED dir=%s rc=%d (capture cannot run; sensing continues)", dir, rc);
-        fprintf(stderr, "openchair: hub: oc_store_open(%s) failed (%d); capture disabled\n", dir, rc);
+        const bool cap = h->cap != nullptr;
+        CRIT(h, "STORE_OPEN_FAILED dir=%s rc=%d (%s; sensing continues)", dir, rc,
+             cap ? "capture cannot run" : "results are shown unsaved");
+        fprintf(stderr, "openchair: hub: oc_store_open(%s) failed (%d); %s\n", dir, rc,
+                cap ? "capture disabled" : "results will not be saved");
         return;
     }
     const struct oc_store_stream_report *t = &r->stream[OC_STREAM_TRACE];
@@ -764,7 +787,8 @@ static void diag_report(struct hub_run *h, const struct oc_diag_result *r, bool 
             h->append_ns_max = append_ns;
         saved = serr == 0;
     } else {
-        serr = h->store == nullptr ? 0 : -EIO;
+        const int se = diag_store_fault(h);   /* 0: no store requested (not a failure) */
+        serr = se != 0 ? -se : 0;
     }
     if (saved)
         h->diag_saved++;
@@ -842,6 +866,27 @@ static int emit_history(struct hub_run *h)
     return frc;
 }
 
+/* Stage 2A A2: once per hub instance, the persistent store's first failure
+ * (a requested store that did not open, FAILED during the run, or a failed
+ * close at shutdown) is latched in store_errno and reported as STORE_FAIL
+ * with its real errno. Results stay visible, unsaved; sensing continues. */
+static void note_diag_store_failure(struct hub_run *h, uint64_t t)
+{
+    const int se = diag_store_fault(h);
+    if (se == 0 || h->store_fail_noted)
+        return;
+    h->store_errno = se;
+    h->store_fail_noted = true;
+    int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "STORE_FAIL origin=%s errno=%d (results are shown unsaved; "
+                                 "sensing continues; nothing is retried)",
+                                 h->origin_name, se);
+    (void)oc_role_ctl_event(&h->ctl, t, OC_CTL_EV_STORE_FAIL, 0,
+                            se <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)se : (uint64_t)EIO, 0);
+    if (frc != 0 && h->fus_report_rc == 0)
+        h->fus_report_rc = frc;
+}
+
 /* Batching tick for the hub-owned store; reports a failure once. */
 static void store_service(struct hub_run *h, struct oc_clock *clk)
 {
@@ -852,19 +897,7 @@ static void store_service(struct hub_run *h, struct oc_clock *clk)
         return;
     (void)oc_store_tick(h->store, t);
     h->store_next_tick = t + (uint64_t)STORE_TICK_MS * MS_NS;
-    struct oc_store_status ss;
-    if (h->store_fail_noted || oc_store_status(h->store, &ss) != 0 || ss.state != OC_STORE_FAILED)
-        return;
-    h->store_fail_noted = true;
-    int frc = oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS,
-                                 "STORE_FAIL origin=%s errno=%d (results are shown unsaved; "
-                                 "sensing continues; nothing is retried)",
-                                 h->origin_name, ss.last_errno);
-    (void)oc_role_ctl_event(&h->ctl, t, OC_CTL_EV_STORE_FAIL, 0,
-                            ss.last_errno > 0 && ss.last_errno <= (int)OC_CTL_MAX_ERRNO
-                                ? (uint64_t)ss.last_errno : (uint64_t)EIO, 0);
-    if (frc != 0 && h->fus_report_rc == 0)
-        h->fus_report_rc = frc;
+    note_diag_store_failure(h, t);
 }
 
 /* Test trigger and deadline tick, from the loop with a fresh clock reading. */
@@ -1025,7 +1058,7 @@ static void ui_view(struct hub_run *h, uint64_t now, struct oc_app_view *v)
     }
     struct oc_store_status ss;
     if (h->store == nullptr)
-        v->store = OC_APP_STORE_NONE;
+        v->store = h->store_errno != 0 ? OC_APP_STORE_FAILED : OC_APP_STORE_NONE;   /* A2: requested, failed */
     else
         v->store = oc_store_status(h->store, &ss) == 0 && ss.state == OC_STORE_OK ? OC_APP_STORE_OK
                                                                                : OC_APP_STORE_FAILED;
@@ -1145,7 +1178,7 @@ static void hub_counters(struct hub_run *h, const struct oc_hub *hub, uint64_t c
      * no claim (store closed after a clean bounded capture, or never opened). Health, not durability. */
     if (hub_store_fault(h) != 0)
         c5[4] |= OC_CTL_HUB_STORE_FAILED;
-    else if ((h->cap != nullptr || h->store != nullptr) && h->store_open)
+    else if (hub_store_ok(h))
         c5[4] |= OC_CTL_HUB_STORE_OK;       /* level evidence: a lost STORE_RECOVER is reconciled */
     const uint64_t now = ev_now(h);
     for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
@@ -1472,7 +1505,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
             return rc == -EINVAL || rc == -ENAMETOOLONG ? OC_ROLE_EXIT_CONFIG : OC_ROLE_EXIT_RUNTIME;
         }
         emit_store_recover(&h, rc_dir, &srep, rc);      /* STORE_RECOVER or STORE_OPEN_FAILED */
-        h.store_open = rc == 0;
+        h.cap_store_open = rc == 0;
         if (o->test_fsize_limit != 0 && rc == 0) {
             /* Testing control: real EFBIG from the kernel. SIGXFSZ must not kill the hub. */
             struct sigaction ign = {.sa_handler = SIG_IGN};
@@ -1508,10 +1541,12 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         struct oc_store_report srep;
         memset(&srep, 0, sizeof srep);
         rc = oc_store_open(&scfg, &h.store, &srep);
-        if (rc != 0)
+        if (rc != 0) {
             h.store = nullptr;             /* results are then shown unsaved */
+            h.store_errno = rc < 0 ? -rc : EIO;   /* A2: requested and not open: FAILED, real errno */
+        }
         emit_store_recover(&h, sd, &srep, rc);
-        h.store_open = h.store != nullptr;
+        note_diag_store_failure(&h, ev_now(&h));   /* STORE_FAIL; no-op if it opened */
         if (h.store != nullptr && emit_history(&h) != 0)
             code = OC_ROLE_EXIT_RUNTIME;
         if (h.store != nullptr && o->test_fsize_limit != 0 && code == OC_ROLE_EXIT_OK) {
@@ -1708,19 +1743,25 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         if (code == OC_ROLE_EXIT_OK)
             code = OC_ROLE_EXIT_RUNTIME;
     }
+    if (h.store != nullptr) {
+        /* Stage 2A A2/A3: closed BEFORE the final heartbeat, so a close failure reaches the
+         * supervisor twice: as STORE_FAIL and in the final STOPPING heartbeat's status bits
+         * (STORE_FAILED). A clean close leaves no claim (neither bit). */
+        int crc = oc_store_close(h.store);     /* syncs and seals; frees either way */
+        h.store = nullptr;
+        if (crc != 0 && h.store_errno == 0)
+            h.store_errno = crc < 0 ? -crc : EIO;
+        (void)oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
+                                 "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu", crc,
+                                 (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
+        note_diag_store_failure(&h, ev_now(&h));
+    }
     if (h.ctl.enabled) {
         uint64_t c5[5] = {0};
         hub_counters(&h, &hub, c5);
         oc_role_ctl_heartbeat_now(&h.ctl, ev_now(&h), OC_CTL_STATE_STOPPING, c5);
         if (code != OC_ROLE_EXIT_OK)
             (void)oc_role_ctl_event(&h.ctl, ev_now(&h), OC_CTL_EV_FATAL, 0, (uint64_t)code, 0);
-    }
-    if (h.store != nullptr) {
-        int crc = oc_store_close(h.store);     /* syncs and seals; frees either way */
-        h.store = nullptr;
-        (void)oc_runlog_critical(&h.log, OC_HUB_ROLE_CRITICAL_MS,
-                                 "STORE_CLOSE rc=%d diag_saved=%llu diag_unsaved=%llu", crc,
-                                 (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
     }
     ui_stat(&h, "FINAL");
     oc_hub_ui_close(&h.ui);               /* restores stdin's flags (no-op on owned endpoints) */

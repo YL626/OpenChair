@@ -502,9 +502,15 @@ openchair, runs the --role processes (hub, light, distance, and since S4 the
 
 supervisor that launches them, restarts failed readers and the hub, and
 
-shuts them down in order; S4, issue #16, host-tested only) but is not yet
+shuts them down in order; S4, issue #16, host-tested only). The hub also
 
-the assembled application. Passing targets verify host logic with
+runs the optical analysis, fusion, lookup and UI model (S5-S10, host-tested
+
+only, host text UI backends). It is not yet the deployed application: no
+
+PiTFT/GPIO backend, no verified controller profile, nothing run on the Pi
+
+under the supervisor. `make run` still prints NOT AVAILABLE. Passing targets verify host logic with
 
 SIMULATED or fake-I2C input only, never hardware behavior. README.md lists
 
@@ -1007,8 +1013,8 @@ verbatim); sections 23-33 for detail.
      exact final build and configuration; no merge of the integration branch
      without approval; NO graded 48-hour soak until the final integrated build
      has passed acceptance review; preserve raw evidence and transcripts.
-- SHARK is PROPOSED; automatic LIVE diagnosis DISABLED. Awaiting Kacper: IO_ERR,
-  the provisional result storage format, SHARK DOCUMENTED status, the optional
+- SHARK is PROPOSED; automatic LIVE diagnosis DISABLED. IO_ERR approved by
+  Kacper (PR #52 review). Awaiting Kacper: the provisional result storage format, SHARK DOCUMENTED status, the optional
   BACK button. Outstanding Pi measurements: p99 UI service latency, start-up
   history scan, SD-card forced-sync latency.
 - Test note: the "storage failure" scenarios (F6, U3) inject EFBIG through
@@ -1046,8 +1052,10 @@ verbatim); sections 23-33 for detail.
 - `oc_position` (placement/stability verdict over the VL6180X stream;
   `include/oc_position.h`, `docs/vl6180x.md` §5-6; Kacper): the revised
   interface (#32 head 2eff020) was APPROVED by Alan on 2026-12-03 and the
-  software review findings are resolved. It is still NOT used by the hub;
-  wiring it into fusion is a separate, agreed change. Physical VL6180X
+  software review findings are resolved. S6 fusion in the hub uses it, with
+  SIMULATED input only (no verified controller profile, so no LIVE automatic
+  diagnosis); Kacper's review of that use is part of the consolidated
+  integration PR. Out-of-domain values never reach it (Stage 2A A1). Physical VL6180X
   verification on the Pi remains MANDATORY before feature freeze. Do not change
   its thresholds without Alan's and Kacper's agreement.
 

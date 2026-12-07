@@ -40,6 +40,10 @@
  *       seq != previous seq + 1 (mod 2^32)   -> OC_PULSE_BRK_SEQ
  *       t_mono_ns <= previous                -> OC_PULSE_BRK_TS_ORDER
  *       t_mono_ns - previous > max_dt_ns     -> OC_PULSE_BRK_TS_GAP
+ *     Timestamps: the light reader takes t_mono_ns AFTER the ADS1115 read
+ *     returns, so a sample describes roughly the 8 ms conversion BEFORE its
+ *     timestamp (PR #52 review). The lag is constant and cancels in
+ *     durations; edge bounds do not include it or the timing jitter.
  *     The first three discard the sample; the last three keep it as the first
  *     sample of a new continuous segment (the break lies before it). "Previous"
  *     is the last sample of this stream of any status, so a run of non-OK
@@ -53,7 +57,12 @@
  *     output carries the middle sample's timestamp, so a clean step is
  *     reported at the correct sample (one sample of latency). It removes
  *     single-sample spikes AND single-sample pulses. With median3 off every
- *     usable sample is an output.
+ *     usable sample is an output. Preliminary LIVE evidence (Kacper, PR #52
+ *     review; REPLAYED Pi capture, no LED; IMPLEMENTATION_NOTES 36.6):
+ *     VL6180X ranging adds one-sample excess light counts near a close
+ *     target; replay with median3 off gave 72 one-sample false PULSEs, with
+ *     it on 0. Keep it on; overlap of a long range with 2-3 light samples is
+ *     an open hardware obligation (36.7).
  *  5. Warmup: the first warmup_samples outputs of a stream (not restarted by a
  *     BREAK) set lo = min, hi = max and noise = the mean absolute difference
  *     between successive contiguous outputs (insensitive to slow drift, only

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "oc_diag.h"
+#include "same_fields.h"
 
 static int failures;
 
@@ -316,7 +317,7 @@ static void test_invalid_inputs(void)
     struct oc_fusion_result fr = accepted(OC_ORIGIN_LIVE, (struct oc_flash_pattern)PAT2(2, 3));
     struct oc_diag_result o, before;
     memset(&o, 0x5A, sizeof o);
-    before = o;
+    memcpy(&before, &o, sizeof o);   /* byte snapshot: untouched on error */
     for (uint8_t s = OC_FUS_IDLE; s <= OC_FUS_CLOSING; s++) {     /* non-terminal */
         fr.state = s;
         CHECK(oc_diag_from_fusion(&CFG, &fr, &x, &d, &o) == -EINVAL);
@@ -401,7 +402,7 @@ static void test_determinism_and_names(void)
     const struct oc_diag_capture_ctx x = ctx_for(&d);
     struct oc_fusion_result fr = accepted(OC_ORIGIN_LIVE, (struct oc_flash_pattern)PAT2(2, 3));
     struct oc_diag_result a = decide(&fr, &x, &d, 0), b = decide(&fr, &x, &d, 0);
-    CHECK(memcmp(&a, &b, sizeof a) == 0);                /* padding included: fully initialised */
+    CHECK(same_diag_result(&a, &b));                     /* two calls: value equality */
     CHECK(strcmp(oc_diag_outcome_name(OC_DIAG_UNVALIDATED_MATCH), "UNVALIDATED_MATCH") == 0);
     CHECK(strcmp(oc_diag_outcome_name(OC_DIAG_MANUAL_UNVERIFIED), "MANUAL_UNVERIFIED") == 0);
     CHECK(strcmp(oc_diag_outcome_name(0), "?") == 0);

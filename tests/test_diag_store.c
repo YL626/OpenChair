@@ -11,6 +11,7 @@
 #include <sys/wait.h>
 
 #include "oc_diag_store.h"
+#include "same_fields.h"
 
 #define MS 1000000ull
 #define SESSION 0x5333c0de00000001ull
@@ -102,8 +103,8 @@ static void test_append_and_history(void)
     CHECK(oc_diag_history(st, h, 8, &info) == 0);
     CHECK(info.n == 2 && info.results_valid == 2 && info.results_invalid == 0);
     CHECK(h[0].store_seq == s2 && h[1].store_seq == s1);              /* newest first */
-    CHECK(memcmp(&h[0].result, &m, sizeof m) == 0);
-    CHECK(memcmp(&h[1].result, &a, sizeof a) == 0);
+    CHECK(same_diag_result(&h[0].result, &m));   /* decoded from the store: value equality */
+    CHECK(same_diag_result(&h[1].result, &a));
     /* provenance stays distinct: manual never reads as a sensor result */
     CHECK(h[0].prov.kind == OC_KIND_SYSTEM && h[0].prov.origin == OC_ORIGIN_NONE &&
           h[0].prov.emitter == OC_EMIT_MANUAL_ENTRY && h[0].result.method == OC_DIAG_MANUAL);
@@ -119,8 +120,8 @@ static void test_append_and_history(void)
     REQUIRE(st != nullptr);
     struct oc_diag_hist_entry h2[8];
     CHECK(oc_diag_history(st, h2, 8, &info) == 0);
-    CHECK(info.n == 2 && memcmp(&h2[0].result, &m, sizeof m) == 0 &&
-          memcmp(&h2[1].result, &a, sizeof a) == 0);
+    CHECK(info.n == 2 && same_diag_result(&h2[0].result, &m) &&
+          same_diag_result(&h2[1].result, &a));
     CHECK(oc_store_close(st) == 0);
 out:;
 }
@@ -189,7 +190,7 @@ static void test_foreign_and_invalid_records(void)
     CHECK(oc_diag_history(st, h, 8, &info) == 0);
     CHECK(info.n == 1 && info.results_valid == 1 && info.results_invalid == 3);
     CHECK(info.records_seen == 6);
-    CHECK(memcmp(&h[0].result, &a, sizeof a) == 0);
+    CHECK(same_diag_result(&h[0].result, &a));
     CHECK(oc_store_close(st) == 0);
 out:;
 }

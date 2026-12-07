@@ -29,6 +29,7 @@
 
 #include "oc_ctl_msg.h"
 #include "oc_role_supervisor.h"
+#include "oc_store.h"
 
 #ifndef OPENCHAIR_BIN
 #error "OPENCHAIR_BIN must be defined"
@@ -1187,35 +1188,73 @@ static void e_hub_control_eof_recovers(void)
 /* Storage: the replacement hub reopens and recovers the store (records from
  * the first hub kept), the storage claim is ok again, and a new capture is
  * written and read back (second CAPRESULT verdict=PASS). */
+/* "<key><n>" on the line starting at `off`, or -1. */
+static long long value_at(const char *text, long off, const char *key)
+{
+    if (off < 0)
+        return -1;
+    const char *e = strchr(text + off, '\n');
+    const size_t len = e != NULL ? (size_t)(e - (text + off)) : strlen(text + off);
+    char line[1024];
+    snprintf(line, sizeof line, "%.*s", (int)(len < sizeof line - 1 ? len : sizeof line - 1), text + off);
+    const char *p = strstr(line, key);
+    return p != NULL ? atoll(p + strlen(key)) : -1;
+}
+
+/* Stage 2A A4: every claim is checked in order and tied to its hub instance
+ * (3 = first hub, 4 = replacement), so a line from an earlier phase can no
+ * longer satisfy a later assertion. --capture-ms 5000: STORE_OK holds only
+ * while the bounded capture's store is open (#50 R1), so each hub must reach
+ * "storage=ok complete" inside its own window. */
 static void e_hub_storage_recovers(void)
 {
     struct run r;
-    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "1000", NULL};
+    const char *ex[] = {"--restart-backoff-ms", "200", "--capture-dir", "@CAP", "--capture-ms", "5000", NULL};
     if (!start(&r, NULL, ex))
         return;
     WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
-    WAIT_FOR(out_has(&r, "CAPRESULT verdict=PASS", NULL), 15000);
-    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);
+    WAIT_FOR(out_has(&r, "CAPRESULT verdict=PASS", NULL), 20000);
+    /* phase 1 (hub inst=3): recovered, ok while open, then a clean close to unknown */
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=hub", "fact=storage value=unknown"), 5000);
     pid_t hub = pid_on(&r, "ev=SPAWN ", "comp=hub");
     pid_t lt = pid_on(&r, "ev=SPAWN ", "comp=light"), ds = pid_on(&r, "ev=SPAWN ", "comp=distance");
     CHECK(kill(hub, SIGKILL) == 0);
     expect_hub_replaced(&r, hub, 4, lt, ds);
     WAIT_FOR(flog_has(&r, "ev=RECOVERED comp=hub", "level=storage"), 5000);
-    CHECK(last_value(&r, "ev=RECOVERED comp=hub", "level=storage", "records_kept=") > 0);
-    CHECK(flog_has(&r, "ev=SYSTEM_STATE", "storage=unknown"));   /* not claimed while the hub was down */
     char *o = NULL;
-    WAIT_FOR((free(o), o = slurp(r.out), count_lines(o, "CAPRESULT verdict=PASS", NULL) == 2), 20000);
+    WAIT_FOR((free(o), o = slurp(r.out), count_lines(o, "CAPRESULT verdict=PASS", NULL) == 2), 25000);
     CHECK(count_lines(o, "STORE_RECOVER dir=", NULL) == 2);
     CHECK(count_lines(o, "CAPRB pass=reopen", NULL) >= 2);
     {
         /* the second STORE_RECOVER kept the first hub's trace records */
         long first = line_with(o, "STORE_RECOVER dir=", NULL);
         long second = line_from(o, first + 1, "STORE_RECOVER dir=", NULL);
-        const char *k = second >= 0 ? strstr(o + second, "trace_kept=") : NULL;
-        CHECK(k != NULL && atoll(k + 11) > 0);
+        CHECK(value_at(o, second, "trace_kept=") > 0);
     }
     free(o);
-    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 5000);
+    /* phase 3 (hub inst=4) ends with its own clean close */
+    WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=hub inst=4", "fact=storage value=unknown"), 5000);
+    char *f = slurp(r.flog);
+    const long rec1 = line_with(f, "ev=STORE_RECOVER comp=hub", "inst=3");
+    const long ok1 = line_from(f, rec1, "ev=SYSTEM_STATE", "storage=ok complete");
+    const long unk1 = line_from(f, ok1, "ev=RECONCILED comp=hub inst=3", "fact=storage value=unknown");
+    const long died = line_from(f, unk1, "ev=CHILD_EXIT comp=hub", "inst=3");
+    const long sp2 = line_from(f, died, "ev=SPAWN comp=hub", "inst=4");
+    const long rec2 = line_from(f, sp2, "ev=STORE_RECOVER comp=hub", "inst=4");
+    const long recov = line_from(f, rec2, "ev=RECOVERED comp=hub inst=4", "level=storage");
+    const long ok2 = line_from(f, recov, "ev=SYSTEM_STATE", "storage=ok complete");
+    const long unk2 = line_from(f, ok2, "ev=RECONCILED comp=hub inst=4", "fact=storage value=unknown");
+    CHECK(rec1 >= 0 && ok1 > rec1 && unk1 > ok1);                 /* hub 3: ok while open, then closed */
+    CHECK(died > unk1 && sp2 > died && rec2 > sp2);               /* killed, replaced, store reopened */
+    CHECK(value_at(f, rec2, "records_kept=") > 0);                /* hub 4 recovered hub 3's records */
+    CHECK(recov > rec2 && ok2 > recov && unk2 > ok2);             /* hub 4: ok while open, then closed */
+    /* not claimed while no hub held the store: no "storage=ok" between the death and hub 4's recovery */
+    {
+        const long stale = line_from(f, died, "ev=SYSTEM_STATE", "storage=ok");
+        CHECK(stale < 0 || stale > rec2);
+    }
+    CHECK(line_with(f, "ev=STORE_FAIL", NULL) < 0 && line_with(f, "storage=failed", NULL) < 0);
+    free(f);
     finish(&r);
 }
 
@@ -1283,8 +1322,179 @@ static void e_capture_open_failure_reports_failed(void)
     CHECK(counted_for(&r, "hub") == 0);
     finish(&r);
     CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=failed"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1"));      /* Stage 2A A3: historical */
+    CHECK(flog_has(&r, "ev=STORAGE_FINAL", "storage=failed status=failed"));
     (void)chmod(ro, 0700);
     (void)rmdir(ro);
+}
+
+/* ---- Stage 2A A2/A3: persistent diagnostic store (--store-dir) health ---- */
+
+static bool start_env(struct run *r, const char *mode, const char *const *extra, const char *const *env);
+
+/* A directory under g_root for a persistent store the test prepares itself. */
+static void store_dir_path(char *buf, size_t cap, const char *tag)
+{
+    snprintf(buf, cap, "%s/%s%d", g_root, tag, g_run_no + 1);
+}
+
+/* Fills the store at `dir` (the hub's stream configuration, src/oc_role_hub.c)
+ * with ~1.4 MiB of non-result EVIDENCE records, so its newest segment ends
+ * past 1,000,000 bytes. With the hub's RLIMIT_FSIZE testing control at
+ * 1,000,000 (real EFBIG) every write at the end of that segment fails, while
+ * the shared stdout file of the run stays far below the limit. The hub
+ * appends nothing in these runs, so the first such write is oc_store_close's
+ * footer (recovery keeps the newest segment active and drops its old footer). */
+static bool prepare_large_store(const char *dir)
+{
+    if (mkdir(dir, 0700) != 0)
+        return false;
+    const struct oc_store_cfg cfg = {
+        .dir = dir,
+        .stream = {[OC_STREAM_EVIDENCE] = {4u << 20, 16}, [OC_STREAM_TRACE] = {2u << 20, 16}},
+        .batch_records = 32, .batch_ms = 500};
+    struct oc_store *st = NULL;
+    struct oc_store_report rep;
+    if (oc_store_open(&cfg, &st, &rep) != 0)
+        return false;
+    static uint8_t pay[1024];
+    memset(pay, 0x5A, sizeof pay);
+    const struct oc_prov sys = {.kind = OC_KIND_SYSTEM, .origin = OC_ORIGIN_NONE, .emitter = 9, .session_id = 1};
+    bool ok = true;
+    for (int i = 0; i < 1400 && ok; i++)
+        ok = oc_store_append(st, OC_STREAM_EVIDENCE, OC_REC_EVENT, &sys, pay, sizeof pay, 0, NULL) == 0;
+    return oc_store_close(st) == 0 && ok;
+}
+
+/* A requested persistent store that cannot be opened is FAILED with the real
+ * errno (EACCES), not "no claim"; sensing continues, nothing is counted, and
+ * the run ends degraded with a failed final storage status. */
+static void e_store_open_failure_reports_failed(void)
+{
+    if (geteuid() == 0) {
+        fprintf(stderr, "SKIP e_store_open_failure_reports_failed: running as root\n");
+        return;
+    }
+    char ro[] = "/tmp/oc-sup-rostore-XXXXXX";
+    if (mkdtemp(ro) == NULL || chmod(ro, 0500) != 0) {
+        CHECK(!"cannot prepare a read-only store dir");
+        return;
+    }
+    struct run r;
+    const char *ex[] = {"--store-dir", ro, NULL};
+    if (!start(&r, NULL, ex)) {
+        (void)chmod(ro, 0700);
+        (void)rmdir(ro);
+        return;
+    }
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=STORE_FAIL comp=hub", "errno=13"), 5000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1 storage=failed"),
+             8000);                                                 /* sensing continues */
+    CHECK(out_has(&r, "STORE_OPEN_FAILED", NULL));
+    CHECK(!flog_has(&r, "ev=SYSTEM_STATE", "storage=ok"));
+    CHECK(flog_has(&r, "ev=DEGRADED comp=hub", "reason=store_fail"));
+    CHECK(counted_for(&r, "hub") == 0);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=failed"));
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1"));
+    CHECK(flog_has(&r, "ev=STORAGE_FINAL", "storage=failed status=failed"));
+    (void)chmod(ro, 0700);
+    (void)rmdir(ro);
+}
+
+/* Shared body: a healthy persistent store whose close fails at shutdown (real
+ * EFBIG). drop_store_fail: the hub's STORE_FAIL event is lost on the way, so
+ * only the final STOPPING heartbeat carries the failure. */
+static void store_close_failure(bool drop_store_fail)
+{
+    char dir[160];
+    store_dir_path(dir, sizeof dir, "cstore");
+    if (!prepare_large_store(dir)) {
+        CHECK(!"cannot prepare the persistent store");
+        return;
+    }
+    struct run r;
+    const char *ex[] = {"--store-dir", dir, NULL};
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", drop_store_fail ? "6" : "99", "OC_FAKE_APPEND",
+                         "hub:--test-fsize-limit 1000000", NULL};
+    if (!start_env(&r, "hub_proxy_drop", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 8000);   /* healthy while running */
+    finish(&r);
+    char *f = slurp(r.flog);
+    const long stop = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    CHECK(stop >= 0);
+    CHECK(line_with(f, "storage=failed", NULL) > stop);           /* nothing failed before the shutdown */
+    if (drop_store_fail) {
+        CHECK(line_with(f, "ev=STORE_FAIL", NULL) < 0);           /* the event really was lost */
+        CHECK(line_from(f, stop, "ev=RECONCILED comp=hub", "fact=storage value=failed") > stop);
+    } else {
+        CHECK(line_from(f, stop, "ev=STORE_FAIL comp=hub", "errno=27") > stop);
+    }
+    CHECK(line_from(f, stop, "ev=DEGRADED comp=hub", "reason=store_fail") > stop);
+    CHECK(line_from(f, stop, "ev=DEGRADED comp=hub", "phase=stopping") > stop);
+    CHECK(line_from(f, stop, "ev=RESTART_HUB", NULL) < 0);          /* no restart during shutdown */
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "storage=failed") > stop);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "degraded=1") > stop);
+    CHECK(line_with(f, "ev=STORAGE_FINAL", "storage=failed status=failed final_heartbeat=1") > stop);
+    free(f);
+    CHECK(counted_for(&r, "hub") == 0);
+    CHECK(out_has(&r, "STORE_CLOSE rc=-27", NULL));
+}
+
+static void e_store_close_failure_reported(void)
+{
+    store_close_failure(false);
+}
+
+/* F1 (PR #50 review): the STORE_FAIL found at shutdown is lost; the final
+ * authenticated STOPPING heartbeat of the current hub instance still makes
+ * the final storage status failed and the run degraded. */
+static void e_store_close_failure_event_lost(void)
+{
+    store_close_failure(true);
+}
+
+/* A clean close at shutdown is not a failure: no STORE_FAIL, not degraded,
+ * and the final heartbeat confirms the store was closed with no failure. */
+static void e_store_clean_close(void)
+{
+    struct run r;
+    const char *ex[] = {"--store-dir", "@STORE", NULL};
+    if (!start(&r, NULL, ex))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 8000);
+    finish(&r);
+    char *f = slurp(r.flog);
+    const long stop = line_with(f, "ev=SUPERVISOR_STOPPING", NULL);
+    CHECK(line_with(f, "ev=STORE_FAIL", NULL) < 0 && line_with(f, "storage=failed", NULL) < 0);
+    CHECK(line_with(f, "ev=DEGRADED", NULL) < 0);
+    CHECK(line_from(f, stop, "ev=RECONCILED comp=hub", "fact=storage value=unknown") > stop);
+    CHECK(line_with(f, "ev=SUPERVISOR_STOP ", "degraded=0") > stop);
+    CHECK(line_with(f, "ev=STORAGE_FINAL", "storage=unknown status=closed final_heartbeat=1") > stop);
+    free(f);
+    CHECK(out_has(&r, "STORE_CLOSE rc=0", NULL));
+}
+
+/* The final STOPPING heartbeat never arrives: the last claim (ok) is not
+ * presented as a verified clean close. */
+static void e_store_final_evidence_missing(void)
+{
+    struct run r;
+    const char *ex[] = {"--store-dir", "@STORE", NULL};
+    const char *env[] = {"OC_FAKE_DROP_EVENTS", "99", "OC_FAKE_DROP_STOPPING_HB", "1", NULL};
+    if (!start_env(&r, "hub_proxy_drop", ex, env))
+        return;
+    WAIT_FOR(out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL), 15000);
+    WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete"), 8000);
+    finish(&r);
+    CHECK(flog_has(&r, "ev=STORAGE_FINAL", "status=unconfirmed final_heartbeat=0"));
+    CHECK(!flog_has(&r, "ev=STORAGE_FINAL", "status=closed"));
+    CHECK(!flog_has(&r, "ev=STORE_FAIL", NULL));
+    CHECK(out_has(&r, "STORE_CLOSE rc=0", NULL));                  /* the hub did close cleanly */
 }
 
 /* A replacement hub that never heartbeats: NO_HEARTBEAT counted for the hub,
@@ -1567,8 +1777,10 @@ static void e_reconcile_dropped_store_fail(void)
     WAIT_FOR(flog_has(&r, "ev=RECONCILED comp=hub", "fact=storage value=failed"), 15000);
     WAIT_FOR(flog_has(&r, "ev=SYSTEM_STATE", "storage=failed partial"), 3000);
     CHECK(!flog_has(&r, "ev=STORE_FAIL", NULL));
+    CHECK(flog_has(&r, "ev=DEGRADED comp=hub", "reason=store_fail"));   /* Stage 2A A3: still a degradation */
     CHECK(counted_for(&r, "hub") == 0);                        /* a storage failure is not a process failure */
     finish(&r);
+    CHECK(flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1"));
 }
 
 /* 5D.2: a routine flood (the distance sensor alternates OK/fault every sample
@@ -2799,6 +3011,11 @@ int main(void)
     RUN(e_hub_storage_recovers);
     RUN(e_capture_end_clears_store_ok);
     RUN(e_capture_open_failure_reports_failed);
+    RUN(e_store_open_failure_reports_failed);
+    RUN(e_store_close_failure_reported);
+    RUN(e_store_close_failure_event_lost);
+    RUN(e_store_clean_close);
+    RUN(e_store_final_evidence_missing);
     RUN(e_sui_store_ui_recovery);
     RUN(e_sui_store_kill_pending);
     RUN(e_sui_endpoint_missing);

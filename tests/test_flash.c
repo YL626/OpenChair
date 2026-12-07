@@ -12,6 +12,7 @@
 
 #include "oc_flash.h"
 #include "optic_synth.h"
+#include "same_fields.h"
 
 static int failures;
 
@@ -192,7 +193,7 @@ static void test_config(void)
 
     struct oc_flash f, f0;
     memset(&f, 0x5A, sizeof f);
-    f0 = f;
+    memcpy(&f0, &f, sizeof f);   /* byte snapshot: untouched on error */
     CHECK(oc_flash_init(&f, &d, 1) == -EINVAL);
     CHECK(memcmp(&f, &f0, sizeof f) == 0);
     CHECK(oc_flash_init(NULL, &c, 1) == -EINVAL);
@@ -212,7 +213,7 @@ static void test_invalid_push(void)
     render_clean(&s, &l, P23, 2, 1);
     CHECK(oc_flash_init(&f, &c, buf[0].t_mono_ns) == 0);
     CHECK(feed(&f, NULL, 0, 30) == 0);
-    f0 = f;
+    memcpy(&f0, &f, sizeof f);   /* byte snapshot: untouched on error */
     struct oc_optic_key k = KEY;
     k.origin = OC_ORIGIN_LIVE;   /* key/sample origin mismatch */
     CHECK(oc_flash_push(&f, &k, &buf[30]) == -EINVAL);
@@ -819,7 +820,7 @@ static void test_determinism(void)
     size_t n = syn_render(&s, &l, CYC(4), buf, MAXS);
     struct oc_flash_result a = run(n), b = run(n);
     CHECK(a.verdict == OC_FLASH_CANDIDATE);
-    CHECK(memcmp(&a, &b, sizeof a) == 0);
+    CHECK(same_flash_result(&a, &b));   /* two runs: value equality, not padding bytes */
 }
 
 static void test_memory_bounded(void)

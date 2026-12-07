@@ -35,6 +35,14 @@
  *                                                       -> DISTANCE_OUT_OF_DOMAIN
  *      (the VL6180X range result is one byte; this guard keeps out-of-domain
  *      values out of oc_position in EVERY state, without changing it)
+ * Check 5 also runs on a sample that fails check 3 or 4 (a new identity or a
+ * discontinuity, which otherwise restart the window WITH that sample): an
+ * out-of-domain value is then counted in out_of_domain and not pushed, and
+ * the window restarts at the next in-domain sample. The rejection reason of
+ * an active capture keeps the order above (IDENTITY_CHANGED, then
+ * DISTANCE_DISCONTINUITY, then DISTANCE_OUT_OF_DOMAIN). Samples refused by
+ * checks 1-2 are not domain-checked. oc_position keeps its own -EDOM check
+ * as a defence; fusion never relies on it.
  * Outside an active capture a failed DISTANCE check, an identity change, a
  * SOURCE_DOWN and a new instance reset the position window, so a window
  * never mixes identities or spans a discontinuity. During CAPTURING or

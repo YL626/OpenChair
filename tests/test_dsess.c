@@ -10,6 +10,7 @@
 
 #include "oc_dsess.h"
 #include "optic_synth.h"
+#include "same_fields.h"
 
 static int failures;
 
@@ -71,7 +72,7 @@ static void test_init_rules(void)
     struct oc_dsess_cfg c;
     memset(&S, 0xAB, sizeof S);
     static struct oc_dsess before;
-    before = S;
+    memcpy(&before, &S, sizeof S);   /* byte snapshot: untouched on every refusal */
 #define RC(def, org, cal, want)                         \
     do {                                                \
         c = base_cfg((def), (org), (cal));              \
@@ -99,7 +100,7 @@ static void test_init_rules(void)
     RC(&broken, OC_ORIGIN_LIVE, true, -EINVAL);
     /* allowed: synthetic + SIMULATED; and (fixture only) fully validated LIVE */
     RC(syn, OC_ORIGIN_SIMULATED, false, 0);
-    CHECK(memcmp(&S.fus.cfg.flash.prof, &syn->profile, sizeof syn->profile) == 0);
+    CHECK(same_flash_profile(&S.fus.cfg.flash.prof, &syn->profile));   /* copied value */
     CHECK(S.fus.cfg.required_origin == OC_ORIGIN_SIMULATED);
     RC(&dv, OC_ORIGIN_LIVE, true, 0);
     CHECK(S.fus.cfg.required_origin == OC_ORIGIN_LIVE);

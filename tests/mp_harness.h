@@ -497,6 +497,15 @@ static struct child *spawn_impl(const char *name, char *const argv[], int (*fn)(
             close(dn);
         if (fn != nullptr)
             _exit(fn(arg));
+        /* Stage 2A A6: an exec'd role starts with exactly 0, 1 and 2, whatever
+         * the launching environment leaked into this test process (VS Code's
+         * terminal leaks fd 103). This is what oc_spawn guarantees under the
+         * supervisor, and it keeps the exact descriptor counts (T3 and later)
+         * a measure of what the role itself opens. Descriptors meant for the
+         * child are already on 0-2 (dup2 above). The in-process fn path above
+         * is not exec'd and keeps the harness's descriptors on purpose. */
+        if (close_range(STDERR_FILENO + 1, ~0U, 0) != 0)
+            _exit(127);
         execv(OPENCHAIR_BIN, argv);
         _exit(127);
     }
