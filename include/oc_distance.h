@@ -80,4 +80,60 @@ int oc_distance_sample(struct oc_distance *dist, struct oc_sample *out, int *io_
 /* Copies the counters. -EINVAL for NULL. */
 int oc_distance_get_stats(const struct oc_distance *dist, struct oc_distance_stats *out);
 
+/* ---- Hardware health of one distance sample -------------------------------
+ *
+ * Separates "the VL6180X or its bus is faulty" from "the device works, but the
+ * scene gave no usable range" (nothing in front of it, too far, too close, too
+ * much ambient light). The status alone cannot tell them apart: both arrive
+ * as non-OK samples. Decided in the PR #50 review (R2, IMPLEMENTATION_NOTES
+ * section 9o): normal absence of a target is not a hardware failure.
+ *
+ *   status      code (aux bits 7:4)                     health
+ *   OK          0                                       MEASURED
+ *   RANGE_ERR   6-8, 11-15 (scene: ECE_FAIL,            NO_RANGE
+ *               NO_CONVERGE, RANGE_IGNORE, SNR,
+ *               RAW_UFLOW/OFLOW, RANGE_UFLOW/OFLOW)
+ *   RANGE_ERR   1-5 (chip system errors)                FAULT
+ *   RANGE_ERR   9, 10 (unused in the datasheet, so the  FAULT
+ *               chip is outside its specification)
+ *   NACK, TIMEOUT, IO_ERR                               FAULT
+ * Bits 3:0 of aux (ready flags) are ignored.
+ *
+ * Per sample: no memory and no debounce (Kacper, 2026-12-06). One NACK is one
+ * FAULT sample. oc_distance_sample already sets the device up again on the
+ * next attempt, so a transient glitch shows as FAULT followed by MEASURED or
+ * NO_RANGE. A consecutive-fault rule, if the soak ever shows a need for one,
+ * belongs to the consumer.
+ *
+ * Health is not readiness. NO_RANGE is a working sensor that cannot validate
+ * placement; whether a capture may proceed is oc_position's and fusion's
+ * decision, and the hub's DISTANCE_VALID bit keeps its "fresh OK measurement"
+ * meaning.
+ *
+ * Evidence: with nothing in front of it, the real VL6180X reported NO_CONVERGE
+ * (code 7) on every attempt (evidence/m3/pi-2026-12-03, docs/vl6180x.md
+ * section 3). The FAULT rows have been exercised only against the simulated
+ * device (tests/fake_vl6180x.h), never on hardware.
+ *
+ * Pure: no I/O, no state. Safe to call on samples received over IPC or read
+ * back from storage, because it uses only fields that cross the wire. */
+enum oc_distance_health : uint8_t {
+    OC_DIST_HEALTH_MEASURED = 1,   /* device works and gave a range */
+    OC_DIST_HEALTH_NO_RANGE = 2,   /* device works; the scene gave no usable range */
+    OC_DIST_HEALTH_FAULT = 3,      /* device or bus fault */
+};
+
+/* Classifies *s into *out (enum oc_distance_health) and returns 0.
+ * Returns -EINVAL and leaves *out untouched when s or out is NULL, or when *s
+ * is not a sample oc_distance_sample can produce: oc_sample_validate fails,
+ * source is not DISTANCE, status is not OK/RANGE_ERR/NACK/TIMEOUT/IO_ERR,
+ * aux > 0xFF, an OK sample's code is not 0, a RANGE_ERR's code is 0, or a
+ * NACK/TIMEOUT/IO_ERR has a nonzero aux. A caller must never treat -EINVAL
+ * as healthy. An OK sample's value is not checked here (oc_position checks
+ * its domain). */
+int oc_distance_health(const struct oc_sample *s, uint8_t *out);
+
+/* "MEASURED", "NO_RANGE", "FAULT", or "?" for any other value. */
+const char *oc_distance_health_name(uint8_t health);
+
 #endif
