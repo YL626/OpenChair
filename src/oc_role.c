@@ -14,6 +14,7 @@
 #include "oc_capture.h"
 #include "oc_role_hub.h"
 #include "oc_role_reader.h"
+#include "oc_role_supervisor.h"
 #include "oc_store.h"   /* enum oc_origin */
 
 /* ---------- option table ---------- */
@@ -28,6 +29,7 @@ enum opt_id {
     O_SIMULATE, O_INPUT, O_I2C_DEV, O_UNSUP, O_DROPCONN, O_DIR, O_SESSION, O_INSTANCE, O_LIGHT_INST,
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
+    O_SUPERVISED, O_HB_MS,
     O_COUNT
 };
 
@@ -46,7 +48,7 @@ static const struct optdef OPTS[] = {
     {"--drop-conn-on-sigusr1", false, R_READER, O_DROPCONN},
     {"--runtime-dir", true, R_ALL, O_DIR},
     {"--session-id", true, R_ALL, O_SESSION},
-    {"--instance", true, R_READER, O_INSTANCE},
+    {"--instance", true, R_ALL, O_INSTANCE},          /* hub: only with --supervised */
     {"--light-instance", true, R_HUB, O_LIGHT_INST},
     {"--distance-instance", true, R_HUB, O_DIST_INST},
     {"--period-ms", true, R_READER, O_PERIOD},
@@ -62,6 +64,8 @@ static const struct optdef OPTS[] = {
     {"--capture-segment-bytes", true, R_HUB, O_CAP_SEG},
     {"--capture-trace-segments", true, R_HUB, O_CAP_TSEG},
     {"--test-fsize-limit", true, R_HUB, O_FSIZE},
+    {"--supervised", false, R_ALL, O_SUPERVISED},
+    {"--heartbeat-ms", true, R_ALL, O_HB_MS},
 };
 
 static int fail(char *err, size_t cap, const char *what, const char *detail)
@@ -243,6 +247,12 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
             return fail(err, errcap, "--test-fsize-limit must be >= 1 byte", val);
         o->test_fsize_limit = v;
         return 0;
+    case O_SUPERVISED: o->supervised = true; return 0;
+    case O_HB_MS:
+        if (!parse_u64(val, 60000, &v) || v < 100)
+            return fail(err, errcap, "--heartbeat-ms must be 100..60000", val);
+        o->heartbeat_ms = (uint32_t)v;
+        return 0;
     case O_COUNT:
         break;
     }
@@ -312,11 +322,24 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         return fail(err, errcap, "--runtime-dir is required", nullptr);
     if (!seen[O_SESSION])
         return fail(err, errcap, "--session-id is required", nullptr);
-    if (o->role == OC_ROLE_HUB) {
+    if (seen[O_HB_MS] && !seen[O_SUPERVISED])
+        return fail(err, errcap, "--heartbeat-ms requires --supervised", nullptr);
+    if (o->role == OC_ROLE_HUB && seen[O_SUPERVISED]) {
+        /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
+        if (seen[O_UNSUP] || seen[O_LIGHT_INST] || seen[O_DIST_INST])
+            return fail(err, errcap,
+                        "--supervised excludes --unsupervised-test, --light-instance and "
+                        "--distance-instance (the supervisor authorizes readers)", nullptr);
+        if (!seen[O_INSTANCE])
+            return fail(err, errcap, "--instance (the hub's own) is required with --supervised",
+                        nullptr);
+    } else if (o->role == OC_ROLE_HUB) {
         if (!seen[O_UNSUP])
             return fail(err, errcap,
                         "--unsupervised-test is required (test-only authorization, "
                         "not supervisor authorization)", nullptr);
+        if (seen[O_INSTANCE])
+            return fail(err, errcap, "hub --instance requires --supervised", nullptr);
     } else if (!seen[O_INSTANCE]) {
         return fail(err, errcap, "--instance is required", nullptr);
     }
@@ -422,6 +445,10 @@ void oc_role_usage(FILE *out)
           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"
           "                 [--period-ms N] [--stat-ms N] [--lifetime-ms N]\n"
           "                 [--fault-every N] [--drop-conn-on-sigusr1]      (sim only, testing)\n"
+          "       openchair --role hub|light|distance ... --supervised [--heartbeat-ms N]\n"
+          "                 (S4: run under the supervisor with the control channel on fd 3;\n"
+          "                  the hub then takes --instance N and no test authorization flags)\n"
+          "       openchair --role supervisor ...   (S4: see `--role supervisor` usage)\n"
           "       openchair --role help\n"
           "Input mode is explicit: sim = synthetic readings (origin SIMULATED), live = real\n"
           "ADS1115/VL6180X over I2C (origin LIVE). The hub and its readers must agree. The hub's\n"
@@ -436,6 +463,8 @@ int oc_role_main(int argc, char **argv)
         oc_role_usage(stdout);
         return OC_ROLE_EXIT_OK;
     }
+    if (argc >= 3 && strcmp(argv[2], "supervisor") == 0)
+        return oc_role_supervisor_main(argc, argv);
     struct oc_role_opts o;
     char err[160];
     if (oc_role_parse(argc, argv, &o, err, sizeof err) != 0) {

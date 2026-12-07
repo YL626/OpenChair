@@ -42,6 +42,7 @@ static void test_two_sources_exact_readback(void)
             rig_tick(&r);
     }
     CHECK(oc_capture_state(r.c) == OC_CAP_ENDED);
+    CHECK(oc_capture_store(r.c) != nullptr && oc_capture_storage_fault(r.c) == 0);   /* R1: open, healthy */
     struct oc_capture_result res;
     CHECK(oc_capture_finish(r.c, &res) == 0);
 
@@ -78,6 +79,8 @@ static void test_two_sources_exact_readback(void)
     CHECK(res.status.stream[OC_STREAM_TRACE].has_durable &&
           res.status.stream[OC_STREAM_TRACE].durable_seq == res.last_store_seq);
     CHECK(res.sync_rc == 0 && res.close_rc == 0 && res.reopen_done && res.reopen_rc == 0);
+    CHECK(oc_capture_storage_fault(r.c) == 0);           /* R1: closed cleanly, no storage failure */
+    CHECK(oc_capture_store(r.c) == nullptr);             /* and the store is no longer open */
 
     /* both read-back passes agree with the append-time counters */
     for (int p = 0; p < 2; p++) {
@@ -133,6 +136,7 @@ static void test_arming_and_timeout(void)
     struct oc_capture_result res;
     CHECK(oc_capture_finish(r.c, &res) == 0);         /* interrupted mid-window */
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_INTERRUPTED));
+    CHECK(oc_capture_storage_fault(r.c) == 0);
     oc_capture_free(r.c);
     rig_rmdir(&r);
 
@@ -148,6 +152,7 @@ static void test_arming_and_timeout(void)
     CHECK(oc_capture_flags(r.c) & OC_CAPF_ARM_TIMEOUT);
     CHECK(oc_capture_finish(r.c, &res) == 0);
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_ARM_TIMEOUT));
+    CHECK(oc_capture_storage_fault(r.c) == 0);
     CHECK(res.records_appended == 0 && !res.have_store_seq);
     CHECK(res.src[OC_SOURCE_LIGHT].accepted_window == 0 && res.src[OC_SOURCE_LIGHT].pre_window > 0);
     CHECK(res.close_rc == 0);                           /* an empty capture still closes cleanly */
@@ -191,6 +196,7 @@ static void test_source_disconnect_midcapture(void)
     CHECK(res.rb[0].src[OC_SOURCE_LIGHT].samples == res.src[OC_SOURCE_LIGHT].append_ok);
     CHECK(res.rb[1].src[OC_SOURCE_DISTANCE].samples == res.src[OC_SOURCE_DISTANCE].append_ok);
     CHECK(!(res.flags & OC_CAPF_READBACK) && !(res.flags & OC_CAPF_APPEND_FAILED));
+    CHECK(oc_capture_storage_fault(r.c) == 0);           /* R1: sensor loss is not a storage failure */
     struct oc_store_cfg sc = rig_store_cfg(&r);
     CHECK(rig_compare_store(&r, res.first_store_seq, &sc) == 0);
     oc_capture_free(r.c);
@@ -215,6 +221,7 @@ static void test_source_missing(void)
     struct oc_capture_result res;
     CHECK(oc_capture_finish(r.c, &res) == 0);
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_SOURCE_MISSING));
+    CHECK(oc_capture_storage_fault(r.c) == 0);
     CHECK(res.src[OC_SOURCE_LIGHT].append_ok == 0 && res.src[OC_SOURCE_DISTANCE].append_ok > 0);
     oc_capture_free(r.c);
     rig_rmdir(&r);
@@ -234,6 +241,8 @@ static void test_instance_change_and_backwards_time(void)
     CHECK(oc_capture_finish(r.c, &res) == 0);
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_INSTANCE_CHANGED));
     CHECK(res.src[OC_SOURCE_LIGHT].instance_changed);
+    CHECK(res.flags & OC_CAPF_READBACK);          /* the restart shows up in the read-back (provenance) */
+    CHECK(oc_capture_storage_fault(r.c) == 0);   /* R1: ... but a reader restart is not a storage failure */
     oc_capture_free(r.c);
     rig_rmdir(&r);
 
@@ -245,6 +254,7 @@ static void test_instance_change_and_backwards_time(void)
     CHECK(oc_capture_finish(r.c, &res) == 0);
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_TS_BACKWARDS));
     CHECK(res.src[OC_SOURCE_LIGHT].ts_backwards == 1);
+    CHECK(oc_capture_storage_fault(r.c) == 0);
     oc_capture_free(r.c);
     rig_rmdir(&r);
 }
@@ -403,6 +413,8 @@ static void test_readback_detects_foreign_records(void)
         struct oc_capture_result res;
         CHECK(oc_capture_finish(r.c, &res) == 0);
         CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_READBACK));
+        CHECK(!res.store_failed && res.store_errno == 0);     /* original result unchanged */
+        CHECK(oc_capture_storage_fault(r.c) != 0);           /* R1: the store returned other data */
         oc_capture_free(r.c);
         rig_rmdir(&r);
     }
@@ -520,6 +532,31 @@ static void test_reused_directory_excludes_earlier_records(void)
     rig_rmdir(&r);
 }
 
+/* ---- R1 review F6: ring rotation is retention, not a storage failure ---- */
+static void test_ring_wrap_is_not_storage_fault(void)
+{
+    struct rig r;
+    struct oc_capture_cfg cfg = rig_cfg(&r);
+    cfg.trace_segment_bytes = 65624;                   /* the smallest segment */
+    cfg.trace_segments = 2;
+    CHECK(rig_init(&r, &cfg) == 0);
+    both_up(&r);
+    for (unsigned i = 0; i < 4000; i++) {
+        r.now += MS / 4;
+        rig_feed(&r, i % 2 ? OC_SOURCE_LIGHT : OC_SOURCE_DISTANCE, nullptr);
+        if (i % 40 == 0)
+            rig_tick(&r);
+    }
+    struct oc_capture_result res;
+    CHECK(oc_capture_finish(r.c, &res) == 0);
+    CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_RING_WRAP));          /* the capture still fails */
+    CHECK(!(res.flags & OC_CAPF_STORE_FAILED) && res.close_rc == 0 && res.reopen_done);
+    CHECK(res.rb[0].records < res.records_appended && res.rb[1].records == res.rb[0].records);
+    CHECK(oc_capture_storage_fault(r.c) == 0);
+    oc_capture_free(r.c);
+    rig_rmdir(&r);
+}
+
 static void test_open_failure_is_honest(void)
 {
     struct oc_capture *c = nullptr;
@@ -542,6 +579,8 @@ static void test_open_failure_is_honest(void)
     CHECK(oc_capture_finish(c, &res) == 0);
     CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_OPEN_FAILED));
     CHECK(res.records_appended == 0);
+    CHECK(!res.store_failed && res.store_errno == 0);         /* original result unchanged */
+    CHECK(oc_capture_storage_fault(c) == -rc);                /* R1 follow-up: requested store failed to open */
     oc_capture_free(c);
 }
 
@@ -573,6 +612,7 @@ int main(void)
     RUN(test_tick_schedule);
     RUN(test_config_limits);
     RUN(test_reused_directory_excludes_earlier_records);
+    RUN(test_ring_wrap_is_not_storage_fault);
     RUN(test_open_failure_is_honest);
     RUN(test_flags_str);
     if (g_failures != 0) {

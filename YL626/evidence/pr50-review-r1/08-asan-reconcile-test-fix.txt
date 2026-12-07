@@ -1,0 +1,8 @@
+##### ASan e_reconcile_dropped_pipeline_sensor_storage (capture-ms 5000)
+== e_reconcile_dropped_pipeline_sensor_storage
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0
+##### plain e_reconcile_dropped_pipeline_sensor_storage
+== e_reconcile_dropped_pipeline_sensor_storage
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0

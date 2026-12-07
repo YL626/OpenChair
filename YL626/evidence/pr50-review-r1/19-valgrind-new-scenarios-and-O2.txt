@@ -1,0 +1,14 @@
+== e_capture_open_failure_reports_failed
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### valgrind e_capture_open_failure_reports_failed exit=0
+== e_capture_end_clears_store_ok
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### valgrind e_capture_end_clears_store_ok exit=0
+logs: 10
+logs with errors: 0
+O2 OK   src/oc_capture.c
+O2 OK   src/oc_role_hub.c
+O2 OK   src/oc_role_supervisor.c
+O2 OK   tests/test_capture.c
+O2 OK   tests/test_capture_faults.c
+O2 OK   tests/test_supervisor.c

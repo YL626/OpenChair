@@ -1,0 +1,667 @@
+mkdir -p build/asan
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/crc32.c -o build/asan/crc32.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_ads1115.c -o build/asan/oc_ads1115.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_backoff.c -o build/asan/oc_backoff.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_capture.c -o build/asan/oc_capture.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_capture_fmt.c -o build/asan/oc_capture_fmt.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_clock.c -o build/asan/oc_clock.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_ctl_chan.c -o build/asan/oc_ctl_chan.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_ctl_msg.c -o build/asan/oc_ctl_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_distance.c -o build/asan/oc_distance.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_fallback_log.c -o build/asan/oc_fallback_log.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_fd_sys.c -o build/asan/oc_fd_sys.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_hub.c -o build/asan/oc_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_hub_seq.c -o build/asan/oc_hub_seq.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_i2c_linux.c -o build/asan/oc_i2c_linux.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_ipc.c -o build/asan/oc_ipc.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_ipc_msg.c -o build/asan/oc_ipc_msg.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_light.c -o build/asan/oc_light.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_position.c -o build/asan/oc_position.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_reader_backend.c -o build/asan/oc_reader_backend.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_recovery.c -o build/asan/oc_recovery.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role.c -o build/asan/oc_role.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role_ctl.c -o build/asan/oc_role_ctl.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role_hub.c -o build/asan/oc_role_hub.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role_reader.c -o build/asan/oc_role_reader.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_role_supervisor.c -o build/asan/oc_role_supervisor.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_runlog.c -o build/asan/oc_runlog.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_sample.c -o build/asan/oc_sample.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_sim_source.c -o build/asan/oc_sim_source.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_spawn.c -o build/asan/oc_spawn.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_store.c -o build/asan/oc_store.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_store_format.c -o build/asan/oc_store_format.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/oc_vl6180x.c -o build/asan/oc_vl6180x.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/version.c -o build/asan/version.o
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' tests/test_smoke.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/test_smoke
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_sample.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_sample
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_light.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_light
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_i2c_linux.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=ioctl -o build/asan/test_i2c_linux
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_ipc_msg.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_ipc_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_ipc.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=connect,--wrap=send,--wrap=recvmsg -o build/asan/test_ipc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_hub_seq.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_hub_seq
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_hub.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=send -o build/asan/test_hub
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_backoff.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_backoff
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_role_args.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_role_args
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -c src/main.c -o build/asan/main.o
+gcc -fsanitize=address,undefined build/asan/main.o build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/openchair
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' tests/test_multiproc.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/test_multiproc
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_capture_fmt.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_capture_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_capture.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_capture
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_capture_faults.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/asan/test_capture_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_distance.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_distance
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_position.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_position
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_reader_backend.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_reader_backend
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' tests/test_multiproc_live.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/test_multiproc_live
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DSPAWN_HELPER='"./build/plain/spawn_helper"' tests/test_spawn.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o \
+	 -o build/asan/test_spawn
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DSPAWN_HELPER='"./build/plain/spawn_helper"' tests/test_spawn_faults.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o \
+	-Wl,--wrap=fork,--wrap=waitpid,--wrap=read,--wrap=__read_chk,--wrap=dup2,--wrap=oc_fd_sys_close_range,--wrap=execv,--wrap=kill,--wrap=_exit -o build/asan/test_spawn_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_fallback_log.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=write,--wrap=fdatasync,--wrap=fsync,--wrap=openat,--wrap=renameat,--wrap=fstat,--wrap=pread,--wrap=__pread_chk -o build/asan/test_fallback_log
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_ctl_msg.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_ctl_msg
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_ctl_chan.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=recvmsg,--wrap=ioctl,--wrap=send -o build/asan/test_ctl_chan
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_recovery.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_recovery
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' tests/test_ctl_child.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/test_ctl_child
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -Wl,--wrap=kill,--wrap=execv build/asan/main.o tests/sup_kill_seam.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/openchair_killseam
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined -DOPENCHAIR_BIN='"./build/asan/openchair"' -DKILLSEAM_BIN='"./build/asan/openchair_killseam"' -DFAKE_CHILD_BIN='"./build/plain/ctl_fake_child"' tests/test_supervisor.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -o build/asan/test_supervisor
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_store.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_store_faults.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/asan/test_store_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_store_kill.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_store_kill
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+	./build/asan/test_smoke
+smoke tests passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_sample
+== test_constants
+== test_sample_golden_encode
+== test_sample_golden_decode
+== test_sample_roundtrip_all_valid_enums
+== test_sample_boundaries
+== test_sample_signed_value_bytes
+== test_sample_encode_rejects_invalid
+== test_sample_validate
+== test_sample_encode_args_and_capacity
+== test_sample_decode_rejects
+== test_sample_decode_lengths_and_args
+== test_header_golden
+== test_header_little_endian_length
+== test_header_encode_rejects
+== test_header_decode_rejects
+== test_msg_sample_golden
+== test_msg_sample_encode_errors
+== test_msg_sample_decode_rejects
+== test_no_fabricated_reading_on_error
+test_sample: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_i2c_linux
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_ipc_msg
+== test_constants
+== test_golden_encode
+== test_encode_rejects_invalid
+== test_encode_capacity
+== test_roundtrip
+== test_golden_decode
+== test_decode_truncated_and_trailing
+== test_decode_exact_payload_length_per_type
+== test_decode_reserved_and_enums
+== test_decode_type_and_version
+== test_decode_args
+== test_decode_sample_passthrough
+== test_policy
+test_ipc_msg: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_ipc
+== test_init_contract
+== test_server_lifecycle
+== test_path_safety
+== test_connect_states
+  backlog: 5 connected, 11 refused with EAGAIN (listen backlog 4)
+== test_handshake_ack
+== test_handshake_reject
+== test_handshake_bad_replies
+== test_handshake_deadline
+  silent hub, 150 ms deadline: returned after 150 ms
+  under storm (50 signals): returned after 150 ms
+== test_wait_readable
+== test_message_boundaries
+== test_hostile_datagrams
+== test_eintr_on_send_recv
+== test_peer_disconnect_and_sigpipe
+  SEQPACKET send without MSG_NOSIGNAL to a closed peer: errno 32, 0 SIGPIPE(s)
+== test_send_queue_bounded
+  SO_SNDBUF 32768 (requested 16384): 43 samples accepted before EAGAIN (hard bound 1171), 0 ms
+== test_fd_hygiene
+test_ipc: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_hub_seq
+== test_in_order_from_zero
+== test_first_nonzero_is_prefix_not_loss
+== test_gaps
+== test_rejects_do_not_advance
+== test_wraparound
+== test_half_range_boundary
+== test_timestamps
+== test_timestamp_on_gap_sample
+== test_reset_clears_everything
+== test_null_and_consistency
+== test_randomized_against_model
+test_hub_seq: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_hub
+== test_init_validation
+== test_hello_both_sources
+== test_mixed_origin_session
+== test_sample_before_hello
+== test_hello_rejections
+== test_duplicate_active_source
+== test_same_instance_reconnect
+== test_authorized_new_instance
+== test_sequence_via_hub
+== test_failed_acquisition_statuses
+== test_identity_mismatch
+== test_abuse_policy
+== test_unsupported_version
+== test_hello_timeout_and_pending_cap
+  silent client closed after 100 ms (HELLO timeout 100 ms)
+== test_disconnect_after_queued_samples
+  43 samples queued before the client hung up
+== test_fair_processing
+== test_ack_send_failure
+== test_timestamp_anomalies
+== test_gaps_and_backward_time_are_not_strikes
+== test_callback_cannot_reenter
+== test_poll_setup_and_dispatch
+== test_connection_cycles_leak_nothing
+== test_real_client_processes
+test_hub: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_backoff
+test_backoff: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_role_args
+test_role_args: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 ./build/asan/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=3 valgrind=0 dir=/tmp/oc-s3c-9q6oWZ
+  T1 elapsed=1606 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=1 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=610247 light=610240 distance=610254 (harness=610239)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=202 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=925 sent=264 bp_drop=41 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 41
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 201 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 610240, inst 7; reader attempted 946->1006 unsent_disc 620->640; hub last_seq 945->1005 lost 41->61 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=192 frozen; light accepted 345 -> 445; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=445 attempted=1126 (bp_drop=41 unsent_disc=640) | hub accepted=445 lost=61 unobs=620
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 4792 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_capture_fmt
+test_capture_fmt: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_capture
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_open_failure_is_honest
+== test_flags_str
+test_capture: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_capture_faults
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+test_capture_faults: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_distance
+== test_init_validates_before_hardware
+== test_setup_fresh_device
+== test_setup_not_fresh
+== test_setup_wrong_model_id
+== test_setup_bus_errors_pass_through
+== test_setup_writes_and_verifies_ranging_config
+== test_setup_readback_mismatch_is_eproto
+== test_setup_fresh_flag_must_clear
+== test_fresh_out_of_reset_reads_flag
+== test_range_error_names
+== test_offset_factory_writes_nothing
+== test_offset_set_written_and_verified
+== test_offset_set_then_factory_without_reset
+== test_offset_suggest
+== test_range_transactions
+== test_range_uses_configured_address
+== test_range_waits_for_new_sample
+== test_no_duplicate_samples
+== test_stale_result_is_not_returned
+== test_range_error_code_is_reported
+== test_range_timeout_never_completes
+== test_range_timeout_device_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_range_bus_errors_pass_through_each_step
+== test_range_clock_failure_stops_before_bus
+== test_status_mapping
+== test_distance_init_validation
+== test_distance_ok_sample
+== test_distance_range_error
+== test_distance_failures_map_and_zero_value
+== test_distance_seq_counts_attempts
+== test_distance_unplug_and_replug_recovers
+== test_distance_origin_fixed_at_init
+== test_distance_clock_failure_is_not_fabricated
+== test_distance_samples_survive_the_wire
+== test_distance_silent_reset_detected
+== test_distance_fresh_check_precedes_range
+== test_distance_system_error_forces_setup
+== test_distance_stats_count_outcomes
+test_distance: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_position
+== test_init_validation
+== test_push_rejects_invalid
+== test_push_rejects_out_of_domain
+== test_extreme_values_never_stable
+== test_rejection_breaks_stable_window
+== test_settling_then_stable
+== test_window_slides
+== test_moving
+== test_out_of_range
+== test_median
+== test_range_errors
+== test_bus_failures_unavailable
+== test_freshness
+== test_discontinuities_reset_window
+== test_seq_wrap
+== test_origin
+== test_reset
+== test_state_names
+test_position: all passed [SIMULATED]
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_reader_backend
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_multiproc_live
+== L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+openchair: reader light: HELLO rejected permanently (BAD_ORIGIN)
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=3 valgrind=0 dir=/tmp/oc-s3c-KAHIEg
+PASS L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+== L2 LIVE reader with a missing I2C device refuses to run
+openchair: reader light: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+openchair: reader distance: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+PASS L2 LIVE reader with a missing I2C device refuses to run
+== L3 LIVE reader on a file that is not an I2C adapter refuses to run
+openchair: reader light: cannot open the LIVE input /dev/null: Inappropriate ioctl for device
+PASS L3 LIVE reader on a file that is not an I2C adapter refuses to run
+== L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+PASS L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+== L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+  L5 light: next_seq 22 -> 55, hub accepted 30 -> 50, reconn=1 lost=11
+PASS L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+== L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+[capture dir /tmp/oc-s3c-cap-CtdpeR]
+  L6 CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=2000 have_seq=1 first_store_seq=0 last_store_seq=404 appended=405 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=405 uncertain=0 durable_seq=404 finish_ms=2
+PASS L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+test_multiproc_live: 6/6 scenarios passed, 0 failed check(s) [SIMULATED]
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 120 ./build/asan/test_spawn
+== t_basic
+  child: fds=0,1,2,3 cloexec=0000 fd3type=5 blocked=0 ignored=0
+== t_inherited_descriptors
+  child: fds=0,1,2,3 cloexec=0000
+== t_collision_child_end_is_fd3
+== t_collision_parent_holds_fd3
+== t_exec_enoent
+== t_exec_eacces
+== t_exec_ok_then_immediate_exit
+== t_wait_interrupted_by_signal
+  alarms delivered during wait: 1
+== t_wait_nohang_and_echild
+== t_control_channel_echo
+== t_repeat_no_growth
+  100 spawns: parent fds 3 -> 3, bad children 0
+== t_rlimit_socketpair_and_pipe_failure
+== t_descriptor_above_rlimit
+== t_bad_args
+== t_stdio_closed
+== t_signal_state
+  child: blocked=0 ignored=0
+== t_stdio_cloexec_cleared
+  child: fds=0,1,2,3 cloexec=0000
+== t_close_ctl_and_names
+test_spawn: all tests passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 120 ./build/asan/test_spawn_faults
+== f_fork_fails
+== f_close_range_fallback_exec_failure
+== f_wait_eintr_retried
+== f_exec_failure_reap_eintr
+== f_close_range_unavailable_fallback
+  child (fallback sweep): fds=0,1,2,3 cloexec=0000 fd3type=5 blocked=0 ignored=0
+== f_close_range_einval_fallback
+== f_status_pipe_unreadable
+== f_status_pipe_eintr
+== f_child_setup_failure
+== f_fallback_with_tight_rlimit
+  open=3 highest=2 limit=7 (4 free slots)
+== f_timed_normal_paths
+== f_timed_child_stopped_before_exec
+  timed out after 301 ms (deadline 300 ms)
+== f_timed_kill_pending
+== f_timed_deadline_survives_eintr
+  10 interruptions, returned after 400 ms (deadline 400 ms)
+== f_timed_stop_after_failure_report
+  stopped-after-report child: returned after 301 ms
+test_spawn_faults: all tests passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 120 ./build/asan/test_fallback_log
+== t_format_exact
+  OCFL1 seq=0 mono=5.000000123 wall=1700000000.123 sess=00000000deadbeef ev=LOG_OPEN comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=reason=start file=fallback.log file_fail=0 stderr_lines=0 suppressed_total=0 rotations=0 reopens=0
+  OCFL1 seq=1 mono=5.000001123 wall=1700000000.123 sess=00000000deadbeef ev=CHILD_DEATH comp=light inst=7 pid=1234 kind=SYSTEM origin=SIMULATED inj=1 msg=status=9 signaled=1
+  OCFL1 seq=2 mono=5.000001123 wall=1700000000.123 sess=00000000deadbeef ev=STARTUP comp=supervisor inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=
+== t_sanitize_and_truncate
+== t_invalid_events
+== t_rate_limit_and_suppressed_accounting
+  OCFL1 seq=11 mono=5.100015123 wall=1700000000.123 sess=00000000deadbeef ev=SUPPRESSED comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=count=5 first_mono=5.000011123 last_mono=5.000015123 total=5 critical=0 critical_total=0
+== t_critical_class
+  OCFL1 seq=11 mono=5.000051123 wall=1700000000.123 sess=00000000deadbeef ev=SUPPRESSED comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=count=40 first_mono=5.000011123 last_mono=5.000050123 total=40 critical=0 critical_total=0
+  OCFL1 seq=17 mono=6.000056123 wall=1700000000.123 sess=00000000deadbeef ev=SUPPRESSED comp=fallback_log inst=- pid=- kind=SYSTEM origin=NONE inj=0 msg=count=1 first_mono=5.000056123 last_mono=5.000056123 total=41 critical=1 critical_total=1
+== t_clock_failure
+== t_rotation_and_disk_bound
+  rotations=22 active=1020 .1=3680 .2=3680
+== t_existing_files_at_open
+== t_write_failure_stderr_and_reopen
+  stderr got: openchair-fallback-log: NOTICE file-side failure op=write errno=5 (Input/output error) path=/tmp/oc_store_test.wyv3NN/fallback.log; lines go to stderr until a reopen succeeds
+openchair-fallback-log: OCFL1 seq=1 mono=5.000000123 wall=1700000000.123 sess=00000000deadbeef ev=WILL_FAIL comp=supervisor i
+== t_reopen_backoff
+  reopen attempts at ms: 1000 3000 7000 11000 15000
+== t_short_write_and_eintr
+== t_fdatasync_failure_not_retried
+== t_rotation_failure_keeps_bound
+== t_dir_fsync_failure
+== t_stderr_failure_lost
+== t_real_efbig
+  EFBIG after 5 file lines
+== t_bad_config_and_lifecycle
+== t_defaults
+== t_backoff_with_persistent_write_failure
+  reopens with ENOSPC on every write: 4 at ms 1000 3000 7000 15000
+== t_oversized_existing_file
+== t_single_log_open_line
+== t_bucket_limits
+  burst 2000 @1/s after 1000 s: admitted 1000 (expect 1000)
+== t_room_before_suppressed_and_close
+== t_rotation_dirsync_failure
+== t_shift_rename_failure
+== t_fstat_and_pread_failure
+== t_stderr_fd_zero_means_2
+== t_lost_suppressed_line_keeps_count
+== t_torn_newline_synced_before_rotate
+  call trace at open: osrrros
+== t_name_validation_and_nofollow
+== t_partial_refill_capped
+== t_stderr_epipe_no_sigpipe
+  SIG_DFL unblocked: child exit 0 (0 = all checks passed)
+  caller SIGPIPE blocked+pending: child exit 0 (0 = all checks passed)
+  caller handler installed: child exit 0 (0 = all checks passed)
+== t_physical_line_bound
+  100 s at 100/s offered: lines=2008 (events=1009 suppressed_lines=998 other=1) bound=2021 rotations=0 suppressed_events=8991
+test_fallback_log: all tests passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_ctl_msg
+== test_constants
+== test_golden_encode
+== test_golden_decode_roundtrip
+== test_extreme_values_roundtrip
+== test_truncated_trailing_oversized
+== test_wrong_payload_length_for_type
+== test_version_and_unknown_types
+== test_data_plane_messages_rejected
+== test_reserved_bytes
+== test_field_validation
+== test_event_rules
+== test_channel_policy
+== test_encode_refusals
+== test_bit_flips_canonical
+  single-bit flips: 1433 accepted (all canonical: yes), 743 rejected
+== test_fuzz
+  fuzz: 200000 inputs, 41469 accepted, 0 non-canonical, 0 modified-on-error
+== test_decode_received
+== test_identity_check
+== test_seqpacket_truncation_rule
+test_ctl_msg: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_ctl_chan
+== test_attach_checks
+== test_roundtrip_and_policy
+== test_malformed_and_truncated
+== test_pollhup_pending_then_eof
+== test_econnreset_drains
+== test_service_budget
+== test_send_backpressure
+  278 heartbeats queued before -EAGAIN
+== test_recv_errors
+== test_no_descriptor_passing
+test_ctl_chan: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_recovery
+== t_defaults_and_backoff_sequence
+== t_start_spawn_ready
+== t_startup_grace_boundary
+== t_hang_boundary
+== t_ready_timeout_boundary
+== t_crash_backoff_sequence
+== t_budget_window_boundary
+== t_restart_storm
+  storm: 5 spawns, exhausted after 16004 ms
+== t_stable_resets_backoff
+== t_control_eof_then_reap
+== t_delayed_termination
+== t_spawn_failures
+== t_stale_inputs
+== t_three_claims
+== t_sensor_failure_not_counted
+== t_heartbeat_generation_time
+== t_stop
+== t_exhausted_after_kill
+== t_clock_and_counters
+test_recovery: all passed
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_ctl_child
+== s_reader_heartbeats_and_eof
+  reader exited 50 ms after control EOF
+== s_hub_authorize
+== s_pipeline_events
+openchair: hub: capture FAILED (SOURCE_LOST); SIMULATED, not M3 evidence either way data
+== s_reader_before_authorization
+== s_sensor_events
+== s_bad_input_and_fatal
+== s_fd3_not_a_control_socket
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+test_ctl_child: all passed [SIMULATED]
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_supervisor
+== e_parse
+== e_supervised_pipeline
+  supervisor CPU over 3 s idle: 0 ticks; fds while running: 11
+  teardown took 51 ms
+== e_hub_never_acks
+  hub_no_ack: STARTUP_FAILED (reason=authorization_timeout) after 853 ms
+== e_ack_with_wrong_auth_seq
+  hub_bad_seq_ack: STARTUP_FAILED (reason=authorization_timeout) after 852 ms
+== e_authorization_rejected
+  hub_reject: STARTUP_FAILED (reason=authorization_rejected) after 51 ms
+== e_hub_wrong_identity
+  hub_wrong_session: STARTUP_FAILED (reason=hub_not_ready) after 852 ms
+  hub_wrong_pid: STARTUP_FAILED (reason=hub_not_ready) after 852 ms
+== e_reader_exits_during_startup
+  light_exit: STARTUP_FAILED (reason=light_exited_during_startup) after 51 ms
+== e_hub_dies_during_startup
+  hub_exit_late: STARTUP_FAILED (reason=hub_exited_during_startup) after 1053 ms
+== e_child_exe_missing
+== e_sigterm_during_startup
+== e_teardown_sigkill_fallback
+  stubborn hub killed; teardown took 551 ms (teardown-ms 500)
+== e_reader_crash_recovers
+== e_reader_sigstop_hang_recovers
+  light SIGSTOP -> HANG kill after 1755 ms (3 x 200 ms period)
+  distance SIGSTOP -> HANG kill after 1754 ms (3 x 200 ms period)
+== e_control_eof_recovers
+  supervisor CPU over 2 s after control-EOF recovery: 0 ticks
+== e_restart_storm_exhausts
+  storm: exhausted after 1554 ms (backoff 100/200/400/800 ms)
+== e_replacement_startup_failures
+== e_delayed_termination
+== e_hub_unavailable_defers
+== e_hub_unacknowledged_authorization
+== e_stale_instance_after_replacement
+== e_shutdown_no_restart
+== e_heartbeats_queued_during_slow_spawn
+  run 0: replacement spawn blocked the supervisor for 27002 ms
+  run 1: replacement spawn blocked the supervisor for 4502 ms
+  run 1: stopped distance judged hung 0 ms after supervision resumed
+== e_hub_sigkill_recovers
+== e_hub_sigstop_hang_recovers
+== e_hub_control_eof_recovers
+== e_hub_storage_recovers
+== e_hub_replacement_startup_failure
+== e_hub_kill_pending
+== e_hub_reauth_reconnect_and_stale_ack
+== e_hub_and_reader_simultaneous
+== e_hub_recovers_with_reader_exhausted
+== e_shutdown_during_hub_recovery
+== e_reconcile_dropped_source_down
+== e_reconcile_dropped_pipeline_sensor_storage
+== e_reconcile_dropped_store_fail
+== e_critical_evidence_under_routine_flood
+== e_sustained_invalid_traffic
+== e_drain_fairness_under_flood
+  SIGTERM under flood: stopped in 50 ms
+== e_flapping_sensor_is_routine
+== e_retired_instance_events_after_crash
+== e_reconcile_needs_new_samples
+== e_reconcile_waits_for_ack
+== e_reconcile_degraded_reader
+== e_validity_requires_hub_evidence
+== e_stale_validity_expires
+== e_orderly_shutdown
+== e_sigterm_before_hub_ready
+== e_shutdown_escalates_stopped_children
+  shutdown with two stopped children: 1052 ms (teardown-ms 500)
+== e_second_signal_skips_grace
+  second SIGTERM: stopped after 100 ms (teardown-ms 20000)
+== e_shutdown_incomplete_kill_pending
+== e_parent_death_children_exit
+  run 0 (real children): children gone 0 ms after the supervisor's SIGKILL
+  run 1 (deaf light proxy): children gone 0 ms after the supervisor's SIGKILL
+== e_shutdown_during_reader_recovery
+== e_shutdown_counts_abnormal_exit
+== e_shutdown_stop_request_without_channel
+  case arose: a live reader with a closed channel at shutdown (checked above)
+== e_noise_is_ignored
+== e_live_without_hardware
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+
+real	4m41.581s
+user	0m18.823s
+sys	0m5.833s
+exit=0

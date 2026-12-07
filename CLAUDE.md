@@ -208,13 +208,11 @@ At least two mechanisms from CS370 Section 3.2 must be implemented by us,
 
 explicitly justified, and quantitatively measured.
 
-Current provisional selection: Mechanisms E + D.
+Selected: Mechanisms E + D, agreed by Alan and Kacper. The mechanism
 
-This direction was selected by the architecture lead and is pending
+mapping, justification and comparison experiments are recorded in
 
-Kacper's confirmation. Final confirmation and mechanism mapping will be
-
-recorded in DESIGN.md.
+DESIGN.md §2.
 
 ### Mechanism E — multi-process architecture
 
@@ -238,9 +236,7 @@ Requirements:
 
 - no orphaned file descriptors across restart
 
-### Second mechanism — D (provisional, pending Kacper's confirmation)
-
-D — custom storage layer
+### Mechanism D — custom storage layer
 
 - append-only log and/or ring buffer
 
@@ -252,9 +248,9 @@ D — custom storage layer
 
 Mechanism B (interrupt-driven input versus polling) was previously
 
-considered as the alternative. It is not part of the current
+considered as the alternative. It is not part of the implementation
 
-implementation plan unless the team changes the selection.
+plan unless the team changes the selection.
 
 Do not silently choose or replace a graded mechanism.
 
@@ -500,13 +496,21 @@ live-hardware soak cannot be satisfied by simulated input alone.
 
 ## Build and test commands
 
-The Makefile builds natively on Linux/WSL2 with GCC. The only program is a
+The Makefile builds natively on Linux/WSL2 with GCC. The single executable,
 
-scaffold CLI, not the application; passing targets verify the toolchain
+openchair, runs the --role processes (hub, light, distance, and since S4 the
 
-and scaffold only, never hardware behavior.
+supervisor that launches them, restarts failed readers and the hub, and
 
-Build (builds the scaffold application into build/plain/):
+shuts them down in order; S4, issue #16, host-tested only) but is not yet
+
+the assembled application. Passing targets verify host logic with
+
+SIMULATED or fake-I2C input only, never hardware behavior. README.md lists
+
+the per-module targets (test-multiproc, test-live, test-capture, ...).
+
+Build (builds openchair into build/plain/):
 
     make
 
@@ -622,27 +626,33 @@ Report distributions where required, not only averages.
 
 ## Ownership
 
-TODO once partner roles are finalized.
+Agreed ownership is recorded in DESIGN.md §7. Summary:
 
-Kacper M:
+Alan D (YL626):
 
-- first-author ownership:
+- ALS-PT19/ADS1115 light reader
 
-  - ...
+- sensor fusion, optical decoding, controller lookup
 
-Alan D:
+- Mechanism E: supervisor, IPC and control channels, restart policy,
 
-- first-author ownership:
+  fallback log, hub process loop
 
-  - ...
+Kacper M (kacperm37):
+
+- VL6180X distance reader
+
+- Mechanism D: oc_store implementation, layout, recovery, tests
 
 Shared:
 
-- integration
+- hardware integration, UI, evaluation, final integration
 
-- supervisor/interface where appropriate
+- architecture/design review
 
-- architecture review
+- the oc_sample and storage-interface contracts (each partner reviews
+
+  the side they consume)
 
 Ownership means first authorship and demo-day answerability,
 
@@ -719,6 +729,26 @@ Do not weaken, delete, or skip a test merely to make a change pass.
 For algorithmic or multi-file work, present a plan before implementation.
 
 For hardware bugs, reason from actual measurements.
+
+### Verification strategy (standing convention, adopted at S4 slice 5D)
+
+- Per slice or checkpoint: targeted fail-first tests for new behaviour,
+  the relevant regression suites (`make test`), ASan/UBSan (`make asan`)
+  and the module-level Valgrind targets the change touches.
+- The full multiprocess Valgrind run (`make memcheck-supervisor`, over an
+  hour) is batched at integration milestones (next: Slice 7), not
+  repeated every slice; run it earlier only when a change is
+  memory-relevant to the multiprocess paths.
+- A comprehensive mutation campaign and a fresh-context review run once
+  per slice group. After fixes, re-check only the affected mutants or
+  findings with targeted tests; do not repeat whole campaigns or reviews
+  unless a new significant defect warrants it.
+- Report exactly what ran on the final code: a check that ran on earlier
+  code, or that failed, is never reported as a pass. Distinguish
+  equivalent mutants from mutants that could not be verified
+  deterministically.
+- Record completed and deferred checks in the slice's
+  IMPLEMENTATION_NOTES section.
 
 
 
@@ -829,20 +859,30 @@ forcing a diagnosis.
 
 ## Current unresolved decisions
 
-- confirmation of provisional mechanism pair E + D (pending Kacper; B was
-  previously considered and is not in the current plan)
-
 - final ALS-PT19 / ADS1115 sampling rate, gain, calibration, and optical-shroud geometry
 
 - final rechargeable power board / battery capacity / final physical power switch
 
-- final IPC mechanism
+- supervisor control-channel byte layouts and the hub heartbeat status bits:
+  APPROVED by Kacper in the PR #50 review (2026-12-04; IMPLEMENTATION_NOTES
+  §9o), on the single-executable basis (keep the OC_CTL_VERSION note).
+  STORE_OK = "this hub instance opened and recovered the store, it is still
+  open, and it has not failed" (health, NOT durability). DISTANCE_VALID keeps
+  "fresh OK measurement" semantics; the distance hardware-health classifier
+  (Kacper, oc_distance) is a REQUIRED consolidation task before feature freeze.
+
+- restart policy values (grace 5 s, ready 10 s, stable 60 s, kill wait 1 s,
+  backoff 1-30 s, 5 failures/10 min), the protocol-violation limit, the log
+  budgets and the 2 s validity freshness window: APPROVED AS PROVISIONAL by
+  Kacper (PR #50); still to be measured on the Pi before the soak. Fail-fast
+  initial startup and exit 4 for an incomplete shutdown: APPROVED.
+
+- the supervisor's own restarter (DESIGN.md [REVIEW]): deferral approved by
+  Kacper; MUST be decided before the 48 h soak
 
 - exact supported wheelchair/controller families for first release
 
 - confidence/rejection criteria
-
-- final process ownership between partners
 
 - final button-action mapping beyond the required UP / DOWN / ENTER controls
 

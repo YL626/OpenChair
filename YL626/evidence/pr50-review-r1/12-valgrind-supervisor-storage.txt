@@ -1,0 +1,22 @@
+##### valgrind supervisor e_capture_end_clears_store_ok
+== e_capture_end_clears_store_ok
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### e_capture_end_clears_store_ok exit=0
+##### valgrind supervisor e_reconcile_dropped_pipeline_sensor_storage
+== e_reconcile_dropped_pipeline_sensor_storage
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### e_reconcile_dropped_pipeline_sensor_storage exit=0
+##### valgrind supervisor e_reconcile_dropped_store_fail
+== e_reconcile_dropped_store_fail
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### e_reconcile_dropped_store_fail exit=0
+##### valgrind supervisor e_hub_storage_recovers
+== e_hub_storage_recovers
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### e_hub_storage_recovers exit=0
+##### valgrind supervisor e_orderly_shutdown
+== e_orderly_shutdown
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### e_orderly_shutdown exit=0
+logs: 30
+logs with errors: 0
