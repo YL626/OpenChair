@@ -805,3 +805,77 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
   - the three non-blocking items above, during consolidation;
   - wiring the PiTFT build per the guide, then re-running the Pi bring-up checks;
   - copying this transcript into `kacperm37/transcripts/` at the milestone.
+
+## Session 2026-12-06 (same session, continued): the distance hardware-health classifier
+
+- **Raw transcript:** the same file as the session above.
+- **Starting point:** after approving #50, the session moved on to reviewing Alan's PR #52 (S5 optical, approved with a LIVE-data finding: VL6180X infrared leaking into the ALS-PT19), diagnosing a `test_multiproc` T3 failure on `main` (an fd that VS Code's terminal leaks into child processes, not a code bug), and drawing a hole-by-hole breadboard layout PDF (outside the repository). Those aren't selected episodes here.
+
+### Episode 2: "Did I promise this?" and why it matters
+
+**Prompts:**
+
+> in one of my past reviews did I say that I was going to make a distance sensor hardware health classifer?
+
+> how important is this as a feature and what does REQUIRED consolodation task mean
+
+**What Claude did:**
+
+- **Found the commitment in the sources, not from memory:** the posted #50 re-review via `gh api` ("R2: recorded as I meant it. I'll write the `oc_distance` hardware-health classifier as the consolidation task in §9o"), IMPLEMENTATION_NOTES §9o ("Kacper owns the classifier"), and the CLAUDE.md note.
+- **Explained the terms from the repository:** "consolidation" is merging Alan's S6–S10 branch stack back into `main` (Strategy B). "Required" means a must-do agreed in the review, not a non-blocking note. "Before feature freeze" effectively means before the 48 h soak.
+- **Explained why it matters:** with "status != OK" as the failure test, an idle device with nothing in front of the VL6180X looks broken. The S10 soak runner then never reaches `complete`, and false SENSOR_FAILs would bury the injected faults the soak logs must show. Small in code, important for grading.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 3: Planning, building and shipping the classifier
+
+**Prompts:**
+
+> yes, draft the classifier plan, at the end when implemented and tests passing, create an ELI15
+
+> *(answers to Claude's three questions: codes 9/10 → FAULT; per-sample, no debounce; one shared rule with `oc_position`)*
+
+> yes, push it, open the PR, and add it to my PROMPTLOG
+
+**What Claude did:**
+
+- **Measured before designing.** It tallied the 2026-12-03 Pi evidence and dumped a *copy* of the LIVE capture store with `aux` included. With nothing in front of it, the real sensor reported **NO_CONVERGE (code 7) every time**: 50/50 in the no-target probe, 8/8 range errors in the moving run, 312/312 in the store. The docs had guessed RANGE_OFLOW or SNR. There were 0 bus errors in any run.
+- **Checked for conflicts:** `oc_distance.*` and `oc_role_reader.c` are identical on `main` and Alan's `YL626-S10-integration`, so an additive function won't collide with consolidation.
+- **Presented the plan before writing code** (CLAUDE.md), and asked Kacper only the three real decisions:
+  1. unused codes 9 and 10 → FAULT;
+  2. no debounce;
+  3. `oc_position` shares the rule.
+- **Built it** on `kacperm37-distance-health`:
+  - `oc_distance_health(sample, &health)` → MEASURED / NO_RANGE / FAULT, pure, using only wire fields. Anything the adapter can't produce gives `-EINVAL` ("never treat as healthy").
+  - `oc_position`'s RANGE_ERR verdict now calls it; codes 9/10 move from NO_TARGET to FAULT.
+- **Fail-first:** tests written against a stub returning `-ENOSYS` → 186 failed checks. Then the real code went in and they pass. Coverage:
+  - all 16 codes and every status;
+  - low bits ignored;
+  - every invalid case;
+  - end to end through the fake VL6180X and the wire codec;
+  - position/health agreement.
+- **Mutation:** 15 mutants, all killed. Claude noticed one "kill" came from a compile error (an unused static under `-Werror`), not a test. It re-ran that mutant in a compiling form, and `test_position` caught it.
+- **Full checks on the final code:** `make test` (clean build), `make asan`, `memcheck-distance` and `memcheck-position`, all exit 0.
+- **LIVE replay:** the classifier over all 3,639 per-sample LIVE records gave **0 FAULT, 0 rejected**, 320 NO_RANGE. Raw output, tools and commands are in `kacperm37/evidence/distance-health-2026-12-06/`, and the store checksums are unchanged. It's stated plainly that this shows no false alarms, not that real faults are caught (none happened).
+- **Docs:** `docs/vl6180x.md` §3 "Hardware health" (and the corrected no-target expectation in §4), the `oc_position` contract, and a "delivered; items a–e still to do" line in §9o.
+- **Shipped:** commits `d8e1e07` (code, tests, docs) and `844f655` (evidence), and **PR #62** with Alan as reviewer: https://github.com/YL626/OpenChair/pull/62. The PR lists his integration steps (§9o a–e), the STALE question, and the matching light-side issue (SATURATED isn't a broken ADC).
+- **ELI15:** `OpenChair-distance-health-ELI15.pdf` (outside the repository), including likely demo-day questions.
+- **This entry** went on PR #60's branch rather than #62's, because both append to this file and would conflict.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session (continued)
+
+- **Delivered:** the `oc_distance` hardware-health classifier, Kacper's part of §9o (PR #62, awaiting Alan's review).
+- **Still open:**
+  - integrating it into the reader, the supervisor and the S10 soak tooling (§9o items a–e, mostly Alan's files);
+  - a real FAULT has never been observed on hardware (no unplug test on the Pi);
+  - the light side's equivalent (SATURATED);
+  - confirming codes 1–5 against ST's datasheet.
+- The earlier follow-ups above still stand. The classifier item is done on Kacper's side.
