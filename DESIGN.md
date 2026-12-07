@@ -33,7 +33,7 @@ An ALS-PT19 via an ADS1115 (I2C `0x48`, A0) captures the controller's diagnostic
 
 **IPC.** The hub listens on a `SOCK_SEQPACKET` socket; readers connect with a handshake, send without blocking (dropping and counting rather than stalling their I2C loop), and reconnect with backoff if the hub restarts (Notes §3). Everything is `CLOEXEC`, and each child starts with only its control socket as fd 3 (Notes §4).
 
-**Inputs and pipeline.** Readers have `live_i2c`, `sim` and `replay` backends behind one interface; the hub distinguishes them only through `origin`. The pipeline (stages in `CLAUDE.md`) yields exactly one of: a verified code, UNKNOWN, RETRY or MANUAL ENTRY. Optical rate, gain, shroud and rejection thresholds await hardware validation **[MEASURE]**.
+**Inputs and pipeline.** Readers have `live_i2c`, `sim` and `replay` backends behind one interface; the hub distinguishes them only through `origin`. The pipeline (stages in `CLAUDE.md`) yields exactly one of: a verified code, UNKNOWN, RETRY or MANUAL ENTRY. Optical rate, gain, shroud and rejection thresholds await hardware validation **[MEASURE]**. The S5 optical stage (host-tested on synthetic input only) supports **count-coded flash groups** only (other protocols cannot always be identified from intensity, so a profile requires documentation that the controller is count-coded), with a caller-supplied timing profile and no built-in controller timing; it outputs a candidate count pattern after two consecutive identical complete cycles, or an explicit rejection (any gap, non-OK sample or stream change in an attempt, conflicting cycles, ambiguous timing, timeout) **[REVIEW]** (Notes §11-12).
 
 ## 2. OS mechanism mapping
 
