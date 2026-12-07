@@ -1,0 +1,22 @@
+mode=live session=a08bb5d28e2dbca0 capture_dir=/home/openchair/openchair-capture logs=m3-live-2026-12-03-125215/
+pids: hub=2491 light=2497 distance=2498  (kill -9 one of them to show fault handling;
+      the run then exits nonzero, because the capture did not succeed)
+./m3_demo.sh: line 124:  2498 Killed                  "$B" --role distance --input "$MODE" "${I2C[@]}" --runtime-dir "$RUN" --session-id "$SESSION" --instance 1 --lifetime-ms "$((LIFE - 2000))" > "$LOG/distance.out" 2> "$LOG/distance.err"
+--- exit: hub=0 light=0 distance=137
+STORE_RECOVER dir=/home/openchair/openchair-capture trace_kept=10185 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=10185 ev_kept=0 ev_torn=0 ev_next_seq=0
+READY role=hub origin=LIVE pid=2491 socket=/tmp/tmp.u2mRwPVc2Y/hub.sock authz=TEST-CONFIG-NOT-SUPERVISOR session=a08bb5d28e2dbca0 light_inst=1 dist_inst=1
+CAPRESULT verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED origin=LIVE window_ms=30000 have_seq=1 first_store_seq=10185 last_store_seq=11767 appended=1583 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close
+CAPSRC src=light pre=9 accepted=1500 ok=1500 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=1 first_seq=9 last_seq=1508 last_store_seq=11767 rb0=1500 rb1=1500
+CAPSRC src=distance pre=0 accepted=83 ok=83 fail=0 not_stored=0 post=0 non_ok=8 gaps=0 ts_back=0 went_down=1 inst_changed=0 inst=1 first_seq=0 last_seq=82 last_store_seq=10885 rb0=83 rb1=83
+CAPRB pass=sync done=1 rc=0 records=1583 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=10185 last_seen=11767 l_samples=1500 l_prov=1 d_samples=83 d_prov=1
+CAPRB pass=reopen done=1 rc=0 records=1583 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=10185 last_seen=11767 l_samples=1500 l_prov=1 d_samples=83 d_prov=1
+SUMMARY role=light origin=LIVE inst=1 up=0 attempted=1799 sent=1799 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 r
+--- m3-live-2026-12-03-125215/RESULT
+end=2026-12-03T12:52:54-07:00
+hub_rc=0 light_rc=0 distance_rc=137
+reason: distance reader exit status 137 (see m3-live-2026-12-03-125215/distance.err)
+reason: CAPRESULT verdict is not PASS: verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED
+reason: distance reader printed no SUMMARY
+RESULT FAIL exit=1
+raw logs kept in m3-live-2026-12-03-125215/
+exit=1

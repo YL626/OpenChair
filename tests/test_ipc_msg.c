@@ -62,6 +62,16 @@ static struct oc_hello_reject good_reject(void)
 }
 static struct oc_bye good_bye(void) { return (struct oc_bye){.reason = OC_BYE_SHUTDOWN}; }
 
+/* Field by field: struct oc_sample has a padding byte after status, and
+ * memcmp would compare it too. Its value is unspecified, so a memcmp that
+ * passes on one compiler/architecture can fail on another (it did on the Pi). */
+static bool same_sample(const struct oc_sample *a, const struct oc_sample *b)
+{
+    return a->t_mono_ns == b->t_mono_ns && a->seq == b->seq &&
+           a->source == b->source && a->origin == b->origin &&
+           a->status == b->status && a->value == b->value && a->aux == b->aux;
+}
+
 static struct oc_sample good_sample(void)
 {
     return (struct oc_sample){.t_mono_ns = 123456789, .seq = 7, .source = OC_SOURCE_LIGHT,
@@ -412,7 +422,7 @@ static void test_decode_sample_passthrough(void)
     struct oc_ipc_msg m;
     CHECK(oc_msg_sample_encode(&s, b, sizeof b, &n) == 0 && n == 28);
     CHECK(oc_ipc_msg_decode(b, n, &m) == 0);
-    CHECK(m.type == OC_MSG_SAMPLE && memcmp(&m.u.sample, &s, sizeof s) == 0);
+    CHECK(m.type == OC_MSG_SAMPLE && same_sample(&m.u.sample, &s));
 
     EXPECT_DECODE(b, 27, -EMSGSIZE);
     uint8_t c[64];

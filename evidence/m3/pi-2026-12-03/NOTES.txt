@@ -1,0 +1,3 @@
+2026-12-03: removed line breaks (PDF copy artifact) from CSV file names; contents unchanged
+06b0: hub (pid 2104) killed by mistake instead of the distance reader. Real exit is the first exit=1; the two exit=0 lines after it came from re-running the echo line.
+03r-* correction: ruler was measured from the breadboard surface, not the sensor face (the sensor sits higher on its header; ruler kept off the circuit board). The ~-6..-8 mm 'error' at 30/100/150 is mostly that height, not a sensor bias. The 60 mm run (-0.2) is probably a placement error. No offset change is justified from this data.

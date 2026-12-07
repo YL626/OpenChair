@@ -1,0 +1,2 @@
+3a80f9ab1af65cd3c0dec3a26b9c60f0fdd66d10
+Linux openchair-pi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64 GNU/Linux

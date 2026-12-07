@@ -1,0 +1,7 @@
+summary: offset origin=INHERITED offset_mm=13
+summary: status OK=200
+summary: range_err NONE=200
+summary: position SETTLING=4 MOVING=7 STABLE=189
+summary: adapter attempts=200 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=200 p50=15671 p95=15713 p99=15745 max=30728
+summary: ok_mm n=200 min=92 max=100 mean=96.9 stddev=1.5

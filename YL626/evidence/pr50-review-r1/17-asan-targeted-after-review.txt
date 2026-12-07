@@ -1,0 +1,51 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_capture_fmt.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_distance.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o  -o build/asan/test_capture_fmt
+test_capture_fmt: all passed
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_ring_wrap_is_not_storage_fault
+== test_open_failure_is_honest
+== test_flags_str
+test_capture: all passed
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+== test_close_failure_is_storage_fault
+== test_reopen_failure_is_storage_fault
+test_capture_faults: all passed
+##### make asan-capture exit=0
+== e_capture_open_failure_reports_failed
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_capture_open_failure_reports_failed exit=0
+== e_capture_end_clears_store_ok
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_capture_end_clears_store_ok exit=0
+== e_reconcile_dropped_store_fail
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_reconcile_dropped_store_fail exit=0
+== e_orderly_shutdown
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_orderly_shutdown exit=0
+== e_hub_storage_recovers
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_hub_storage_recovers exit=0
+== e_reconcile_dropped_pipeline_sensor_storage
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_reconcile_dropped_pipeline_sensor_storage exit=0
+== e_supervised_pipeline
+  supervisor CPU over 3 s idle: 0 ticks; fds while running: 11
+  teardown took 50 ms
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+##### ASan e_supervised_pipeline exit=0

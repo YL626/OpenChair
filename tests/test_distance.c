@@ -264,12 +264,72 @@ static void test_offset_factory_writes_nothing(void)
     rig_init(&r);
     r.f.factory_offset = -3;
     fv_power_on(&r.f);
+    CHECK(r.d.offset_origin == OC_VL6180X_OFFSET_ORIGIN_UNKNOWN);
     CHECK(oc_vl6180x_setup(&r.d) == 0);
     CHECK(find_write(&r.f, 0x0024) < 0);
     int8_t off = 0;
     CHECK(oc_vl6180x_read_offset(&r.d, &off) == 0 && off == -3);
     CHECK(oc_vl6180x_read_offset(nullptr, &off) == -EINVAL);
     CHECK(oc_vl6180x_read_offset(&r.d, nullptr) == -EINVAL);
+    /* fresh out of reset: the register still holds the power-on (NVM) value */
+    CHECK(r.d.offset_origin == OC_VL6180X_OFFSET_ORIGIN_NVM && r.d.offset_mm == -3);
+    /* a second setup on the same powered device can no longer vouch for it */
+    CHECK(oc_vl6180x_setup(&r.d) == 0);
+    CHECK(r.d.offset_origin == OC_VL6180X_OFFSET_ORIGIN_INHERITED && r.d.offset_mm == -3);
+    CHECK(find_write(&r.f, 0x0024) < 0);
+}
+
+/* SET then FACTORY on a device that stays powered (distance_probe --offset,
+ * then the reader process): FACTORY cannot restore the factory value, so it
+ * preserves the SET value, writes nothing, and reports it as INHERITED rather
+ * than NVM. Only a power-cycle brings the factory value back. */
+static void test_offset_set_then_factory_without_reset(void)
+{
+    struct fv f;
+    fv_init(&f);
+    f.factory_offset = 2;
+    fv_power_on(&f);
+    struct oc_i2c_bus bus;
+    struct oc_clock clk;
+    fv_bus(&f, &bus, &clk);
+
+    struct oc_vl6180x_cfg set = {.addr = 0x29, .offset_mode = OC_VL6180X_OFFSET_SET,
+                                 .offset_mm = -7};
+    struct oc_vl6180x probe;
+    CHECK(oc_vl6180x_init(&probe, &bus, &clk, &set) == 0);
+    CHECK(oc_vl6180x_setup(&probe) == 0);
+    CHECK(probe.offset_origin == OC_VL6180X_OFFSET_ORIGIN_SET && probe.offset_mm == -7);
+    CHECK(f.regs[0x0016] == 0x00);   /* the probe's setup cleared fresh-out-of-reset */
+
+    const struct oc_vl6180x_cfg factory = OC_VL6180X_CFG_DEFAULT;
+    struct oc_vl6180x reader;
+    CHECK(oc_vl6180x_init(&reader, &bus, &clk, &factory) == 0);
+    const unsigned before = f.calls;
+    CHECK(oc_vl6180x_setup(&reader) == 0);
+    for (unsigned i = before; i < f.calls && i < FV_MAX_LOG; i++)
+        CHECK(f.log[i].read || f.log[i].reg != 0x0024);   /* FACTORY wrote no offset */
+    CHECK(f.regs[0x0024] == (uint8_t)-7);                 /* the SET value is still in effect */
+    int8_t off = 0;
+    CHECK(oc_vl6180x_read_offset(&reader, &off) == 0 && off == -7);
+    CHECK(reader.offset_origin == OC_VL6180X_OFFSET_ORIGIN_INHERITED);
+    CHECK(reader.offset_mm == -7);
+
+    /* power-cycle: the NVM value is back and is reported as such */
+    fv_power_on(&f);
+    CHECK(oc_vl6180x_setup(&reader) == 0);
+    CHECK(reader.offset_origin == OC_VL6180X_OFFSET_ORIGIN_NVM && reader.offset_mm == 2);
+
+    /* a failed setup forgets the provenance instead of keeping a stale one */
+    f.unplugged = true;
+    CHECK(oc_vl6180x_setup(&reader) == -ENXIO);
+    CHECK(reader.offset_origin == OC_VL6180X_OFFSET_ORIGIN_UNKNOWN && reader.offset_mm == 0);
+
+    CHECK(strcmp(oc_vl6180x_offset_origin_name(OC_VL6180X_OFFSET_ORIGIN_UNKNOWN), "UNKNOWN") == 0);
+    CHECK(strcmp(oc_vl6180x_offset_origin_name(OC_VL6180X_OFFSET_ORIGIN_NVM), "NVM") == 0);
+    CHECK(strcmp(oc_vl6180x_offset_origin_name(OC_VL6180X_OFFSET_ORIGIN_INHERITED),
+                 "INHERITED") == 0);
+    CHECK(strcmp(oc_vl6180x_offset_origin_name(OC_VL6180X_OFFSET_ORIGIN_SET), "SET") == 0);
+    CHECK(strcmp(oc_vl6180x_offset_origin_name(4), "?") == 0);
 }
 
 /* SET writes the two's complement value and verifies it by readback. */
@@ -285,6 +345,7 @@ static void test_offset_set_written_and_verified(void)
     CHECK(r.f.regs[0x0024] == 0xFB);
     int8_t off = 0;
     CHECK(oc_vl6180x_read_offset(&r.d, &off) == 0 && off == -5);
+    CHECK(r.d.offset_origin == OC_VL6180X_OFFSET_ORIGIN_SET && r.d.offset_mm == -5);
 
     fv_power_on(&r.f);
     r.f.corrupt_reg = 0x0024;
@@ -835,6 +896,7 @@ int main(void)
     RUN(test_range_error_names);
     RUN(test_offset_factory_writes_nothing);
     RUN(test_offset_set_written_and_verified);
+    RUN(test_offset_set_then_factory_without_reset);
     RUN(test_offset_suggest);
     RUN(test_range_transactions);
     RUN(test_range_uses_configured_address);

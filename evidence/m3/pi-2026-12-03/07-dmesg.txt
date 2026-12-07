@@ -1,0 +1,50 @@
+[   12.434675] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[   12.434691] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[   12.434702] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[   12.434713] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[   12.435031] bcm2835-isp bcm2835-isp: Loaded V4L2 bcm2835-isp
+[   12.435447] usbcore: registered new interface driver brcmfmac
+[   12.446096] bcm2835-codec bcm2835-codec: Device registered as /dev/video10
+[   12.446178] bcm2835-codec bcm2835-codec: Loaded V4L2 decode
+[   12.449764] zram: setup backing device /dev/disk/by-backingfile/var-swap
+[   12.455757] zram0: detected capacity change from 0 to 1853440
+[   12.474282] bcm2835-codec bcm2835-codec: Device registered as /dev/video11
+[   12.474341] bcm2835-codec bcm2835-codec: Loaded V4L2 encode
+[   12.482002] bcm2835-codec bcm2835-codec: Device registered as /dev/video12
+[   12.482088] bcm2835-codec bcm2835-codec: Loaded V4L2 isp
+[   12.489839] bcm2835-codec bcm2835-codec: Device registered as /dev/video18
+[   12.489915] bcm2835-codec bcm2835-codec: Loaded V4L2 image_fx
+[   12.497779] bcm2835-codec bcm2835-codec: Device registered as /dev/video31
+[   12.497859] bcm2835-codec bcm2835-codec: Loaded V4L2 encode_image
+[   12.756941] Console: switching to colour dummy device 80x25
+[   12.768843] brcmfmac: brcmf_c_process_txcap_blob: no txcap_blob available (err=-2)
+[   12.769522] brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4345/6 wl0: Aug 29 2023 01:47:08 version 7.45.265 (28bca26 CY) FWID 01-b677b91b
+[   12.779312] vc4-drm soc:gpu: bound 3f400000.hvs (ops vc4_hvs_ops [vc4])
+[   12.793763] Registered IR keymap rc-cec
+[   12.794003] rc rc0: vc4-hdmi as /devices/platform/soc/3f902000.hdmi/rc/rc0
+[   12.794230] input: vc4-hdmi as /devices/platform/soc/3f902000.hdmi/rc/rc0/input7
+[   12.822694] input: vc4-hdmi HDMI Jack as /devices/platform/soc/3f902000.hdmi/sound/card1/input8
+[   12.827979] vc4-drm soc:gpu: bound 3f902000.hdmi (ops vc4_hdmi_ops [vc4])
+[   12.828560] vc4-drm soc:gpu: bound 3f004000.txp (ops vc4_txp_ops [vc4])
+[   12.828949] vc4-drm soc:gpu: bound 3f206000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.829313] vc4-drm soc:gpu: bound 3f207000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.829732] vc4-drm soc:gpu: bound 3f807000.pixelvalve (ops vc4_crtc_ops [vc4])
+[   12.838328] vc4-drm soc:gpu: bound 3fc00000.v3d (ops vc4_v3d_ops [vc4])
+[   12.849051] [drm] Initialized vc4 0.0.0 for soc:gpu on minor 0
+[   12.937339] Adding 926716k swap on /dev/zram0.  Priority:100 extents:1 across:926716k SS
+[   12.943546] Console: switching to colour frame buffer device 240x67
+[   12.995308] vc4-drm soc:gpu: [drm] fb0: vc4drmfb frame buffer device
+[   13.229227] Bluetooth: hci0: BCM: features 0x2f
+[   13.230756] Bluetooth: hci0: BCM43455 37.4MHz Raspberry Pi 3+-0190
+[   13.230789] Bluetooth: hci0: BCM4345C0 (003.001.025) build 0382
+[   13.231268] Bluetooth: hci0: BCM: Using default device address (43:45:c0:00:1f:ac)
+[   17.915556] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+[   17.915578] Bluetooth: BNEP filters: protocol multicast
+[   17.915598] Bluetooth: BNEP socket layer initialized
+[   17.939966] Bluetooth: MGMT ver 1.23
+[   17.959171] NET: Registered PF_ALG protocol family
+[   18.270159] Bluetooth: RFCOMM TTY layer initialized
+[   18.270208] Bluetooth: RFCOMM socket layer initialized
+[   18.270246] Bluetooth: RFCOMM ver 1.11
+[   33.619172] lan78xx 1-1.1.1:1.0 eth0: configuring for phy/gmii link mode
+[   33.668035] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled

@@ -536,3 +536,186 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
 - **Host-tested only.** On the Pi, run `docs/vl6180x.md` §4, **starting with step 2a**: the new readback must pass on the real part. If every row is IO_ERR with `errno=Protocol error`, the readback disagrees with the hardware, and that has to be fixed before the reader is used again.
 - **Waiting on Alan:** `oc_position` (API, use in fusion, defaults), and the items in `docs/vl6180x.md` §6.
 - **ELI15:** `~/Documents/OpenChairExtra/OpenChair-vl6180x-full-ELI15.pdf`, the updated version of the first VL6180X ELI15.
+
+---
+
+## Session 2026-12-02: addressing Alan's review of PR #32
+
+- **Raw transcript:** `~/.claude/projects/-home-kacper-Documents-OpenChair/829b627d-1fb4-4239-b88c-b8b2ad90dbe5.jsonl`. Copy it unedited into `kacperm37/transcripts/` at the milestone (CLAUDE.md, "Claude transcript requirements").
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Branch:** `kacperm37-vl6180x-full` (PR #32), continuing from `c9bf978`. Alan's review was **CHANGES_REQUESTED**.
+
+### Episode 1: The three review fixes
+
+**Prompt:**
+
+> With what you implemented last time from my end, Alan's claude responded with a request for some changes. Here they are now: *(Alan's PR #32 review pasted in)* At the end of these changes, could you run me through how to test the pi to make sure the correct things are working?
+
+**Alan's review asked for:**
+1. `oc_vl6180x.c`: FACTORY mode writes nothing, so a `distance_probe --offset` run leaves its offset in effect for the reader. Either restore the original reliably, or document it, and add a test for SET then FACTORY without a reset.
+2. `oc_position.c`: an OK sample can carry any int32, so `max - min` can overflow. Reject out-of-domain values (and make sure invalid input can't read as validated placement), or make the arithmetic safe, with regression tests.
+3. `m3_demo.sh`: fail explicitly if the hub or either reader fails or the successful CAPRESULT is missing; keep both reader statuses; handle interruption and cleanup; keep raw logs on failure.
+- Plus Pi verification before merging (Alan offered to do it). Hub integration, reader timing and final thresholds are follow-up work.
+
+**What Claude did:**
+
+- **Fix 1, offset (`706e9f3`).** The factory offset is loaded from NVM only at power-on and can't be read any other way, and GPIO0/CE isn't wired, so "restore reliably" isn't possible. Claude took the "document" option and made it observable:
+  - setup now reads the offset back in both modes and records its origin: `NVM` (FACTORY on a fresh-out-of-reset chip), `INHERITED` (FACTORY on an already set-up chip: factory or leftover, can't tell), `SET`; a failed setup resets it to `UNKNOWN`;
+  - `distance_probe` prints `# offset origin=... offset_mm=...` and warns after `--offset` that a power-cycle is needed;
+  - header, `docs/vl6180x.md` §2/§4/§6 and the probe usage text say the value stays until a power-cycle;
+  - new test `test_offset_set_then_factory_without_reset`, and the two existing offset tests now also check the origin.
+  - It considered having the probe restore the old value on exit and decided against it: a `kill -9` would skip it, and the "old" value could itself be a leftover, so it would look reliable without being reliable.
+- **Fix 2, position (`dbb2185`).** OK samples outside 0–255 mm return `-EDOM`. Any rejected input now empties the window and forces `FAULT` (`input_rejected`, origin NONE) until the next accepted sample, so a caller that ignores the return code can't keep an old `STABLE`. Spread is computed in 64 bits.
+  - **Bug confirmed on the old code:** a scratch program built the HEAD version of `oc_position.c` with UBSan. Pushing INT32_MIN then INT32_MAX gave `runtime error: signed integer overflow` and a **STABLE** verdict with spread −1.
+  - 3 new tests. `test_push_rejects_invalid` used to assert "unchanged, UNAVAILABLE"; it now asserts the stricter FAULT contract Alan asked for. That makes the test stricter, not weaker.
+  - Alan's draft PR #53 (fusion) already keeps out-of-range values away from `oc_position` and treats a push failure as unreachable, so the new contract doesn't break it.
+- **Fix 3, demo script (`a312258`).** The hub exits 0 even when `CAPRESULT verdict=FAIL`, so the script now checks the capture itself:
+  - exit 0 only if hub and both readers exit 0 **and** there is exactly one `CAPRESULT` with `verdict=PASS` and the expected origin; 1 otherwise, with reasons; 2 for setup errors; 130 when interrupted;
+  - each exit status is collected separately, with hang deadlines; readers start when the hub prints `READY` instead of after a fixed sleep;
+  - Ctrl-C/SIGTERM stop every child and remove the socket dir;
+  - the log folder is always kept, with `RESULT`, `meta.txt` and, on failure, `dmesg-tail.txt`.
+- **Evidence:** `make test`, `make asan` and `make memcheck` all exit 0. `test_distance` and `test_position` also run clean under Valgrind (memcheck doesn't cover them). Sim-mode script runs: normal run exit 0; `kill -9` of the distance reader exit 1 (`SOURCE_LOST`, distance 137); SIGINT and SIGTERM exit 130 with no children left. The first commit was also built and tested alone in a scratch worktree.
+- **Mistakes along the way, all caught before committing:**
+  - Claude's first script used `$(wait_deadline …)`. That runs in a subshell, which can't `wait` for the parent's children. Caught in its own review before any run.
+  - Its first fault-injection harness proved nothing: `pgrep` matched a stale PID, and a backgrounded job in a non-interactive shell starts with SIGINT ignored, so the trap never fired. Fixed by taking the PIDs from the script's own `pids:` line and using `env --default-signal=INT`.
+  - Its first UBSan repro pushed the two samples as `printf` arguments, whose evaluation order is unspecified, so the old bug didn't show. Fixed by sequencing the calls.
+- **Pi walkthrough:** given in chat, then turned into a PDF (Episode 2).
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 2: Pi test directions PDF, PROMPTLOG and updating the PR
+
+**Prompt:**
+
+> Put the testing pi directions into a pdf and put it in OpenChairExtra. Then, put this session into the promptlog. Then go through and put up the PR. I'll tell alan to review and merge, then pull once that's done, I'll follow your testing directions for the Pi.
+
+**What Claude did:**
+
+- **PDF:** `~/Documents/OpenChairExtra/OpenChair-PR32-Pi-test-directions.pdf` (6 pages, HTML converted with LibreOffice like the earlier ELI15s; pages checked as images). It covers:
+  - build and `make test` on the Pi;
+  - `i2cdetect`;
+  - register readback as the first run after power-on (`origin=NVM`);
+  - 30/60/100/150 mm;
+  - moving target and no target;
+  - the offset carry-over (SET, then INHERITED without a power-cycle, then NVM after one, plus the shift direction, which settles the two's-complement [REVIEW]);
+  - the LIVE `m3_demo.sh` run, the `kill -9` check and the optional Ctrl-C check;
+  - dmesg and keeping all evidence raw in one folder;
+  - a results checklist, and what the tests don't verify.
+- It recommends **skipping** the VIN-unplug step in `docs/vl6180x.md` §4 2(e), since it breaks the CLAUDE.md "rewire only with power removed" rule.
+- **Commits:** the three fixes above (the `docs/vl6180x.md` hunks were split between the offset and position commits), plus this PROMPTLOG entry.
+- **PR:** pushed to the existing PR #32 (still open, changes requested), with a comment mapping each review item to its commit and asking Alan to re-review.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **PR #32:** the three review fixes and this PROMPTLOG entry pushed, re-review requested from YL626.
+- **Host-tested only.** Pi verification hasn't been done yet. Follow `OpenChair-PR32-Pi-test-directions.pdf` after the merge and commit the evidence folder unedited.
+- **Still open (follow-up, per Alan):** hub integration of `oc_position` (his S6, PR #53), the 150 ms reader period, reader telemetry (including `offset_origin`), final placement thresholds.
+
+---
+
+## Session 2026-12-03 (same session, continued): Pi testing, PR #58 and the LIVE evidence
+
+- **Raw transcript:** the same file as the 2026-12-02 entry (`829b627d-1fb4-4239-b88c-b8b2ad90dbe5.jsonl`). The session continued after a context compaction.
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Starting point:** PR #32 merged by Alan (`b01ebb5`). Kacper pulled on the Pi and followed the test-directions PDF, pasting each step's output back to Claude.
+
+### Episode 3: `make test` fails on the Pi (PR #58)
+
+**Prompt:**
+
+> This is what I get after running step 0: *(Pi build and `make test` output pasted)*
+
+**What happened:**
+
+- `test_ipc` failed at `test_ipc.c:1172` and `:1176` on the Pi (aarch64), though it passes on x86-64. Because `make test` stops at the first failing binary, the 12 test programs after it never ran.
+- **Cause:** a test bug, not a product bug. `struct oc_sample` has a padding byte after `status`, and the test compared structs with `memcmp`, padding included. That byte's value after `*out = s` is unspecified: it happened to match on x86 and didn't on ARM. `test_sample.c` and `test_distance.c` already compared field by field for exactly this reason.
+- **Fix (`e72cf58`, PR #58):** use `same_sample()` in `test_ipc.c`, plus the identical pattern in `test_ipc_msg.c`, which passed on the Pi only by luck. The "output untouched" `memcmp` checks were left alone on purpose: both sides are `0xA5`-filled copies. The PR description explains the padding (with a layout table) and adds rules for the future: don't `memcmp` constructed structs, x86 passing is not Pi evidence, and use `make -k test` to see every failure.
+- After Alan merged #58, `make -k test` and then `make test` passed on the Pi (`make test exit=0`).
+- **Claude's mistakes:**
+  - It first told Kacper "14 test programs" didn't run, and repeated that in the PR. Counting the Makefile showed 12, and the PR was corrected before review.
+  - It first suggested `make -k test` as a workaround while the fix was pending. That was reasonable, but the run Kacper pasted next already included the fix, so Claude checked that #58 was merged before calling the pass meaningful. On the old code the failure is intermittent.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 4: Running the Pi tests
+
+**Prompts (selected):**
+
+> and with that, the tests should be good to go? No alteration on any commands?
+
+> in step 1, when it says "with the power off" do I literally have to turn the pi off? [...] Everything is already physically wired... or is this a software thing?
+
+> I have not been setting -E between power cycles, but I do have all terminal output saved into a text file.
+
+> Was I supposed to do anything to the sensor or just let it be?
+
+> I have accidentally killed 2104 and not the distance reader. How do I restart + overwrite the test
+
+> What I think I'll do is just scrap the test I acidentally duplicated [...] it shows the correct distance in the full pipeline run.
+
+> The reason why the sensor is reading a little short is because it's on a header on the breadboard, and I was measuring from the breadboard.
+
+**What happened:**
+
+- **PDF regenerated** (same file name in OpenChairExtra) so that every step that reboots sets `E` again, and so it mentions PR #58 and `make -k test`.
+- **Power off:** Claude explained that "power off" is the CLAUDE.md wiring-safety rule, only needed when changing wires. Step 2's power-cycle is a separate need: the chip reloads its factory offset only at power-on, and `sudo reboot` doesn't cut the 3.3 V rail, so it has to be a real unplug.
+- **Copy-paste breakage (Claude's PDF):** reading Kacper's terminal log showed the real problem wasn't `E`. Copying from the PDF turned its line wraps into real line breaks, which:
+  - put line breaks into some CSV file names (fixed by renaming; contents unchanged; recorded in `NOTES.txt`);
+  - stopped the CSV from being saved for 04b and 5a–5c. The rows went to the terminal instead and are in the log.
+
+  After that, Claude gave every command in chat with short lines.
+- **6a without a target:** the first LIVE demo passed with distance `non_ok=200`, because nothing was in front of the sensor. Claude's chat version of step 6 hadn't repeated the PDF's "hold it on target". The re-run with a card at 60 mm passed with `non_ok=0`. Kept together, the two runs show that capture acceptance doesn't check placement yet (input for Alan's PR #53).
+- **Wrong PID:** Kacper killed the hub instead of the distance reader. Claude advised keeping that run under a new name (`06b0`) rather than overwriting it, with a note. It turned out useful: the next run's `STORE_RECOVER` showed all 883 records the killed hub had written recovered with `torn=0 damaged=0`. The re-run used `pkill -f 'role distance'`, and 6b passed (`SOURCE_LOST`, exit 1, hub and light exit 0).
+- **Pushing back on skipping step 3:** Kacper wanted to rely on the 6a2 pipeline run for distance. Claude checked the demo logs and found they hold only counts; the millimetre values are only in the binary store. So 6a2 couldn't show accuracy. Kacper re-ran step 3 with proper distance cards: 800/800 OK, STABLE at 30/60/100 and OUT_OF_RANGE at 150, means 22.7/59.8/93.8/141.8.
+- **The −6 to −8 mm offset** turned out to be Kacper measuring from the breadboard, not the sensor face, which sits higher on its header. Recorded in `NOTES.txt`. No offset change was made.
+- **Claude's mistakes:**
+  - It first blamed the "Permission denied" risk on an empty `E` and told Kacper what to look for. The log showed `E` was set every time and the real cause was its own PDF's line wrapping. It had looked at the rendered pages and not considered that people copy from them.
+  - Its first reading of the step 3 numbers suggested a constant sensor bias. Kacper's explanation (ruler from the breadboard) was the better one.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### Episode 5: Committing the evidence
+
+**Prompt:**
+
+> I have forgotten to shift+s but now I did, things should be updated. I know Alan won't be big on file names/conventiosn, so a clear name like the one you provided works, put it in evidence/m3/pi-2026-12-03/. Update PROMPTLOG, and open the PR
+
+**What Claude did:**
+
+- Copied the Pi evidence folder into `evidence/m3/pi-2026-12-03/` unchanged, and checked it with `diff -r`.
+- **The terminal log:** the 12:18 copy on the Pi turned out not to be raw. It had been hand-edited: the first step 3 attempt was removed and a note added. Claude used the full 15:40 re-save instead. Kacper's note is quoted in the README as his statement, and the edited copy isn't committed.
+- Added `README.md` as an index, clearly marked as written afterwards. It covers each step's result and files, the step 3r table, notes in step order (including that 5c ran three times and that `00-make-test.txt` only holds the passing run), the `dirty_files=4` that wasn't investigated, and what the evidence does not show.
+- Checked `07-dmesg.txt` and both `dmesg-tail.txt` files: no I2C, error or under-voltage messages.
+- Scanned the log for secrets before committing. It contains only private LAN addresses and the Pi's public host-key fingerprint; no passwords are echoed.
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **Merged:** PR #32 (VL6180X driver and review fixes) and PR #58 (the Pi test fix).
+- **PR open:** the evidence folder and this PROMPTLOG entry.
+- **LIVE-verified on the Pi:** the build and tests, the I2C bus, register readback, OK / RANGE_ERR / NO_TARGET / MOVING / STABLE / OUT_OF_RANGE behaviour, the offset carry-over and its sign, the full two-sensor capture with read-back, the distance-reader kill, and store recovery after a hub kill.
+- **Not verified:** distance accuracy against a reference measured from the sensor face, optical decoding, supervisor restart, soak.
+- **Follow-ups:**
+  - capture acceptance gated on `oc_position` (Alan's PR #53; the 6a run is the evidence it's needed);
+  - a fixed-target accuracy run;
+  - the reader logging `offset_origin`;
+  - the 150 ms reader period;
+  - copying this transcript into `kacperm37/transcripts/` at the milestone.

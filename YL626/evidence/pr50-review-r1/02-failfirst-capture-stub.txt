@@ -1,0 +1,30 @@
+== test_two_sources_exact_readback
+  verdict=1 flags=- light ok=199 pre=21 post=80 | dist ok=100 non_ok=13
+== test_arming_and_timeout
+== test_source_disconnect_midcapture
+== test_source_missing
+== test_stalled_source_is_not_a_pass
+== test_short_pause_is_tolerated
+== test_freshness_not_inherited_across_reconnect
+== test_clock_order_does_not_underflow
+== test_departure_after_window_end_is_not_source_lost
+== test_instance_change_and_backwards_time
+== test_readback_detects_foreign_records
+FAIL tests/test_capture.c:416: oc_capture_storage_fault(r.c) != 0
+FAIL tests/test_capture.c:416: oc_capture_storage_fault(r.c) != 0
+== test_tick_schedule
+== test_config_limits
+== test_reused_directory_excludes_earlier_records
+== test_open_failure_is_honest
+== test_flags_str
+2 check(s) failed
+exit=1
+== test_tick_failure
+== test_append_failure
+== test_sync_failure_at_finish
+== test_close_failure_is_storage_fault
+FAIL tests/test_capture_faults.c:266: oc_capture_storage_fault(r.c) == EIO
+== test_reopen_failure_is_storage_fault
+FAIL tests/test_capture_faults.c:284: oc_capture_storage_fault(r.c) == EIO
+2 check(s) failed
+exit=1

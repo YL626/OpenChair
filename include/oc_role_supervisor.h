@@ -146,6 +146,12 @@
  * unclean (some exited non-zero or died of a signal we did not send),
  * forced (some needed SIGKILL; all reaped) or incomplete (something left
  * KILL_PENDING; exit 4).
+ * `degraded=` in SUPERVISOR_STOP / SUMMARY / STAT is HISTORICAL: "degraded at
+ * any point in this run" (set by every DEGRADED cause, never cleared). It is
+ * not current health; that is the per-child state and SYSTEM_STATE. Note
+ * (PR #50 review R2): today a distance reader's SENSOR_FAIL also covers a
+ * VL6180X "no target", so one lift-off sets it; the distance hardware-health
+ * classifier is a required consolidation task (IMPLEMENTATION_NOTES 9o).
  *
  * ---- Supervisor death (S4.6) ----
  * Children notice an unexpected supervisor death (even SIGKILL) by control EOF

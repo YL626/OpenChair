@@ -1,0 +1,6 @@
+OK   src/oc_capture.c
+OK   src/oc_role_hub.c
+OK   src/oc_role_supervisor.c
+OK   tests/test_capture.c
+OK   tests/test_capture_faults.c
+OK   tests/test_supervisor.c

@@ -1,0 +1,3 @@
+# oc_role_supervisor.o disassembly: object used by 05-make-test vs object rebuilt from FINAL sources
+# (first attempt differed: moving 'degraded' to its own declaration reordered struct fields; restored the original order, comment kept)
+IDENTICAL (9023 lines)

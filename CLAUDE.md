@@ -1020,23 +1020,22 @@ verbatim); sections 23-33 for detail.
 
 - final rechargeable power board / battery capacity / final physical power switch
 
-- supervisor control-channel message format: defined and implemented
+- supervisor control-channel byte layouts and the hub heartbeat status bits:
+  APPROVED by Kacper in the PR #50 review (2026-12-04; IMPLEMENTATION_NOTES
+  §9o), on the single-executable basis (keep the OC_CTL_VERSION note).
+  STORE_OK = "this hub instance opened and recovered the store, it is still
+  open, and it has not failed" (health, NOT durability). DISTANCE_VALID keeps
+  "fresh OK measurement" semantics; the distance hardware-health classifier
+  (Kacper, oc_distance) is a REQUIRED consolidation task before feature freeze.
 
-  (IMPLEMENTATION_NOTES §9f, S4 slices 3-4; issue #16) but byte layouts,
+- restart policy values (grace 5 s, ready 10 s, stable 60 s, kill wait 1 s,
+  backoff 1-30 s, 5 failures/10 min), the protocol-violation limit, the log
+  budgets and the 2 s validity freshness window: APPROVED AS PROVISIONAL by
+  Kacper (PR #50); still to be measured on the Pi before the soak. Fail-fast
+  initial startup and exit 4 for an incomplete shutdown: APPROVED.
 
-  including the hub heartbeat status bits added in S4.5D (STORE_OK,
-
-  LIGHT_VALID, DISTANCE_VALID; §9k), still await partner review [REVIEW]
-
-- restart policy values (grace 5 s, ready 10 s, stable 60 s, backoff
-
-  1-30 s, 5 failures/10 min), the protocol-violation limit, the log
-
-  critical budget, the validity freshness window and fail-fast initial
-
-  startup: provisional (IMPLEMENTATION_NOTES §9h-9l) [REVIEW]
-
-- the supervisor's own restarter (DESIGN.md [REVIEW])
+- the supervisor's own restarter (DESIGN.md [REVIEW]): deferral approved by
+  Kacper; MUST be decided before the 48 h soak
 
 - exact supported wheelchair/controller families for first release
 
