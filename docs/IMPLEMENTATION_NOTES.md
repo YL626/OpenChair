@@ -2479,7 +2479,7 @@ Docs, evidence and transcript snapshots are committed separately.
 
 **S10.5/S10.6 review.** Section 34: no blocker. F1 (CPU difference unresolved) and F2 (false rejections beyond the two seeds, caused by the effective flash-gap minimum) are corrected in the claims. F3 (duplicate scoring) is fixed in code. F4–F7 are documented.
 
-**Final integration acceptance gate.** Recorded 2026-12-02, verbatim in section 27, **unchanged and not satisfied**. It is a future gate, not an authorization to integrate:
+**Final integration acceptance gate.** Recorded 2026-12-02, verbatim in section 27, **not satisfied**. Gate A was amended for Strategy B (section 36.1); the rest is unchanged. It is a future gate, not an authorization to integrate:
 - A. Git replay after #50 and #52 merge.
 - B. Compatibility review.
 - C. Integrated verification with preserved evidence.
@@ -2529,3 +2529,104 @@ Docs, evidence and transcript snapshots are committed separately.
 - The S10.5 limitations (BASELINE.md).
 - The rehearsal limitations: 263 unaccounted samples, descriptor-count variation, undecided release optimisation flags, the preliminary 25 MB projection, unmeasured LIVE Pi write rates.
 - Awaiting Kacper: IO_ERR, the provisional result storage format, SHARK DOCUMENTED status, the optional BACK button, and review of the control-message byte layouts and restart-policy values.
+
+## 36. Strategy B consolidation, Stage 1: `YL626-integration` (2026-12-06; host-only, SIMULATED)
+
+**Scope.** Stage 1 of the Strategy B consolidation of S6–S10: create the integration branch, merge `main` into it, resolve the conflicts semantically, record the Stage 2 correction backlog. No Stage 2 correction is made here. Nothing is pushed, no PR is opened or closed, nothing is merged into `main`.
+
+### 36.1 Acceptance-gate amendment (Strategy B, approved 2026-12-03)
+
+The gate in section 27 is quoted verbatim there and is not edited. Strategy B amends **gate A only**:
+- *Replaced:* "Create a clean integration branch from updated main" and "Replay S6–S10 in dependency order".
+- *By:* create `YL626-integration` from the final S10 tip (`578bf69`) and merge the updated `main` into it with a normal merge commit. No replay, rebase, cherry-pick or force-push. The original S6–S10 branches and draft PRs #53–#57 stay unchanged and open until the one consolidated PR is reviewed and merged; their GitHub status is then verified, not assumed.
+- *Unchanged:* every other gate A line. That includes inspecting the upstream changes, resolving conflicts semantically, preserving both partners' functionality and history, and comparing the result against the original stacked branch. Gates B–E are unchanged.
+- *Why:* the S6–S10 commits were developed and verified on top of the dev-only merges (36.3). Replaying them onto a different base would create unverified commits that were never tested in that order, and it would rewrite history that is already published in #53–#57. A merge keeps every verified commit as it was, and the conflict resolution happens in one reviewable place.
+
+### 36.2 Ancestry (verified 2026-12-06 after `git fetch`)
+
+- `main` = `aaf7fec` (merge of #52; parents `6808888`, `15652ae`). `6808888` = merge of #50 (parents `2fab879`, `59bfa6b`). GitHub: #50 MERGED (merge commit `6808888`, head `59bfa6b`); #52 MERGED (merge commit `aaf7fec`, head `15652ae`). Both used "Create a merge commit", so the original PR heads and their full histories are ancestors of `main`.
+- `48a89ae` (S4), `6e9a19e` (S5), `c9bf978` (#32 head the stack was verified against) and `b01ebb5` / `2eff020` (#32 as merged) are all ancestors of `main`.
+- Stack: `48956d6` (S6, #53) < `7dfae97` (S7, #54) < `864c4a1` (S8, #55) < `e362d71` (S9, #56) < `578bf69` (S10, #57). Local and `origin` heads agree; all five drafts are OPEN.
+- `merge-base(578bf69, main)` = `6e9a19e`. `main` has 21 commits not in S10, and S10 has 42 commits not in `main`.
+- Upstream content not in S10: #32 review fixes `706e9f3`, `dbb2185`, `a312258`, `2eff020`; #58 `e72cf58`; #59 `d472c67`, `a6c7ae0`; #50 review corrections `56b64ce` and the merge resolutions `fdc1ee5` / `b1d7c4b`; #52 merge resolution `b61e060`; evidence and transcript commits.
+
+### 36.3 The three development-only merge commits
+
+| Commit | Parents | What it integrated |
+|---|---|---|
+| `f83e877` | `16afc6b` + `48a89ae` | S4 (#50) at its then head |
+| `d0fb8ea` | `f83e877` + `6e9a19e` | S5 (#52) |
+| `1072a5c` (`local/s6-base`) | `d0fb8ea` + `c9bf978` | Kacper's #32 at `c9bf978` (then unapproved; development only) |
+
+S6 needed S4's `oc_role_hub.c`, S5's optical analysis and #32's `oc_position`, none of which was merged at the time. These merges built that base locally, and every S6–S10 commit was developed and verified on it. Strategy B keeps them because removing them would mean rewriting published history: the S6–S10 branches and drafts #53–#57 contain them. The merged parents are now all ancestors of `main`, so after this merge they add no content beyond `main`. What `main` changed after those heads (the #50 corrections, #32's review fixes) wins wherever S6–S10 did not touch the file; where S6–S10 did, the conflict was resolved by hand (36.4). None of these commits is approval of the work it merged; approval came only through the PR reviews of #50, #52 and #32.
+
+### 36.4 Merge `main` → `YL626-integration`: conflicts and resolutions
+
+The #53-only simulation predicted 2 conflicting files. Merging `main` into S10 actually conflicted in **5 files (8 hunks)**. Five other files changed on both sides and merged automatically (`CLAUDE.md`, `DESIGN.md`, `src/oc_role_supervisor.c`, `include/oc_role_supervisor.h`, `tests/test_ipc.c`); each was checked (36.5).
+
+1. **`src/oc_role_hub.c` (2 hunks: `hub_counters`, `hub_state`).** #50's R1 introduced one storage-health predicate `hub_store_fault()`, but only over the bounded capture. S10 had a separate inline test that also covered its persistent diagnostic store (`h->store`, `--store-dir`). The resolution keeps the two owners separate:
+   - `cap_store_fault()` is #50's `oc_capture_storage_fault()` (failed open, latched failure, close, reopen, read-back);
+   - `diag_store_fault()` reports the persistent store when its `oc_store` state is FAILED (`last_errno`, else EIO). This is the same condition S10 used;
+   - `hub_store_fault()` combines the two; it drives the STORE_FAILED bit and DEGRADED;
+   - `note_store_failure()` is restricted to `cap_store_fault()`. #50's version would have dereferenced `h->cap == NULL` once `hub_store_fault()` covered the persistent store. That is a crash this resolution avoids. The persistent store keeps its own STORE_FAIL path (`store_service`).
+   - `store_open` is shared by both owners. That is sound only because the parser makes `--capture-dir` and `--store-dir` mutually exclusive (one store per hub). #50's clear at capture finish applies to the capture store only. The persistent store stays open until shutdown, and the final STOPPING heartbeat is sent before `oc_store_close`.
+   - Diff check: the merged file differs from `56b64ce` applied to S10 only in these lines.
+2. **`tests/test_supervisor.c` (1 hunk, the RUN list).** Union: #50's `e_capture_end_clears_store_ok` and `e_capture_open_failure_reports_failed`, plus S10's four `e_sui_*` scenarios. The rest of `56b64ce`'s test changes, including `e_reconcile_dropped_pipeline_sensor_storage` at `--capture-ms 5000`, merged automatically. The S10→merged diff is line-for-line `56b64ce`'s test diff.
+3. **`Makefile` (2 hunks, the `test` and `asan` prerequisite lists).** S10's lists are a strict superset of `main`'s (they add `test-fusion test-diag test-ui test-lathist` and the `asan-*` equivalents). The merged Makefile is byte-identical to S10's.
+4. **`docs/IMPLEMENTATION_NOTES.md` (2 hunks).** §9o comes from `main` (S10 had no §9o, so the numbers don't collide; S10's sections are 10–35). The status paragraph is rewritten: both sides still listed "hub integration of the S5 optical analysis" as not implemented, although S6.2 (section 15) does it.
+5. **`README.md` (1 hunk, "Build and test").** Both sides were stale: S10 said there is no supervisor, and `main` said there is no analysis or UI. The paragraph now states what exists host-side and what does not (a verified profile, the PiTFT/GPIO backends, deployment). The one false sentence in the status block ("What does not exist on this branch: optical analysis … the UI") was corrected the same way. A full README audit is Stage 2 item 9.
+
+### 36.5 Structural and semantic checks against both parents
+
+- Every path in the merged tree is in one of three classes: equal to S10 (1246 paths), equal to `main` (128), or changed on both sides (9). Every S10 path that `main` did not change is verbatim, including S10.2's IPC fixes (`src/oc_ipc.c`, `src/oc_hub.c`), `oc_fusion`, `oc_dsess`, `oc_hub_ui`, `tools/soak`, `bench` and `deploy`.
+- Byte-identical to `main`: `kacperm37/` (PROMPTLOG), `evidence/` (#59 Pi evidence, unedited), the #32 contracts (`oc_vl6180x`, `oc_position`, `oc_distance`, `distance_probe`, `m3_demo.sh`, `docs/vl6180x.md`, `fake_vl6180x.h`, and their tests), `oc_capture` and its tests (#50 R1), `oc_ctl_msg.h`, `tests/test_ipc_msg.c` (#58), and the #50/#52 evidence directories. S6–S10 never changed these files after `1072a5c`, so taking `main`'s version drops nothing from S6–S10.
+- Merged automatically, changed on both sides, checked hunk by hunk:
+  - `tests/test_ipc.c`: #58's `same_sample()` replaces both padded `memcmp`s, and no new padded `oc_sample` `memcmp` remains;
+  - `src/oc_role_supervisor.c` and `include/oc_role_supervisor.h`: #50's R1/R2 comments and the neutral `storage=unknown` RECONCILED line;
+  - `CLAUDE.md` and `DESIGN.md`: Kacper's approved decisions (byte layouts, STORE_OK meaning, provisional values, restarter deferral);
+  - the docs above.
+- Approved shared-interface decisions are preserved: control layouts and status bits, STORE_OK = health, not durability; DISTANCE_VALID = fresh OK measurement; the `oc_position` revised interface (Alan, 2026-12-03); and IO_ERR, approved by Kacper in the #52 review (the stale "PENDING" wording is Stage 2 item 9).
+- The new transcripts `08b197d2…` and `7ee4c7e7…` come from `main` only (absent in S10).
+
+### 36.6 Kacper's physical findings from the #52 review (provenance and limits)
+
+Source: Kacper's APPROVED review of #52 (GitHub, 2026-12-07T01:58Z UTC). He decoded a **copy** of the LIVE store in `evidence/m3/pi-2026-12-03/openchair-capture/` (the originals' checksums are unchanged) and replayed it through `oc_pulse`, labelled REPLAYED. The data: 5 LIVE runs, 6,779 light samples, Pi 3B+, unsupervised, idle CPU, **no LED**. The figures below are his; this branch has not re-derived them.
+- **median3:** supported by LIVE data, not only a policy choice. VL6180X ranging adds excess light counts: a median of +668 within 2 ms before range completion and +438 at 2–6 ms (card at about 49 mm), only +3 to +6 counts at about 60 mm. Replay with `median3 = false` gave 72 one-sample false PULSEs; with the default, 0. Keep median3 on, and note this in the header.
+- **Polarity (S5 decision 9): confirmed.** Room light reads about 2,600 counts; covered, about 740–860.
+- **Sampling timing (preliminary):** p50 dt 20.03 ms, p99 about 28.6 ms, max 31.4 ms, 0 seq gaps, 0 non-OK samples, `overruns=0`, `bp_drop=0`, so `max_dt_ns` = 60 ms had about 2× margin. Loaded CPU is unmeasured. About 1.5% of samples arrive 24–31 ms after the previous one.
+- **Noise:** 0–3 counts in steady light with median3, so `min_contrast` = 200 sets the gate. A handheld run gave 62.
+- **Negative control:** replaying all five streams gave 0 RISE / 0 PULSE.
+- **Timestamps:** `t_mono_ns` is taken after the read, so a sample describes about 8 ms *before* its timestamp. The lag is constant and cancels in durations; add a header line about it.
+- *Limits:* one session, one geometry set, no LED, no controller, no shroud, idle CPU only, unsupervised. This is not optical-diagnosis or calibration evidence, and `[MEASURE]` defaults stay `[MEASURE]`.
+
+### 36.7 Hardware validation obligation: VL6180X infrared interference
+
+median3 removes the interference only while one range overlaps at most one 20 ms light sample. With a dark or low-reflectivity target, ranging can take up to the 49 ms maximum convergence, which spans 2–3 light periods. The expected result is fail-safe (the flash falls outside the profile band, so the attempt ends in RETRY), but at the cost of successful readings. **Obligation (gate D):** measure this on the real controller with the shroud, across target reflectivity and distance. Kacper suggested two options: pause ranging during the optical window, or drop light samples that overlap a range. **Neither is adopted.** Pausing ranging, discarding overlapping light samples or changing optical filtering requires a separate reviewed design decision backed by measurements (DESIGN.md update, both partners).
+
+### 36.8 Stage 2 correction backlog (mandatory before feature freeze)
+
+1. **Fusion domain validation.** Every distance sample that reaches `oc_position_push` must pass the domain check. Today the identity-change path (`common_checks` → IDENTITY_CHANGED, `distance_checks` skipped) and the discontinuity-restart path (`distance_checks` returns DISCONTINUITY before the range check) both push an out-of-range OK sample. Since #32 `dbb2185`, the push fails with `-EDOM` in a branch commented "unreachable": the window resets, a capture in progress gets terminal reason DISCONTINUITY instead of the reason that actually applies, and `out_of_domain` is not counted. The outcome is safe (no candidate), but it is misreported and untested. Fix it and test both paths, keeping the correct terminal reason (identity-change rejection first, where applicable) and counting `out_of_domain`.
+2. **Shutdown-time storage-failure reporting.** The supervisor skips `reconcile_hub` while stopping, so a STORE_FAIL lost during shutdown is never recovered from the heartbeat bit. `mark_degraded` ignores causes while stopping, so a run can end with `degraded=0` and `storage=failed`. Historical degradation must be reported truthfully. *New in this merge:* a failing persistent-store `oc_store_close` at hub shutdown (after the final STOPPING heartbeat) is logged as `STORE_CLOSE rc=` but never reported as STORE_FAIL.
+3. **Distance hardware-health classifier (Kacper, `oc_distance`).** Integrate it when he delivers it. It is not in current `main`; do not take over his driver work.
+4. **Separate the three properties** hardware health, measurement validity and diagnostic readiness: in heartbeat bits, SENSOR_FAIL/SENSOR_VALID, SYSTEM_STATE and the UI. *Related, found in this merge:* a failed persistent-store open (`--store-dir`) leaves storage `unknown`, while #50 R1 makes a failed capture-store open FAILED. Decide on parity.
+5. **Soak readiness and recovery semantics** (#50 R2(e), F5): `complete` cannot be reached by an idle device with no target, or after a clean bounded capture. Valid-measurement recovery must not depend on a target being present.
+6. **`e_hub_storage_recovers`:** tighten the assertions with ordered `line_from` checks (`flog_has` matches lines from other phases).
+7. **`test_determinism` (`tests/test_flash.c:822`):** replace the `memcmp` of two independently built `oc_flash_result`s with field comparisons (the #58 lesson, Kacper's #52 review). Also audit the other `memcmp`s over independently produced structs: `tests/test_diag.c:404`, `tests/test_diag_fmt.c:96`, `tests/test_diag_store.c:105-192`, `tests/test_fusion.c:1122`, `tests/test_dsess.c:102`. Fix any that rely on padding.
+8. **`test_multiproc` T3** depends on file descriptors inherited from the launching environment (VS Code leaks fd 103). Close fds ≥ 3 in each child before `exec`, or compare against the harness's own baseline.
+9. **Stale documentation:**
+   - §9n and CLAUDE.md say the hub does not call `oc_position`, but S6 fusion does (on the SIMULATED fusion-test path);
+   - the README `test-position` row says `oc_position` "awaits Alan's review", but he approved it on 2026-12-03;
+   - superseded OPEN_FAILED wording in §9o (open failure is FAILED);
+   - IO_ERR is still marked PENDING in `oc_sample.h` and §13, but Kacper approved it in #52;
+   - CLAUDE.md "Build and test" and `make soakcheck` "unavailable" no longer match S10;
+   - review markers for decisions already approved;
+   - the median3 / polarity / timestamp-lag header notes (36.6).
+10. **The full integration acceptance gate** (amended gate A, then B and C): `make test`, `make asan`, `make memcheck`, full `memcheck-supervisor`, strict `-O2`, end-to-end application and recovery suites (`test-fusion-mp` including F4a, `test-ui-mp`, supervised UI/store), storage failure and recovery, and a focused fresh-context review, all on the final Stage 2 code.
+
+### 36.9 Stage 1 verification (on the merged tree, before section 36 was written)
+
+- Clean strict build (`make clean && make`, `-std=c23 -Wall -Wextra -Werror -pedantic`): passes.
+- Strict `-O2 -Werror` compile of every `src/**.c`: passes (S10.2 fixed the old `oc_ipc.c` failure).
+- `make test`: exit 0 in 3 min 21 s on code identical to merge commit `3833674` (the only later change was one wording edit in this file before commit). Every suite reports all passed, including `test_multiproc` 8/8, `test_multiproc_live` 6/6, `test_fusion`, `test_diag*`, `test_app`, `test_hub_ui` and `test_supervisor`, which ran #50's `e_capture_end_clears_store_ok` / `e_capture_open_failure_reports_failed` and S10's `e_sui_*` scenarios. Raw log: `YL626/evidence/integration-stage1/`.
+- `git diff --check`: clean outside raw evidence (#59's i2cdetect output has trailing spaces and stays unedited).
+- **Not run (deferred to after Stage 2, by instruction):** `make asan`, `make memcheck`, `memcheck-supervisor`, the dedicated multiprocess suites (`test-fusion-mp`, `test-ui-mp`, …), mutation, benchmark and soak campaigns. Nothing in this stage ran on the Pi.
