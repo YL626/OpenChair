@@ -1,0 +1,2 @@
+src/oc_pulse.c -O2 OK
+src/oc_flash.c -O2 OK
