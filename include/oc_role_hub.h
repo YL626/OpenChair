@@ -46,6 +46,9 @@
 #define OC_HUB_ROLE_ACCEPT_BACKOFF_CAP_MS 1000
 /* A sample older than this (hub_rx - t_mono) fails the timestamp sanity check. */
 #define OC_HUB_ROLE_MAX_SAMPLE_AGE_NS (10ull * 1000000000ull)
+/* S4.5D: a source's VALID heartbeat bit needs its latest accepted sample to be OK,
+ * checked, and received within this window [REVIEW]. */
+#define OC_HUB_ROLE_VALID_FRESH_NS (2ull * 1000000000ull)
 
 int oc_role_hub_run(const struct oc_role_opts *o);
 

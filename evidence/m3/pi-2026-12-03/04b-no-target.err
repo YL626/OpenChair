@@ -1,0 +1,7 @@
+summary: offset origin=INHERITED offset_mm=13
+summary: status RANGE_ERR=50
+summary: range_err NO_CONVERGE=50
+summary: position NO_TARGET=50
+summary: adapter attempts=50 setups=1 setup_failures=0 silent_resets=0 system_errors=0 io_failures=0
+summary: attempt_us n=50 p50=57648 p95=57743 p99=72768 max=72768
+summary: ok_mm none

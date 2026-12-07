@@ -29,6 +29,7 @@ struct oc_capture {
     uint64_t armed_ns, start_ns, end_ns, last_now_ns;
     struct live live[OC_SOURCE_DISTANCE + 1];
     bool fail_latched;
+    int storage_fault;           /* R1: first open/close/reopen/read-back storage failure (positive errno), else 0 */
     bool finished;
     struct oc_capture_result res;   /* counters accumulate here; finish completes it */
 };
@@ -91,6 +92,15 @@ static void latch_failure(struct oc_capture *c, uint32_t flag, int rc)
         c->res.store_errno = rc < 0 ? -rc : rc;
     }
     c->flags |= flag | OC_CAPF_STORE_FAILED;
+}
+
+/* R1: a storage failure found at open or by oc_capture_finish (close,
+ * verification reopen, read-back integrity). Kept apart from latch_failure so the original
+ * result flags and store_failed / store_errno stay exactly as they were. */
+static void note_storage_fault(struct oc_capture *c, int rc)
+{
+    if (c->storage_fault == 0)
+        c->storage_fault = rc < 0 ? -rc : rc > 0 ? rc : EIO;
 }
 
 /* ---------- arming and the window ---------- */
@@ -342,6 +352,15 @@ const struct oc_capture_result *oc_capture_result(const struct oc_capture *c)
     return &c->res;
 }
 
+int oc_capture_storage_fault(const struct oc_capture *c)
+{
+    if (c == nullptr)
+        return 0;
+    if ((c->flags & OC_CAPF_STORE_FAILED) != 0)
+        return c->res.store_errno > 0 ? c->res.store_errno : EIO;
+    return c->storage_fault;
+}
+
 /* ---------- read-back verification ---------- */
 
 struct vsrc {
@@ -455,6 +474,64 @@ static void evaluate_rb(struct oc_capture *c, const struct oc_cap_rb *rb)
     }
 }
 
+/* R1: did the STORE return something other than what this capture appended?
+ * Only storage-side evidence counts: a read error, an undecodable or foreign
+ * record, a hole or duplicate in the store's own sequence, a lost newest
+ * record, or (unless ring rotation removed the oldest records, which is
+ * retention, flagged RING_WRAP) a count or content-digest mismatch.
+ * Deliberately NOT counted, because the sensors and readers cause them with a
+ * healthy store: provenance (a reader restarted inside the window), sample-seq
+ * order and gaps, timestamps, and non-OK counts (which include samples that
+ * were accepted but never stored). Those still fail the capture via READBACK. */
+static bool rb_storage_mismatch(const struct oc_capture *c, const struct oc_cap_rb *rb)
+{
+    const struct oc_capture_result *r = &c->res;
+    if (!rb->done)
+        return false;
+    if (rb->rc != 0 || rb->decode_errors != 0 || rb->foreign_records != 0)
+        return true;
+    if (rb->records == 0)
+        return r->records_appended != 0;
+    if (rb->last_store_seq_seen - rb->first_store_seq_seen + 1 != rb->records ||
+        rb->last_store_seq_seen != r->last_store_seq)
+        return true;
+    if (rb->first_store_seq_seen > r->first_store_seq)
+        return false;                                  /* rotated out by retention (RING_WRAP) */
+    if (rb->records != r->records_appended)
+        return true;
+    for (int s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+        const struct oc_capture_src *x = &r->src[s];
+        const struct oc_cap_rb_src *o = &rb->src[s];
+        if (o->samples != x->append_ok || o->digest != (x->append_ok ? x->digest : FNV_INIT))
+            return true;
+    }
+    return false;
+}
+
+static void check_rb_storage(struct oc_capture *c, const struct oc_cap_rb *rb)
+{
+    if (rb_storage_mismatch(c, rb))
+        note_storage_fault(c, rb->rc != 0 ? rb->rc : -EIO);
+}
+
+/* R1 review F2: after a CLEAN close the verification reopen must return exactly
+ * what the live handle returned. Head loss on the live handle can only be
+ * rotation (oc_store_read fails with -EBADMSG on any bad record), but recovery
+ * at reopen may drop a damaged segment, which would otherwise look like
+ * rotation to rb_storage_mismatch. */
+static bool rb_reopen_differs(const struct oc_cap_rb *a, const struct oc_cap_rb *b)
+{
+    if (!a->done || !b->done)
+        return false;
+    if (a->rc != b->rc || a->records != b->records || a->first_store_seq_seen != b->first_store_seq_seen ||
+        a->last_store_seq_seen != b->last_store_seq_seen)
+        return true;
+    for (int s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++)
+        if (a->src[s].samples != b->src[s].samples || a->src[s].digest != b->src[s].digest)
+            return true;
+    return false;
+}
+
 /* ---------- finish ---------- */
 
 static void check_status(struct oc_capture *c)
@@ -513,24 +590,35 @@ int oc_capture_finish(struct oc_capture *c, struct oc_capture_result *out)
         }
         check_status(c);
         run_readback(c, c->st, &r->rb[0], first);
-        if (!c->fail_latched)
+        if (!c->fail_latched) {
             evaluate_rb(c, &r->rb[0]);
+            check_rb_storage(c, &r->rb[0]);
+        }
         r->close_rc = oc_store_close(c->st);
         c->st = nullptr;
         if (r->close_rc != 0 && !c->fail_latched)
             c->flags |= OC_CAPF_CLOSE_FAILED;
+        if (r->close_rc != 0)
+            note_storage_fault(c, r->close_rc);
 
         if (!c->fail_latched && r->close_rc == 0) {
             struct oc_store *st2 = nullptr;
             r->reopen_rc = oc_store_open(&c->scfg, &st2, &r->rec_reopen);
             if (r->reopen_rc != 0) {
                 c->flags |= OC_CAPF_REOPEN_FAILED;
+                note_storage_fault(c, r->reopen_rc);
             } else {
                 r->reopen_done = true;
                 run_readback(c, st2, &r->rb[1], first);
                 evaluate_rb(c, &r->rb[1]);
-                if (oc_store_close(st2) != 0)
+                check_rb_storage(c, &r->rb[1]);
+                if (rb_reopen_differs(&r->rb[0], &r->rb[1]))
+                    note_storage_fault(c, -EIO);
+                const int crc2 = oc_store_close(st2);
+                if (crc2 != 0) {
                     c->flags |= OC_CAPF_CLOSE_FAILED;
+                    note_storage_fault(c, crc2);
+                }
             }
         }
     }
@@ -614,6 +702,7 @@ int oc_capture_new(const struct oc_capture_cfg *cfg, struct oc_capture **out,
     if (rc != 0) {
         c->st = nullptr;
         c->flags |= OC_CAPF_OPEN_FAILED;
+        note_storage_fault(c, rc);          /* R1 follow-up: the requested store failed to open */
         c->state = OC_CAP_ENDED;
         return rc;
     }

@@ -1,0 +1,100 @@
+flags: -std=c23 -Wall -Wextra -Werror -pedantic -O2 -Iinclude -Itests -DOPENCHAIR_BIN="x" -DSPAWN_HELPER="x" -DKILLSEAM_BIN="x" -DFAKE_CHILD_BIN="x" -c -o /dev/null
+sources: src/*.c tests/*.c tools/*.c
+OK   src/crc32.c
+OK   src/main.c
+OK   src/oc_ads1115.c
+OK   src/oc_backoff.c
+OK   src/oc_capture.c
+OK   src/oc_capture_fmt.c
+OK   src/oc_clock.c
+OK   src/oc_ctl_chan.c
+OK   src/oc_ctl_msg.c
+OK   src/oc_distance.c
+OK   src/oc_fallback_log.c
+OK   src/oc_fd_sys.c
+OK   src/oc_hub.c
+OK   src/oc_hub_seq.c
+OK   src/oc_i2c_linux.c
+src/oc_ipc.c: In function ‘wait_fd’:
+src/oc_ipc.c:41:12: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   41 |         if (!expired) {
+      |            ^
+src/oc_ipc.c:35:18: note: ‘now’ was declared here
+   35 |         uint64_t now;
+      |                  ^~~
+In function ‘deadline_after_ms’,
+    inlined from ‘oc_ipc_wait_readable’ at src/oc_ipc.c:542:14:
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   62 |     *deadline = now + (uint64_t)timeout_ms * 1000000ull;
+      |                 ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/oc_ipc.c: In function ‘oc_ipc_wait_readable’:
+src/oc_ipc.c:58:14: note: ‘now’ was declared here
+   58 |     uint64_t now;
+      |              ^~~
+In function ‘deadline_after_ms’,
+    inlined from ‘oc_ipc_client_handshake’ at src/oc_ipc.c:613:10:
+src/oc_ipc.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   62 |     *deadline = now + (uint64_t)timeout_ms * 1000000ull;
+      |                 ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/oc_ipc.c: In function ‘oc_ipc_client_handshake’:
+src/oc_ipc.c:58:14: note: ‘now’ was declared here
+   58 |     uint64_t now;
+      |              ^~~
+cc1: all warnings being treated as errors
+FAIL src/oc_ipc.c
+OK   src/oc_ipc_msg.c
+OK   src/oc_light.c
+OK   src/oc_position.c
+OK   src/oc_reader_backend.c
+OK   src/oc_recovery.c
+OK   src/oc_role.c
+OK   src/oc_role_ctl.c
+OK   src/oc_role_hub.c
+OK   src/oc_role_reader.c
+OK   src/oc_role_supervisor.c
+OK   src/oc_runlog.c
+OK   src/oc_sample.c
+OK   src/oc_sim_source.c
+OK   src/oc_spawn.c
+OK   src/oc_store.c
+OK   src/oc_store_format.c
+OK   src/oc_vl6180x.c
+OK   src/version.c
+OK   tests/ctl_fake_child.c
+OK   tests/spawn_helper.c
+OK   tests/sup_kill_seam.c
+OK   tests/test_backoff.c
+OK   tests/test_capture.c
+OK   tests/test_capture_faults.c
+OK   tests/test_capture_fmt.c
+OK   tests/test_ctl_chan.c
+OK   tests/test_ctl_child.c
+OK   tests/test_ctl_msg.c
+OK   tests/test_distance.c
+OK   tests/test_fallback_log.c
+OK   tests/test_hub.c
+OK   tests/test_hub_seq.c
+OK   tests/test_i2c_linux.c
+OK   tests/test_ipc.c
+OK   tests/test_ipc_msg.c
+OK   tests/test_light.c
+OK   tests/test_multiproc.c
+OK   tests/test_multiproc_capture.c
+OK   tests/test_multiproc_live.c
+OK   tests/test_multiproc_stress.c
+OK   tests/test_position.c
+OK   tests/test_reader_backend.c
+OK   tests/test_recovery.c
+OK   tests/test_role_args.c
+OK   tests/test_sample.c
+OK   tests/test_smoke.c
+OK   tests/test_spawn.c
+OK   tests/test_spawn_faults.c
+OK   tests/test_store.c
+OK   tests/test_store_faults.c
+OK   tests/test_store_kill.c
+OK   tests/test_supervisor.c
+OK   tools/distance_probe.c
+OK   tools/light_probe.c
+compiled=70 failed=1
+exit=1

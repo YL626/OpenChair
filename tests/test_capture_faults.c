@@ -18,6 +18,7 @@
 
 static struct {
     int armed_write, armed_sync;    /* 1 = fail from now on */
+    long sync_countdown;            /* > 0: only the Nth sync call from now fails (R1 close/reopen seam) */
     long write_calls, sync_calls;
     long write_after_fail, sync_after_fail;
     int failed;                     /* a failure was injected */
@@ -46,7 +47,7 @@ static int fi_sync(void)
     fi.sync_calls++;
     if (fi.failed)
         fi.sync_after_fail++;
-    if (fi.armed_sync) {
+    if (fi.armed_sync || (fi.sync_countdown > 0 && --fi.sync_countdown == 0)) {
         fi.failed = 1;
         errno = EIO;
         return 1;
@@ -143,6 +144,7 @@ static void test_tick_failure(void)
     CHECK(not_stored >= 60 && fails == 0);
     check_identity(&res);
     CHECK(res.store_failed && res.store_errno == EIO);
+    CHECK(oc_capture_storage_fault(r.c) == EIO);
     /* no silent retry: not one write or sync call after the failure */
     CHECK(fi.write_after_fail == 0 && fi.sync_after_fail == 0);
     CHECK(fi.write_calls == w && fi.sync_calls == s);
@@ -188,6 +190,7 @@ static void test_append_failure(void)
     CHECK(fi.write_after_fail == 0 && fi.sync_after_fail == 0);
     CHECK(res.status.stream[OC_STREAM_TRACE].durable <= res.records_appended);
     CHECK(res.status.stream[OC_STREAM_TRACE].uncertain > 0 || res.status.state == OC_STORE_FAILED);
+    CHECK(oc_capture_storage_fault(r.c) == EIO);
     oc_capture_free(r.c);
     rig_rmdir(&r);
 }
@@ -214,6 +217,7 @@ static void test_sync_failure_at_finish(void)
     CHECK(res.status.stream[OC_STREAM_TRACE].uncertain > 0);
     CHECK(res.rb[0].done && !res.reopen_done);
     CHECK(fi.sync_after_fail == 0 && fi.write_after_fail == 0);
+    CHECK(oc_capture_storage_fault(r.c) == EIO);
     oc_capture_free(r.c);
 
     /* What survives is decided by recovery on the next open, not by this run:
@@ -230,11 +234,65 @@ static void test_sync_failure_at_finish(void)
     rig_rmdir(&r);
 }
 
+/* ---- R1 (PR #50 review): failures at close and at the verification reopen ----
+ * oc_capture_finish: final sync (fdatasync #1), close seals the trace segment
+ * (footer + fdatasync #2), the verification reopen creates a fresh active
+ * segment (fdatasync #3). The original capture flags and the latched
+ * store_failed / store_errno stay exactly as before; oc_capture_storage_fault
+ * is the separate health summary the hub reports. */
+static void feed_pending(struct rig *r)
+{
+    open_window(r);
+    for (unsigned i = 0; i < 20; i++) {                /* < 32 pending: nothing syncs before finish */
+        r->now += MS;
+        rig_feed(r, i % 2 ? OC_SOURCE_LIGHT : OC_SOURCE_DISTANCE, nullptr);
+    }
+}
+
+static void test_close_failure_is_storage_fault(void)
+{
+    fi_reset();
+    struct rig r;
+    CHECK(rig_init(&r, nullptr) == 0);
+    feed_pending(&r);
+    CHECK(oc_capture_storage_fault(r.c) == 0);         /* open and healthy */
+    fi.sync_countdown = 2;
+    struct oc_capture_result res;
+    CHECK(oc_capture_finish(r.c, &res) == 0);
+    CHECK(fi.failed == 1);
+    CHECK(res.sync_rc == 0 && res.close_rc != 0 && !res.reopen_done);
+    CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_CLOSE_FAILED));
+    CHECK(!(res.flags & OC_CAPF_STORE_FAILED) && !res.store_failed && res.store_errno == 0);   /* unchanged */
+    CHECK(oc_capture_storage_fault(r.c) == EIO);
+    oc_capture_free(r.c);
+    rig_rmdir(&r);
+}
+
+static void test_reopen_failure_is_storage_fault(void)
+{
+    fi_reset();
+    struct rig r;
+    CHECK(rig_init(&r, nullptr) == 0);
+    feed_pending(&r);
+    fi.sync_countdown = 3;
+    struct oc_capture_result res;
+    CHECK(oc_capture_finish(r.c, &res) == 0);
+    CHECK(fi.failed == 1);
+    CHECK(res.sync_rc == 0 && res.close_rc == 0 && res.reopen_rc != 0 && !res.reopen_done);
+    CHECK(res.verdict == OC_CAP_FAIL && (res.flags & OC_CAPF_REOPEN_FAILED));
+    CHECK(!(res.flags & OC_CAPF_STORE_FAILED) && !res.store_failed && res.store_errno == 0);   /* unchanged */
+    CHECK(oc_capture_storage_fault(r.c) == EIO);
+    oc_capture_free(r.c);
+    rig_rmdir(&r);
+}
+
 int main(void)
 {
     RUN(test_tick_failure);
     RUN(test_append_failure);
     RUN(test_sync_failure_at_finish);
+    RUN(test_close_failure_is_storage_fault);
+    RUN(test_reopen_failure_is_storage_fault);
     if (g_failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;

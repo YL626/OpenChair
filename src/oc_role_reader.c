@@ -11,6 +11,7 @@
 #include "oc_backoff.h"
 #include "oc_clock.h"
 #include "oc_ipc.h"
+#include "oc_role_ctl.h"
 #include "oc_runlog.h"
 #include "oc_sample.h"
 #include "oc_reader_backend.h"
@@ -44,7 +45,27 @@ struct reader {
     bool fatal;                     /* a critical report failed, or a permanent reject */
     int exit_code;
     struct counters c;
+    /* S4 supervised mode (oc_role_ctl.h) */
+    struct oc_role_ctl ctl;
+    bool last_ok;                   /* latest sample status was OK (true before the first) */
+    uint64_t fail_run;              /* consecutive non-OK samples */
 };
+
+static void ctl_counters(const struct reader *r, uint64_t c5[5])
+{
+    c5[0] = r->c.attempted;
+    c5[1] = r->c.sent;
+    c5[2] = r->c.unsent_disc + r->c.bp_drop + r->c.send_fail;
+    c5[3] = r->c.non_ok;
+    c5[4] = r->c.overruns;
+}
+
+static uint8_t ctl_state(const struct reader *r)
+{
+    if (!r->ready_sent)
+        return OC_CTL_STATE_STARTING;            /* never connected to the hub yet */
+    return r->conn.open && r->last_ok ? OC_CTL_STATE_READY : OC_CTL_STATE_DEGRADED;
+}
 
 static const char *const REJECT_NAMES[] = {"NONE", "MALFORMED", "BAD_SOURCE", "BAD_ORIGIN",
                                            "SESSION_MISMATCH", "PEER_CRED",
@@ -156,6 +177,7 @@ static void try_connect(struct reader *r)
         emit_event(r, "connected", nullptr);
         if (!r->ready_sent) {
             r->ready_sent = true;
+            (void)oc_role_ctl_event(&r->ctl, now, OC_CTL_EV_READY, 0, 0, 0);
             int lrc = oc_runlog_critical(&r->log, OC_READER_CRITICAL_MS,
                                          "READY role=%s origin=%s pid=%d inst=%u "
                                          "session=%llx%s%s",
@@ -175,6 +197,8 @@ static void try_connect(struct reader *r)
                              ? REJECT_NAMES[rej.reason] : "?";
         snprintf(extra, sizeof extra, "reject=%s", nm);
         emit_event(r, "rejected", extra);
+        if (rej.reason >= OC_REJECT_MALFORMED && rej.reason <= OC_REJECT_NOT_READY)
+            (void)oc_role_ctl_event(&r->ctl, now, OC_CTL_EV_HELLO_REJECTED, 0, rej.reason, 0);
         if (permanent_reject(rej.reason)) {
             fprintf(stderr, "openchair: reader %s: HELLO rejected permanently (%s)\n", r->name, nm);
             r->fatal = true;
@@ -221,6 +245,18 @@ static void do_tick(struct reader *r, uint64_t now)
     r->c.attempted++;
     if (s.status != OC_ST_OK)
         r->c.non_ok++;
+    /* Sensor transitions for the supervisor (reader-side corroboration). */
+    if (s.status != OC_ST_OK) {
+        r->fail_run++;
+        if (r->last_ok)
+            (void)oc_role_ctl_event(&r->ctl, s.t_mono_ns, OC_CTL_EV_SENSOR_FAIL, 0, s.status, 1);
+        r->last_ok = false;
+    } else {
+        if (!r->last_ok && r->fail_run > 0)
+            (void)oc_role_ctl_event(&r->ctl, s.t_mono_ns, OC_CTL_EV_SENSOR_OK, 0, r->fail_run, 0);
+        r->fail_run = 0;
+        r->last_ok = true;
+    }
 
     if (!r->conn.open) {
         r->c.unsent_disc++;
@@ -320,7 +356,14 @@ static void run_loop(struct reader *r)
             r->next_stat_ns = now + (uint64_t)r->o->stat_ms * MS_NS;
         }
 
+        if (r->ctl.enabled) {
+            uint64_t c5[5];
+            ctl_counters(r, c5);
+            oc_role_ctl_tick(&r->ctl, now, ctl_state(r), c5);
+        }
         uint64_t dl = r->next_tick_ns;
+        if (oc_role_ctl_next_ns(&r->ctl) < dl)
+            dl = oc_role_ctl_next_ns(&r->ctl);
         if (!r->conn.open && r->next_connect_ns < dl)
             dl = r->next_connect_ns;
         if (r->o->stat_ms != 0 && r->next_stat_ns < dl)
@@ -328,9 +371,11 @@ static void run_loop(struct reader *r)
         if (r->end_ns != 0 && r->end_ns < dl)
             dl = r->end_ns;
 
-        struct pollfd pf[2];
+        struct pollfd pf[3];
         nfds_t n = 0;
         pf[n++] = (struct pollfd){.fd = r->sfd, .events = POLLIN};
+        /* Slot 1 is always the control channel (-1 = ignored by poll). */
+        pf[n++] = (struct pollfd){.fd = oc_role_ctl_fd(&r->ctl), .events = POLLIN};
         if (r->conn.open)
             pf[n++] = (struct pollfd){.fd = r->conn.fd, .events = POLLIN};
         int prc = poll(pf, n, timeout_until(now, dl));
@@ -349,7 +394,18 @@ static void run_loop(struct reader *r)
             break;
         if (pf[0].revents != 0)
             handle_signals(r, now);
-        if (!r->stop && n == 2 && pf[1].revents != 0 && r->conn.open)
+        if (!r->stop && pf[1].fd >= 0 && pf[1].revents != 0) {
+            enum oc_role_ctl_stop cs = oc_role_ctl_service(&r->ctl, nullptr, nullptr);
+            if (cs != OC_ROLE_CTL_RUN) {
+                emit_event(r, "control_stop", oc_role_ctl_stop_name(cs));
+                r->stop = true;
+                if (cs == OC_ROLE_CTL_STOP_FATAL) {
+                    r->fatal = true;
+                    r->exit_code = OC_ROLE_EXIT_RUNTIME;
+                }
+            }
+        }
+        if (!r->stop && n == 3 && pf[2].revents != 0 && r->conn.open)
             service_conn(r, now);
     }
 }
@@ -383,6 +439,14 @@ static int finish(struct reader *r)
         if (r->exit_code == OC_ROLE_EXIT_OK)
             r->exit_code = OC_ROLE_EXIT_RUNTIME;
     }
+    if (r->ctl.enabled) {
+        uint64_t c5[5], t = now_or_zero(r);
+        ctl_counters(r, c5);
+        oc_role_ctl_heartbeat_now(&r->ctl, t, OC_CTL_STATE_STOPPING, c5);
+        if (r->exit_code != OC_ROLE_EXIT_OK)
+            (void)oc_role_ctl_event(&r->ctl, t, OC_CTL_EV_FATAL, 0, (uint64_t)r->exit_code, 0);
+    }
+    oc_role_ctl_close(&r->ctl);
     if (r->sfd >= 0)
         close(r->sfd);
     oc_reader_backend_close(r->be);           /* idempotent; releases the I2C descriptor */
@@ -393,7 +457,8 @@ static int finish(struct reader *r)
 static int reader_run(const struct oc_role_opts *o, struct oc_reader_backend *injected)
 {
     struct oc_reader_backend own = {.i2c = {.fd = -1}};
-    struct reader r = {.o = o, .sfd = -1, .be = injected != nullptr ? injected : &own};
+    struct reader r = {.o = o, .sfd = -1, .be = injected != nullptr ? injected : &own, .last_ok = true};
+    oc_role_ctl_init(&r.ctl);
     r.name = o->role == OC_ROLE_LIGHT ? "light" : "distance";
     r.source = o->role == OC_ROLE_LIGHT ? OC_SOURCE_LIGHT : OC_SOURCE_DISTANCE;
     r.period_ns = (uint64_t)o->period_ms * MS_NS;
@@ -424,6 +489,14 @@ static int reader_run(const struct oc_role_opts *o, struct oc_reader_backend *in
         close(r.sfd);
         return OC_ROLE_EXIT_RUNTIME;
     }
+    rc = oc_role_ctl_open(&r.ctl, o, now);
+    if (rc != 0) {
+        fprintf(stderr, "openchair: reader %s: --supervised but fd 3 is not a control socket (%d)\n",
+                r.name, rc);
+        close(r.sfd);
+        oc_runlog_restore(&r.log);
+        return OC_ROLE_EXIT_CONFIG;
+    }
     /* Opened once; a bad input configuration (e.g. no such I2C device) is a configuration error
      * and the process never connects or sends anything. Closed by finish(). */
     rc = injected != nullptr ? 0 : oc_reader_backend_open(r.be, o, &r.clk);
@@ -432,6 +505,9 @@ static int reader_run(const struct oc_role_opts *o, struct oc_reader_backend *in
                 o->input == OC_INPUT_LIVE ? "LIVE" : "SIMULATED",
                 o->input == OC_INPUT_LIVE ? " " : "", o->input == OC_INPUT_LIVE ? o->i2c_dev : "",
                 strerror(-rc));
+        (void)oc_role_ctl_event(&r.ctl, now, OC_CTL_EV_FATAL, 0, OC_ROLE_EXIT_CONFIG,
+                                -rc > 0 && -rc <= (int)OC_CTL_MAX_ERRNO ? (uint64_t)-rc : 0);
+        oc_role_ctl_close(&r.ctl);
         close(r.sfd);
         oc_runlog_restore(&r.log);
         return OC_ROLE_EXIT_CONFIG;

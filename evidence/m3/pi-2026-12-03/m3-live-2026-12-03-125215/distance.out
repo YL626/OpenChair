@@ -1,0 +1,24 @@
+EVENT role=distance origin=LIVE inst=1 ev=connected
+READY role=distance origin=LIVE pid=2498 inst=1 session=a08bb5d28e2dbca0 i2c_dev=/dev/i2c-1
+STAT role=distance origin=LIVE inst=1 up=1 attempted=3 sent=3 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=3 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=7 sent=7 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=0 next_seq=7 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=10 sent=10 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=1 next_seq=10 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=14 sent=14 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=2 next_seq=14 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=18 sent=18 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=2 next_seq=18 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=21 sent=21 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=2 next_seq=21 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=25 sent=25 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=2 next_seq=25 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=29 sent=29 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=3 next_seq=29 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=32 sent=32 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=3 next_seq=32 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=36 sent=36 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=3 next_seq=36 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=40 sent=40 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=4 next_seq=40 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=43 sent=43 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=43 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=47 sent=47 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=47 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=51 sent=51 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=51 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=54 sent=54 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=54 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=58 sent=58 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=58 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=62 sent=62 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=5 next_seq=62 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=65 sent=65 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=6 next_seq=65 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=69 sent=69 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=7 next_seq=69 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=73 sent=73 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=8 next_seq=73 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=76 sent=76 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=8 next_seq=76 log_dropped=0
+STAT role=distance origin=LIVE inst=1 up=1 attempted=80 sent=80 unsent_disc=0 bp_drop=0 send_fail=0 overruns=0 connect_attempts=1 connects=1 disconnects=0 rejects=0 non_ok=8 next_seq=80 log_dropped=0

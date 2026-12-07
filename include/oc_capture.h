@@ -252,6 +252,31 @@ struct oc_store *oc_capture_store(const struct oc_capture *c);
  * store; the capture object itself is freed by oc_capture_free. */
 int oc_capture_finish(struct oc_capture *c, struct oc_capture_result *res);
 const struct oc_capture_result *oc_capture_result(const struct oc_capture *c);
+
+/* Storage health of this capture's store (PR #50 review R1): 0 if no storage
+ * failure has been seen, otherwise a positive errno (EIO when none is known).
+ * A storage failure is any of:
+ *   - OC_CAPF_STORE_FAILED (append / tick / sync failure, or the store's state
+ *     FAILED at finish); returns res.store_errno;
+ *   - OC_CAPF_OPEN_FAILED: the requested store could not be opened (from
+ *     oc_capture_new; returns oc_store_open's errno);
+ *   - from oc_capture_finish: the close failed (OC_CAPF_CLOSE_FAILED, also the
+ *     close after the verification read-back), the verification reopen failed
+ *     (OC_CAPF_REOPEN_FAILED), or a read-back found a STORAGE-side integrity
+ *     mismatch (read error, undecodable or foreign record, hole or duplicate
+ *     in the store sequence, lost newest record, count or content-digest
+ *     mismatch; see rb_storage_mismatch in oc_capture.c).
+ * NOT storage failures, although they fail the capture: sensor or reader
+ * causes (SOURCE_LOST / MISSING / STALLED, INSTANCE_CHANGED, TS_BACKWARDS,
+ * ORIGIN_MISMATCH, ARM_TIMEOUT, INTERRUPTED, and the READBACK provenance,
+ * order and non-OK differences they produce) and ring rotation (RING_WRAP).
+ * The result flags, store_failed and
+ * store_errno are not changed by this classification. A latched failure stays
+ * reported after finish; a clean finish leaves 0. This is a HEALTH
+ * indication, not a durability claim: durability is reported per record by
+ * the result's durable / uncertain counts. */
+int oc_capture_storage_fault(const struct oc_capture *c);
+
 void oc_capture_free(struct oc_capture *c);   /* finishes first if needed; NULL is a no-op */
 
 /* Writes the flag names, comma separated ("-" for none), truncating safely. */
