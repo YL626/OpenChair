@@ -1,0 +1,3 @@
+# Stage 2A A7 header edits are comment-only: gcc -fpreprocessed -dD -E (comments stripped) of HEAD vs working tree
+include/oc_sample.h: token stream IDENTICAL to HEAD
+include/oc_pulse.h: token stream IDENTICAL to HEAD

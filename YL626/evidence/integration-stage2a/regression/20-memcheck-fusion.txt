@@ -1,0 +1,36 @@
+# 2026-12-06T20:09:10-07:00 HEAD=9f3ba69 (+ uncommitted Stage 2A changes)
+$ make memcheck-fusion
+valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./build/plain/test_fusion
+== test_cfg
+== test_input_validation
+== test_accept_distance_ahead
+== test_accept_distance_after
+== test_anchor_after_request
+== test_no_retroactive_optical
+== test_arming_requires_optical
+== test_position_rejections
+== test_slow_drift
+== test_distance_discontinuity
+== test_coverage_spacing_boundary
+== test_out_of_domain
+== test_out_of_domain_restart_paths
+== test_future_timestamps
+== test_stale_backlog
+== test_distance_silence
+== test_optical_silence
+== test_late_bad_sample_in_closing
+== test_source_events
+== test_identity_during_arming
+== test_identity_during_capture
+== test_provenance
+== test_optical_rejection_passthrough
+== test_closing_faults
+== test_closing_bounded
+== test_readiness_bits
+== test_cancel_and_begin
+== test_frozen_result_live_status
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_fusion) = 2112
+test_fusion: all passed [SYNTHETIC]
+exit=0 elapsed_s=1

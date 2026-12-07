@@ -1,0 +1,4 @@
+# strict -O2 compile of Stage 2A-changed sources with the Makefile's WARNFLAGS:  -std=c23 -Wall -Wextra -Werror -pedantic
+src/oc_fusion.c: ok
+src/oc_role_hub.c: ok
+src/oc_role_supervisor.c: ok
