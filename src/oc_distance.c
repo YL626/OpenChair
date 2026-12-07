@@ -113,3 +113,70 @@ int oc_distance_get_stats(const struct oc_distance *dist, struct oc_distance_sta
     *out = dist->stats;
     return 0;
 }
+
+/* Range error codes produced by the scene, not by a chip fault: the device
+ * ranged correctly and found nothing usable (docs/vl6180x.md, range error
+ * codes). Everything else that is nonzero (1-5 system errors, 9 and 10 unused
+ * in the datasheet) is a fault. */
+static bool range_error_is_scene(uint8_t code)
+{
+    switch (code) {
+    case OC_VL6180X_ERR_ECE_FAIL:
+    case OC_VL6180X_ERR_NO_CONVERGE:
+    case OC_VL6180X_ERR_RANGE_IGNORE:
+    case OC_VL6180X_ERR_SNR:
+    case OC_VL6180X_ERR_RAW_UFLOW:
+    case OC_VL6180X_ERR_RAW_OFLOW:
+    case OC_VL6180X_ERR_RANGE_UFLOW:
+    case OC_VL6180X_ERR_RANGE_OFLOW:
+        return true;
+    default:
+        return false;
+    }
+}
+
+int oc_distance_health(const struct oc_sample *s, uint8_t *out)
+{
+    if (s == nullptr || out == nullptr || oc_sample_validate(s) != 0 ||
+        s->source != OC_SOURCE_DISTANCE || s->aux > 0xFFu)
+        return -EINVAL;
+    const uint8_t code = oc_vl6180x_range_error((uint8_t)s->aux);
+    uint8_t health;
+    switch (s->status) {
+    case OC_ST_OK:
+        if (code != OC_VL6180X_ERR_NONE)
+            return -EINVAL;   /* the adapter sends OK only for a valid range */
+        health = OC_DIST_HEALTH_MEASURED;
+        break;
+    case OC_ST_RANGE_ERR:
+        if (code == OC_VL6180X_ERR_NONE)
+            return -EINVAL;   /* the adapter sends RANGE_ERR only with a code */
+        health = range_error_is_scene(code) ? OC_DIST_HEALTH_NO_RANGE : OC_DIST_HEALTH_FAULT;
+        break;
+    case OC_ST_NACK:
+    case OC_ST_TIMEOUT:
+    case OC_ST_IO_ERR:
+        if (s->aux != 0)
+            return -EINVAL;   /* a failed attempt has no range-status byte */
+        health = OC_DIST_HEALTH_FAULT;
+        break;
+    default:
+        return -EINVAL;       /* SATURATED, STALE: not distance statuses */
+    }
+    *out = health;
+    return 0;
+}
+
+const char *oc_distance_health_name(uint8_t health)
+{
+    switch (health) {
+    case OC_DIST_HEALTH_MEASURED:
+        return "MEASURED";
+    case OC_DIST_HEALTH_NO_RANGE:
+        return "NO_RANGE";
+    case OC_DIST_HEALTH_FAULT:
+        return "FAULT";
+    default:
+        return "?";
+    }
+}

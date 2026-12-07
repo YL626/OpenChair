@@ -41,10 +41,14 @@
  *                 NACK / TIMEOUT / IO_ERR / any status other than OK/RANGE_ERR
  *   FAULT         the newest input was rejected by oc_position_push
  *                 (input_rejected; origin NONE, since the input is untrusted),
- *                 or the newest sample is RANGE_ERR with a system error code
- *                 (1-5)
- *   NO_TARGET     the newest is RANGE_ERR with any other code (nothing usable
- *                 in front of the sensor: too far, too close, weak signal)
+ *                 or the newest sample is RANGE_ERR and oc_distance_health
+ *                 calls it FAULT or rejects it: a system error code (1-5), a
+ *                 code unused in the datasheet (9, 10; NO_TARGET before
+ *                 2026-12-06), code 0, or an aux wider than a byte
+ *   NO_TARGET     the newest is RANGE_ERR and oc_distance_health calls it
+ *                 NO_RANGE (codes 6-8, 11-15: nothing usable in front of the
+ *                 sensor, too far, too close, weak signal). One shared rule,
+ *                 so position and hardware health never disagree
  *   SETTLING      fewer than window_n OK samples since the window was emptied
  *   OUT_OF_RANGE  median outside [min_mm, max_mm]
  *   MOVING        max - min over the window exceeds max_spread_mm
