@@ -882,6 +882,179 @@ static void test_distance_stats_count_outcomes(void)
     CHECK(oc_distance_get_stats(&r.dist, nullptr) == -EINVAL);
 }
 
+/* ---- hardware health (oc_distance_health) ---- */
+
+#define HEALTH_SENTINEL 0xEEu
+
+static struct oc_sample health_sample(uint8_t status, uint32_t aux)
+{
+    return (struct oc_sample){.t_mono_ns = 1, .seq = 0, .source = OC_SOURCE_DISTANCE,
+                              .origin = OC_ORIGIN_LIVE, .status = status,
+                              .value = status == OC_ST_OK ? 87 : 0, .aux = aux};
+}
+
+/* Health of (status, aux), or HEALTH_SENTINEL when the call is rejected; a
+ * rejected call must also leave *out untouched and return exactly -EINVAL. */
+static uint8_t health_of(uint8_t status, uint32_t aux)
+{
+    const struct oc_sample s = health_sample(status, aux);
+    uint8_t h = HEALTH_SENTINEL;
+    const int rc = oc_distance_health(&s, &h);
+    CHECK(rc == 0 || rc == -EINVAL);
+    if (rc != 0)
+        CHECK(h == HEALTH_SENTINEL);
+    return rc == 0 ? h : HEALTH_SENTINEL;
+}
+
+/* Every range error code, as the adapter reports it (code in bits 7:4 and the
+ * ready bit set): scene codes are NO_RANGE, chip and unused codes are FAULT,
+ * and code 0 is not a RANGE_ERR the adapter can produce. */
+static void test_health_range_error_codes(void)
+{
+    static const uint8_t want[16] = {
+        [0] = HEALTH_SENTINEL,
+        [1] = OC_DIST_HEALTH_FAULT, [2] = OC_DIST_HEALTH_FAULT, [3] = OC_DIST_HEALTH_FAULT,
+        [4] = OC_DIST_HEALTH_FAULT, [5] = OC_DIST_HEALTH_FAULT,
+        [6] = OC_DIST_HEALTH_NO_RANGE,    /* ECE_FAIL */
+        [7] = OC_DIST_HEALTH_NO_RANGE,    /* NO_CONVERGE: what the Pi reported with no target */
+        [8] = OC_DIST_HEALTH_NO_RANGE,    /* RANGE_IGNORE */
+        [9] = OC_DIST_HEALTH_FAULT,       /* unused in the datasheet */
+        [10] = OC_DIST_HEALTH_FAULT,      /* unused in the datasheet */
+        [11] = OC_DIST_HEALTH_NO_RANGE,   /* SNR */
+        [12] = OC_DIST_HEALTH_NO_RANGE, [13] = OC_DIST_HEALTH_NO_RANGE,   /* RAW_UFLOW/OFLOW */
+        [14] = OC_DIST_HEALTH_NO_RANGE, [15] = OC_DIST_HEALTH_NO_RANGE,   /* RANGE_UFLOW/OFLOW */
+    };
+    for (uint32_t code = 0; code < 16; code++) {
+        const uint8_t got = health_of(OC_ST_RANGE_ERR, code << 4 | 0x01u);
+        if (got != want[code])
+            fprintf(stderr, "  code %u: got %u want %u\n", code, got, want[code]);
+        CHECK(got == want[code]);
+        /* The scene/fault split must agree with the driver's own system-error test. */
+        if (code != 0)
+            CHECK(oc_vl6180x_range_error_is_system((uint8_t)code) ==
+                  (code >= 1 && code <= 5));
+    }
+}
+
+static void test_health_statuses(void)
+{
+    CHECK(health_of(OC_ST_OK, 0x01) == OC_DIST_HEALTH_MEASURED);   /* what the adapter sends */
+    CHECK(health_of(OC_ST_OK, 0x00) == OC_DIST_HEALTH_MEASURED);   /* simulation sends aux 0 */
+    CHECK(health_of(OC_ST_NACK, 0) == OC_DIST_HEALTH_FAULT);
+    CHECK(health_of(OC_ST_TIMEOUT, 0) == OC_DIST_HEALTH_FAULT);
+    CHECK(health_of(OC_ST_IO_ERR, 0) == OC_DIST_HEALTH_FAULT);
+}
+
+/* Bits 3:0 of the range-status byte (ready flags) never change the answer. */
+static void test_health_ignores_low_bits(void)
+{
+    for (uint32_t lo = 0; lo < 16; lo++) {
+        CHECK(health_of(OC_ST_OK, lo) == OC_DIST_HEALTH_MEASURED);
+        CHECK(health_of(OC_ST_RANGE_ERR, 7u << 4 | lo) == OC_DIST_HEALTH_NO_RANGE);
+        CHECK(health_of(OC_ST_RANGE_ERR, 4u << 4 | lo) == OC_DIST_HEALTH_FAULT);
+    }
+}
+
+/* Anything the adapter cannot produce is rejected, never classified. */
+static void test_health_rejects_invalid(void)
+{
+    struct oc_sample s = health_sample(OC_ST_OK, 0x01);
+    uint8_t h = HEALTH_SENTINEL;
+    CHECK(oc_distance_health(nullptr, &h) == -EINVAL && h == HEALTH_SENTINEL);
+    CHECK(oc_distance_health(&s, nullptr) == -EINVAL);
+
+    s.source = OC_SOURCE_LIGHT;
+    CHECK(oc_distance_health(&s, &h) == -EINVAL && h == HEALTH_SENTINEL);
+    s = health_sample(OC_ST_OK, 0x01);
+    s.origin = 0;   /* not a legal sample origin */
+    CHECK(oc_distance_health(&s, &h) == -EINVAL && h == HEALTH_SENTINEL);
+    s = health_sample(OC_ST_RANGE_ERR, 7u << 4 | 1u);
+    s.value = 5;    /* non-OK with a value: illegal sample */
+    CHECK(oc_distance_health(&s, &h) == -EINVAL && h == HEALTH_SENTINEL);
+
+    CHECK(health_of(OC_ST_SATURATED, 0) == HEALTH_SENTINEL);   /* light-only status */
+    CHECK(health_of(OC_ST_STALE, 0) == HEALTH_SENTINEL);
+    CHECK(health_of(0, 0) == HEALTH_SENTINEL);
+    CHECK(health_of(99, 0) == HEALTH_SENTINEL);
+    CHECK(health_of(OC_ST_OK, 7u << 4 | 1u) == HEALTH_SENTINEL);         /* OK with an error code */
+    CHECK(health_of(OC_ST_RANGE_ERR, 0x01) == HEALTH_SENTINEL);         /* RANGE_ERR, code 0 */
+    CHECK(health_of(OC_ST_RANGE_ERR, 0x171) == HEALTH_SENTINEL);        /* aux wider than a byte */
+    CHECK(health_of(OC_ST_OK, 0xFFFFFFFFu) == HEALTH_SENTINEL);
+    CHECK(health_of(OC_ST_NACK, 7u << 4 | 1u) == HEALTH_SENTINEL);      /* bus failure carries aux 0 */
+    CHECK(health_of(OC_ST_TIMEOUT, 1) == HEALTH_SENTINEL);
+    CHECK(health_of(OC_ST_IO_ERR, 0x40) == HEALTH_SENTINEL);
+}
+
+static void test_health_names(void)
+{
+    CHECK(strcmp(oc_distance_health_name(OC_DIST_HEALTH_MEASURED), "MEASURED") == 0);
+    CHECK(strcmp(oc_distance_health_name(OC_DIST_HEALTH_NO_RANGE), "NO_RANGE") == 0);
+    CHECK(strcmp(oc_distance_health_name(OC_DIST_HEALTH_FAULT), "FAULT") == 0);
+    CHECK(strcmp(oc_distance_health_name(0), "?") == 0);
+    CHECK(strcmp(oc_distance_health_name(4), "?") == 0);
+    CHECK(strcmp(oc_distance_health_name(255), "?") == 0);
+}
+
+/* Classifies the adapter's own sample, and the same sample after a trip over
+ * the wire (the hub and supervisor will classify decoded samples). */
+static uint8_t health_after_wire(const struct oc_sample *s)
+{
+    uint8_t a = HEALTH_SENTINEL, b = HEALTH_SENTINEL;
+    CHECK(oc_distance_health(s, &a) == 0);
+    uint8_t buf[OC_MSG_SAMPLE_SIZE];
+    size_t n = 0;
+    struct oc_sample back;
+    CHECK(oc_msg_sample_encode(s, buf, sizeof buf, &n) == 0);
+    CHECK(oc_msg_sample_decode(buf, n, &back) == 0);
+    CHECK(oc_distance_health(&back, &b) == 0);
+    CHECK(a == b);
+    return a;
+}
+
+/* End to end through the adapter and the simulated device: a working sensor
+ * with nothing in front of it is NO_RANGE, never FAULT; bus failures, chip
+ * faults and a wrong device are FAULT; recovery is MEASURED again. */
+static void test_health_end_to_end(void)
+{
+    struct drig r;
+    drig_init(&r);
+    fv_push(&r.f, 87, 0);
+    fv_push(&r.f, 255, 7);    /* NO_CONVERGE, as the Pi reported with no target */
+    fv_push(&r.f, 255, 15);   /* RANGE_OFLOW */
+    fv_push(&r.f, 0, 4);      /* chip system error */
+    fv_push(&r.f, 255, 9);    /* unused code */
+    fv_push(&r.f, 41, 0);
+    struct oc_sample s;
+    static const uint8_t want[] = {OC_DIST_HEALTH_MEASURED, OC_DIST_HEALTH_NO_RANGE,
+                                   OC_DIST_HEALTH_NO_RANGE, OC_DIST_HEALTH_FAULT,
+                                   OC_DIST_HEALTH_FAULT, OC_DIST_HEALTH_MEASURED};
+    for (size_t i = 0; i < sizeof want; i++) {
+        CHECK(oc_distance_sample(&r.dist, &s, nullptr) == 0);
+        CHECK(health_after_wire(&s) == want[i]);
+    }
+
+    r.f.unplugged = true;     /* NACK */
+    CHECK(oc_distance_sample(&r.dist, &s, nullptr) == 0);
+    CHECK(s.status == OC_ST_NACK && health_after_wire(&s) == OC_DIST_HEALTH_FAULT);
+    r.f.unplugged = false;
+    fv_push(&r.f, 50, 0);
+    CHECK(oc_distance_sample(&r.dist, &s, nullptr) == 0);   /* re-setup, then OK */
+    CHECK(s.status == OC_ST_OK && health_after_wire(&s) == OC_DIST_HEALTH_MEASURED);
+
+    struct drig t;
+    drig_init(&t);
+    t.f.stuck = true;         /* TIMEOUT */
+    fv_push(&t.f, 50, 0);
+    CHECK(oc_distance_sample(&t.dist, &s, nullptr) == 0);
+    CHECK(s.status == OC_ST_TIMEOUT && health_after_wire(&s) == OC_DIST_HEALTH_FAULT);
+
+    struct drig w;
+    drig_init(&w);
+    w.f.regs[0x0000] = 0xAA;  /* wrong model ID: IO_ERR (-EPROTO) */
+    CHECK(oc_distance_sample(&w.dist, &s, nullptr) == 0);
+    CHECK(s.status == OC_ST_IO_ERR && health_after_wire(&s) == OC_DIST_HEALTH_FAULT);
+}
+
 int main(void)
 {
     RUN(test_init_validates_before_hardware);
@@ -923,6 +1096,12 @@ int main(void)
     RUN(test_distance_fresh_check_precedes_range);
     RUN(test_distance_system_error_forces_setup);
     RUN(test_distance_stats_count_outcomes);
+    RUN(test_health_range_error_codes);
+    RUN(test_health_statuses);
+    RUN(test_health_ignores_low_bits);
+    RUN(test_health_rejects_invalid);
+    RUN(test_health_names);
+    RUN(test_health_end_to_end);
 
     if (failures != 0) {
         fprintf(stderr, "test_distance: %d check(s) failed\n", failures);

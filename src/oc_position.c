@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stdint.h>
 
+#include "oc_distance.h"  /* oc_distance_health: the shared range-error rule */
 #include "oc_store.h"     /* enum oc_origin */
 #include "oc_vl6180x.h"   /* range error helpers */
 
@@ -132,6 +133,19 @@ static void window_stats(const struct oc_position *p, struct oc_position_verdict
     v->origin = origin;
 }
 
+/* Verdict for a newest RANGE_ERR sample. Shares oc_distance_health's rule, so
+ * the two never disagree: a scene error is NO_TARGET; a chip fault, an unused
+ * code (9, 10) or a range status the adapter cannot produce is FAULT. */
+static uint8_t range_error_state(const struct oc_position *p)
+{
+    const struct oc_sample s = {.source = OC_SOURCE_DISTANCE, .origin = p->last_origin,
+                                .status = OC_ST_RANGE_ERR, .value = 0, .aux = p->last_aux};
+    uint8_t health = 0;
+    if (oc_distance_health(&s, &health) == 0 && health == OC_DIST_HEALTH_NO_RANGE)
+        return OC_POS_NO_TARGET;
+    return OC_POS_FAULT;
+}
+
 int oc_position_eval(const struct oc_position *p, uint64_t now_ns,
                      struct oc_position_verdict *out)
 {
@@ -158,8 +172,7 @@ int oc_position_eval(const struct oc_position *p, uint64_t now_ns,
     if (v.age_ns > p->cfg.max_age_ns) {
         v.state = OC_POS_UNAVAILABLE;
     } else if (p->last_status == OC_ST_RANGE_ERR) {
-        v.state = oc_vl6180x_range_error_is_system(v.range_error) ? OC_POS_FAULT
-                                                                  : OC_POS_NO_TARGET;
+        v.state = range_error_state(p);
     } else if (p->last_status != OC_ST_OK) {
         v.state = OC_POS_UNAVAILABLE;
     } else {

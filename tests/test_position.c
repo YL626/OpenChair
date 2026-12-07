@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "oc_distance.h"
 #include "oc_position.h"
 #include "oc_sample.h"
 #include "oc_store.h"
@@ -315,6 +316,43 @@ static void test_range_errors(void)
     CHECK(f.p.discontinuities == 0);   /* non-OK samples are not discontinuities */
 }
 
+/* oc_position and oc_distance_health share one rule for range errors: a
+ * scene code is NO_TARGET, and a chip fault, an unused code (9, 10) or a
+ * range status the adapter cannot produce is FAULT. Checked for every code
+ * and for an aux wider than a byte. */
+static void test_range_errors_follow_distance_health(void)
+{
+    for (uint32_t code = 0; code < 16; code++) {
+        const uint32_t aux = code << 4 | 1u;
+        struct feed f;
+        feed_init(&f, &cfg4);
+        for (int i = 0; i < 4; i++)
+            ok(&f, 50);
+        bad(&f, OC_ST_RANGE_ERR, aux);
+        const struct oc_position_verdict v = now(&f);
+
+        const struct oc_sample s = mk(0, 1, OC_ST_RANGE_ERR, 0, aux);
+        uint8_t h = 0;
+        const int rc = oc_distance_health(&s, &h);
+        const uint8_t want = rc == 0 && h == OC_DIST_HEALTH_NO_RANGE ? OC_POS_NO_TARGET
+                                                                     : OC_POS_FAULT;
+        if (v.state != want)
+            fprintf(stderr, "  code %u: state %u want %u\n", code, v.state, want);
+        CHECK(v.state == want);
+        CHECK(!v.input_rejected && v.n == 0 && v.range_error == code);
+    }
+    struct feed f;
+    feed_init(&f, &cfg4);
+    bad(&f, OC_ST_RANGE_ERR, 9u << 4 | 1u);   /* was NO_TARGET before 2026-12-06 */
+    CHECK(now(&f).state == OC_POS_FAULT);
+    bad(&f, OC_ST_RANGE_ERR, 10u << 4 | 1u);
+    CHECK(now(&f).state == OC_POS_FAULT);
+    bad(&f, OC_ST_RANGE_ERR, 7u << 4 | 1u);   /* NO_CONVERGE: the Pi's no-target code */
+    CHECK(now(&f).state == OC_POS_NO_TARGET);
+    bad(&f, OC_ST_RANGE_ERR, 0x171);          /* aux wider than a byte */
+    CHECK(now(&f).state == OC_POS_FAULT);
+}
+
 /* Bus-level failures say nothing about placement: UNAVAILABLE. */
 static void test_bus_failures_unavailable(void)
 {
@@ -460,6 +498,7 @@ int main(void)
     RUN(test_out_of_range);
     RUN(test_median);
     RUN(test_range_errors);
+    RUN(test_range_errors_follow_distance_health);
     RUN(test_bus_failures_unavailable);
     RUN(test_freshness);
     RUN(test_discontinuities_reset_window);
