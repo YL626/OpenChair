@@ -1,0 +1,16 @@
+# 2026-12-06T20:40:19-07:00 on aaf7fec + working tree (kacperm37-distance-health)
+# commands as in README.md; raw, unedited output
+evidence/m3/pi-2026-12-03/02-readback.csv: n=50 MEASURED=50 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03-100mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03-150mm.csv: n=100 MEASURED=100 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03-30mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03-60mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03r-100mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03r-150mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03r-30mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/03r-60mm.csv: n=200 MEASURED=200 NO_RANGE=0 FAULT=0 rejected=0
+evidence/m3/pi-2026-12-03/04a-moving.csv: n=100 MEASURED=92 NO_RANGE=8 FAULT=0 rejected=0 range_err[7]=8
+# store: copy of evidence/m3/pi-2026-12-03/openchair-capture, dumped with dump_aux
+865f9c2e3acc94e62e6f64154ed510d288b2c8f6cec9ade8b9969da42b952501  evidence/m3/pi-2026-12-03/openchair-capture/evidence/00000000.seg
+4c4e470f39aa33dfdd770b867ed722a3418c6381c127319df59288440b6461ca  evidence/m3/pi-2026-12-03/openchair-capture/trace/00000000.seg
+samples_aux.csv: n=1989 MEASURED=1677 NO_RANGE=312 FAULT=0 rejected=0 range_err[7]=312
