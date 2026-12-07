@@ -754,3 +754,54 @@ The plan had a separate offset commit. Claude folded it into the driver commit b
   - the 150 ms reader period;
   - if Alan agrees on #50 comment 2: a classifier in `oc_distance` separating sensor faults from "no target";
   - copying this transcript into `kacperm37/transcripts/` at the milestone.
+
+---
+
+## Session 2026-12-06: re-review of Alan's PR #50
+
+- **Raw transcript:** `~/.claude/projects/-home-kacper-Documents-OpenChair/3d781ebc-b77f-4b5d-82a4-31331b9b9982.jsonl`. It must be copied into the repository at the milestone, unedited.
+- **Model:** Claude Opus 5.5 (Claude Code CLI).
+- **Starting point:** Alan answered the 2026-12-03 review (Episode 6 above) with `56b64ce` (fixes), `b1d7c4b` (merge of `main` with #58 and #59), `aa426b1` (evidence) and `59bfa6b` (his transcript). Earlier in this session Claude also wrote a breadboard wiring guide (PiTFT HAT, ADS1115, ALS-PT19, VL6180X over STEMMA QT) as a PDF outside the repository. That isn't a selected episode.
+
+### Episode 1: Re-reviewing #50 and approving it
+
+**Prompts:**
+
+> A Re-Review for commit #50: *(Alan's reply to the review pasted)*
+
+> yes, post it as an approve review
+
+**What Claude did:**
+
+- **Read the corrective diff** (`include/oc_capture.h`, `oc_ctl_msg.h`, `src/oc_capture.c`, `oc_role_hub.c`, `oc_role_supervisor.c`), Alan's doc changes and his notes section §9o, and the previous review, so it could check each item against what was asked.
+- **Checked:**
+  - none of Kacper's files differ from `main`, and the branch contains current `main`;
+  - the CLAUDE.md note that `oc_position` still awaits Alan's review is kept;
+  - Kacper's decisions are recorded as he gave them.
+- **Ran the tests itself** (the first review hadn't). It used a scratch worktree on `59bfa6b`, removed afterwards:
+  - clean build and the full `make test` (exit 0, about 3 min);
+  - `make asan-capture` (exit 0, no sanitizer reports).
+- **Mutation check:** with the fix (`h->store_open = false` in `finish_and_report`) taken out, Alan's new `e_capture_end_clears_store_ok` failed 4 checks. With it restored, the test passed. So the test really detects the bug Kacper reported.
+- **Assessment:** R1 fixed. One predicate (`hub_store_fault`) now drives the STORE_FAILED bit, the DEGRADED state and the STORE_FAIL event. Close, reopen and storage-side read-back failures count; reader-caused READBACK and ring rotation correctly don't. R2 recorded as Kacper meant it: the `oc_distance` hardware-health classifier is his consolidation task (§9o). R3 fixed.
+- **Non-blocking notes in the review:**
+  1. a storage failure found during shutdown would give `storage=failed degraded=0` in SUPERVISOR_STOP, a self-contradicting final-state line;
+  2. README line 141 still says neither sensor path was verified on hardware;
+  3. the "Branch refresh" paragraph in §9o says the merge of `main` wasn't done, but `b1d7c4b` did it.
+- **Soak note:** after a bounded capture, storage reads `unknown` and SYSTEM_STATE reads `partial`. The 48 h soak needs the persistent store's health reported separately, settled together with the supervisor-restarter decision.
+- **Not checked** (stated in the review): the full ASan and Valgrind suites; anything on the Pi under the supervisor.
+- Drafted the review in chat, posted nothing until Kacper said so, then posted it as **Approve** from a file (avoiding last time's heredoc mistake) and diffed the posted text against the draft: identical apart from GitHub dropping the trailing newline. https://github.com/YL626/OpenChair/pull/50#pullrequestreview-6214357542
+
+### My thoughts:
+<!-- Kacper: your thoughts here. -->
+
+---
+
+### State at the end of this session
+
+- **Approved:** Alan's PR #50 (supervisor, Mechanism E). Alan merged it right after (`6808888`).
+- **Follow-ups:**
+  - Kacper: the `oc_distance` hardware-health classifier (§9o, required before feature freeze);
+  - before the 48 h soak: the supervisor's own restarter, and how the soak judges storage health once the capture's store is closed;
+  - the three non-blocking items above, during consolidation;
+  - wiring the PiTFT build per the guide, then re-running the Pi bring-up checks;
+  - copying this transcript into `kacperm37/transcripts/` at the milestone.
