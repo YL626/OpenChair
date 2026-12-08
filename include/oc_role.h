@@ -59,6 +59,11 @@
  * stdio is never the UI. Both paths are absolute, distinct and outside the
  * runtime directory; --ui excludes --capture-dir and --fusion-test-begin-ms.
  *
+ * Stage 2C (hub, #36): --ui pitft|pitft3 --ui-fb DEV --ui-gpio SPEC runs the
+ * same UI on the physical PiTFT framebuffer and GPIO switches instead of the
+ * FIFOs (--ui-in/--ui-out are then rejected). SPEC is validated at parse time
+ * (oc_gpio_btn_parse); pitft requires BACK in SPEC, pitft3 forbids it.
+ *
  * Capture mode (hub only, --capture-dir): see oc_capture.h. The capture
  * directory holds persistent evidence and must be separate from the runtime
  * (socket) directory, which test code deletes. */
@@ -88,7 +93,18 @@ enum oc_input_mode {
 #define OC_I2C_DEV_DEFAULT "/dev/i2c-1"
 #define OC_PERIOD_LIVE_DISTANCE_MS 150   /* conservative starting value, unmeasured [MEASURE] */
 
-enum oc_ui_kind : uint8_t { OC_UI_OFF = 0, OC_UI_CLI = 1, OC_UI_CLI3 = 2 };
+/* Stage 2C: PITFT/PITFT3 = the physical PiTFT (--ui-fb framebuffer and
+ * --ui-gpio buttons, see oc_fbdev.h / oc_gpio_btn.h); PITFT3 has no BACK. */
+enum oc_ui_kind : uint8_t { OC_UI_OFF = 0, OC_UI_CLI = 1, OC_UI_CLI3 = 2, OC_UI_PITFT = 3, OC_UI_PITFT3 = 4 };
+
+static inline bool oc_ui_is_pitft(uint8_t ui)
+{
+    return ui == OC_UI_PITFT || ui == OC_UI_PITFT3;
+}
+
+/* Stage 2C: parses a --ui value; 0 or -EINVAL. */
+int oc_ui_kind_parse(const char *v, uint8_t *out);
+const char *oc_ui_kind_name(uint8_t ui);
 
 struct oc_role_opts {
     enum oc_role_kind role;
@@ -136,6 +152,9 @@ struct oc_role_opts {
      * with --ui under --supervised; optional otherwise (stdin/stderr then). */
     const char *ui_in;               /* NULL = stdin; absolute */
     const char *ui_out;              /* NULL = stderr; absolute */
+    /* Stage 2C: physical UI devices (required with --ui pitft|pitft3, else rejected) */
+    const char *ui_fb;               /* absolute framebuffer device, e.g. /dev/fb1 */
+    const char *ui_gpio;             /* oc_gpio_btn configuration string (validated at parse) */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

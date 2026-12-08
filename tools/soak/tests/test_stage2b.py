@@ -228,7 +228,8 @@ class WorkloadPlan(unittest.TestCase):
         self.envf = os.path.join(self.tmp.name, "env")
         with open(self.envf, "w") as f:
             f.write("OC_EXE=/x/openchair\nOC_INPUT=live\nOC_RUNTIME_DIR=/x/run\nOC_LOG_DIR=/x/log\n"
-                    "OC_STORE_DIR=/x/store\nOC_LOCK=/x/lock\nOC_UI=cli3\n")
+                    "OC_STORE_DIR=/x/store\nOC_LOCK=/x/lock\nOC_UI=pitft3\nOC_UI_FB=/dev/fb1\n"
+                    "OC_UI_GPIO=/dev/gpiochip0:UP=1,DOWN=2,ENTER=3:active-low:pull-up\n")
 
     def tearDown(self):
         self.tmp.cleanup()

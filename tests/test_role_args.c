@@ -513,7 +513,7 @@ static void test_ui_options(void)
     HUB("--ui", "cli3");
     CHECK(rc == 0 && o.ui == OC_UI_CLI3);
     HUB("--ui", "pitft");
-    CHECK(rc == -EINVAL);                                              /* no display backend yet */
+    CHECK(rc == -EINVAL);                                              /* needs --ui-fb and --ui-gpio */
     HUB("--ui", "cli", "--fusion-test-begin-ms", "1000");
     CHECK(rc == -EINVAL);                                              /* one owner of the session */
     HUB("--ui", "cli", "--capture-dir", "/tmp/cap");
@@ -578,6 +578,52 @@ static void test_ui_endpoints(void)
     CHECK(rc == -EINVAL);                                              /* hub only */
 }
 
+/* Stage 2C (#36): physical PiTFT options. */
+#define G3 "/dev/gpiochip0:UP=17,DOWN=22,ENTER=23:active-low:pull-up"
+#define G4 "/dev/gpiochip0:UP=17,DOWN=22,ENTER=23,BACK=27:active-low:pull-up"
+static void test_ui_pitft(void)
+{
+    struct oc_role_opts o;
+    char err[200] = "";
+    int rc;
+#define SUP(...) PARSE(rc, o, "hub", "--input", "live", "--supervised", "--runtime-dir", "/tmp/x", \
+                       "--session-id", "5", "--instance", "1", __VA_ARGS__)
+#define UNS(...) PARSE(rc, o, "hub", "--input", "sim", "--unsupervised-test", "--runtime-dir", \
+                       "/tmp/x", "--session-id", "5", __VA_ARGS__)
+    SUP("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3, "--store-dir", "/tmp/st");
+    CHECK(rc == 0 && o.ui == OC_UI_PITFT3 && strcmp(o.ui_fb, "/dev/fb1") == 0 && strcmp(o.ui_gpio, G3) == 0 &&
+          o.ui_in == nullptr && o.ui_out == nullptr);
+    SUP("--ui", "pitft", "--ui-fb", "/dev/fb1", "--ui-gpio", G4);
+    CHECK(rc == 0 && o.ui == OC_UI_PITFT);
+    UNS("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3);
+    CHECK(rc == 0 && o.ui == OC_UI_PITFT3);
+    SUP("--ui", "pitft", "--ui-fb", "/dev/fb1", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL && strstr(err, "BACK") != nullptr);
+    SUP("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G4);
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "pitft3", "--ui-fb", "/dev/fb1");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "pitft3", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "pitft3", "--ui-fb", "dev/fb1", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", "/dev/gpiochip0:UP=17,DOWN=17,ENTER=23:active-low:pull-up");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3, "--ui-in", "/tmp/ui/k", "--ui-out", "/tmp/ui/s");
+    CHECK(rc == -EINVAL);
+    SUP("--ui", "cli", "--ui-in", "/tmp/ui/k", "--ui-out", "/tmp/ui/s", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);
+    SUP("--ui-fb", "/dev/fb1");
+    CHECK(rc == -EINVAL);
+    UNS("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3, "--capture-dir", "/tmp/cap");
+    CHECK(rc == -EINVAL);
+#undef SUP
+#undef UNS
+    PARSE(rc, o, "light", "--input", "sim", "--runtime-dir", "/tmp/x", "--session-id", "5",
+          "--instance", "1", "--ui-fb", "/dev/fb1");
+    CHECK(rc == -EINVAL);                                              /* hub only */
+}
+
 int main(void)
 {
     test_supervised_options();
@@ -593,6 +639,7 @@ int main(void)
     test_store_options();
     test_ui_options();
     test_ui_endpoints();
+    test_ui_pitft();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

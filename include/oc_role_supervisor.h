@@ -217,6 +217,9 @@ struct oc_sup_opts {
     const char *store_dir;
     uint8_t ui;
     const char *ui_in, *ui_out;
+    /* Stage 2C: with ui pitft|pitft3, ui_fb and ui_gpio are required instead
+     * of ui_in/ui_out and forwarded unchanged to every hub instance. */
+    const char *ui_fb, *ui_gpio;
 };
 
 /* Parses `openchair --role supervisor ...`. 0 or -EINVAL with a message. */

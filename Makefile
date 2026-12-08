@@ -119,7 +119,7 @@ asan: $(ASAN)/test_smoke $(ASAN)/test_sample $(ASAN)/test_light $(ASAN)/test_i2c
 	$(ASAN_ENV) ./$(ASAN)/test_ctl_chan
 	$(ASAN_ENV) ./$(ASAN)/test_recovery
 	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_ctl_child
-	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(MP_TIMEOUT) ./$(ASAN)/test_supervisor
+	$(ASAN_ENV) OC_TEST_TIME_SCALE=$(ASAN_SCALE) timeout $(ASAN_SUP_TIMEOUT) ./$(ASAN)/test_supervisor
 
 
 
@@ -317,7 +317,7 @@ memcheck-diag: $(addprefix $(PLAIN)/,$(DIAG_TESTS))
 # levels, real oc_dsess/oc_diag_manual behind a fake hub; no GPIO, no PiTFT).
 # Also run by test, asan and memcheck.
 .PHONY: test-ui asan-ui memcheck-ui
-UI_TESTS := test_disp test_input test_ui_list test_app test_hub_ui
+UI_TESTS := test_disp test_input test_ui_list test_app test_hub_ui test_pitft
 
 test-ui: $(addprefix $(PLAIN)/,$(UI_TESTS))
 	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
@@ -451,6 +451,9 @@ memcheck-hub: $(addprefix $(PLAIN)/,$(HUB_TESTS))
 # heavier. timeout(1) is the outer hard limit on top of the suites' own deadlines.
 ROLE_TESTS := test_backoff test_role_args test_reader_backend
 MP_TIMEOUT := 300
+# Stage 2C: ASan test_supervisor alone took 322 s on the host (2026-12-07,
+# evidence integration-stage2c/14) after the Stage 2B cases; a hang guard, not an assertion.
+ASAN_SUP_TIMEOUT := 900
 
 test-roles: $(addprefix $(PLAIN)/,$(ROLE_TESTS))
 	@rc=0; for t in $^; do ./$$t || rc=1; done; exit $$rc
@@ -577,6 +580,15 @@ $(PLAIN)/distance_probe: tools/distance_probe.c $(PLAIN_LIB_OBJ) | $(PLAIN)
 probe-light: $(PLAIN)/light_probe
 
 $(PLAIN)/light_probe: tools/light_probe.c $(PLAIN_LIB_OBJ) | $(PLAIN)
+	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
+
+# Stage 2C PiTFT bring-up (docs/stage2c_pi.md): framebuffer metadata, a test screen
+# through oc_fbdev, debounced presses through oc_gpio_btn. Builds anywhere; touches
+# hardware only on the Pi. Not a test.
+.PHONY: probe-pitft
+probe-pitft: $(PLAIN)/pitft_probe
+
+$(PLAIN)/pitft_probe: tools/pitft_probe.c $(PLAIN_LIB_OBJ) | $(PLAIN)
 	$(CC) $(CFLAGS_PLAIN) $< $(PLAIN_LIB_OBJ) -o $@
 
 # S4 slice 1: oc_spawn (fork/exec with the control channel on fd 3) over REAL

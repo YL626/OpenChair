@@ -31,6 +31,7 @@ class Synth:
         # (NO_RANGE): never SENSOR_VALID for distance, SYSTEM_STATE valid_d=0 partial service=ok.
         self.distance_target = distance_target
         self.stdout: list[str] = []                       # set after the events (final hub instance)
+        self.ui_lines: list[str] = []                     # Stage 2C: one UI_START per hub instance
         self.flog: list[dict] = []
         self.runner: list[dict] = []
         self.inj: list[dict] = []
@@ -40,7 +41,7 @@ class Synth:
         self.meta = {"format": "ocsoak-run-1", "run_id": "r1", "mode": "graded" if graded else "rehearsal",
                      "graded": graded, "input": input_mode, "origin": "LIVE" if input_mode == "live" else "SIMULATED",
                      "planned_duration_s": duration_s, "min_duration_s": 48 * H if graded else duration_s,
-                     "schedule": [list(x) for x in schedule], "hb_log_ms": int(hb_s * 1000), "ui": "cli3",
+                     "schedule": [list(x) for x in schedule], "hb_log_ms": int(hb_s * 1000), "ui": "pitft3",
                      "headless_approved": False, "exe": "/x/openchair", "exe_sha256": "abc",
                      "build_problems": [], "boot_id": BOOT, "store_dir": "/x/store", "settle_s": 120.0}
         if workload is not None:
@@ -68,6 +69,8 @@ class Synth:
         self.ev(t + 0.01, "CHILD_READY", comp, inst, pid)
         if comp == "hub":
             self.ev(t + 0.02, "STORE_RECOVER", comp, inst, pid, "ok=1")
+            self.ui_lines.append("UI_START mode=pitft3 keys=/dev/gpiochip0:UP=1,DOWN=2,ENTER=3:active-low:pull-up "
+                                 "screen=/dev/fb1 cols=20 rows=10 cached=0 stale=0 stale_capped=0\n")
         else:
             self.ev(t + 0.05, "PIPELINE_UP", comp, inst, pid, origin=self.origin)
             if comp != "distance" or self.distance_target:
@@ -208,7 +211,7 @@ class Synth:
             with open(os.path.join(run, "raw", name), "w") as f:
                 f.writelines(json.dumps(r) + "\n" for r in recs)
         with open(os.path.join(run, "raw", "supervisor.stdout"), "w") as f:
-            f.writelines(self.stdout)
+            f.writelines(self.ui_lines + self.stdout)
         open(os.path.join(run, "raw", "supervisor.stderr"), "w").close()
         if sums:
             ocsoak.write_sums(run)

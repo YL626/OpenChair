@@ -63,6 +63,57 @@ static int screen_flush(void *ctx, const struct oc_disp *d, uint32_t rows)
     return 0;
 }
 
+static bool is_phys(uint8_t mode)
+{
+    return mode == OC_HUB_UI_PITFT || mode == OC_HUB_UI_PITFT3;
+}
+
+/* Stage 2C: framebuffer backend wrapper (counts frames, records the error). */
+static int fb_flush(void *ctx, const struct oc_disp *d, uint32_t rows)
+{
+    struct oc_hub_ui *u = ctx;
+    const int rc = oc_fbdev_flush(u->cfg.fb, d, rows);
+    if (rc != 0) {
+        u->st.out_err = rc;
+        return rc;
+    }
+    u->frame++;
+    u->st.frames++;
+    return 0;
+}
+
+static int init_phys(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
+{
+    if (cfg->fb == nullptr || cfg->gpio == nullptr || !cfg->fb->active || oc_gpio_btn_fd(cfg->gpio) < 0)
+        return -EINVAL;
+    const uint8_t want = cfg->mode == OC_HUB_UI_PITFT3 ? OC_INPUT_MASK_3 : OC_INPUT_MASK_4;
+    if (cfg->gpio->cfg.present_mask != want)
+        return -EINVAL;                /* BACK configured iff the 4-button mode */
+    memset(u, 0, sizeof *u);
+    u->cfg = *cfg;
+    const uint8_t cols = cfg->cols != 0 ? cfg->cols : OC_DISP_DEFAULT_COLS;
+    const uint8_t rows = cfg->rows != 0 ? cfg->rows : OC_DISP_DEFAULT_ROWS;
+    if ((uint32_t)cols * cfg->fb->cell_w > cfg->fb->L.xres || (uint32_t)rows * cfg->fb->cell_h > cfg->fb->L.yres)
+        return -EINVAL;                /* the display was opened for another grid */
+    const struct oc_disp_backend be = {.ctx = u, .flush = fb_flush};
+    struct oc_input_cfg ic;
+    oc_input_cfg_default(&ic, want);   /* physical debounce: OC_INPUT_DEBOUNCE_DEFAULT_NS */
+    int rc = oc_disp_init(&u->d, cols, rows, &be);
+    if (rc == 0)
+        rc = oc_input_init(&u->in, &ic);
+    const struct oc_app_cfg ac = {.defs = cfg->defs, .n_defs = cfg->n_defs, .input_origin = cfg->origin,
+                                  .disp = &u->d, .in = &u->in};
+    if (rc == 0)
+        rc = oc_app_init(&u->app, &ac);
+    if (rc == 0)
+        rc = oc_app_history_load(&u->app, cfg->hist, cfg->n_hist);
+    if (rc != 0)
+        return rc;
+    u->active = true;
+    u->in_open = true;
+    return 0;
+}
+
 /* S10.1: reads and discards pending input, at most `max` bytes. Returns true
  * when the discard is over: the input read empty (EAGAIN), or EOF / a read
  * error, which are not handled here but by the next normal read (a pipe or
@@ -89,6 +140,12 @@ static bool discard_pending(struct oc_hub_ui *u, size_t max)
 
 int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
 {
+    if (u != nullptr && cfg != nullptr && is_phys(cfg->mode)) {
+        if (cfg->ops.bind == nullptr || cfg->ops.begin == nullptr || cfg->ops.cancel == nullptr ||
+            cfg->ops.attempt == nullptr || cfg->ops.report == nullptr)
+            return -EINVAL;
+        return init_phys(u, cfg);
+    }
     if (u == nullptr || cfg == nullptr || cfg->screen_fd < 0 || cfg->in_fd < 0 || cfg->screen_fd == cfg->in_fd ||
         (cfg->mode != OC_HUB_UI_CLI && cfg->mode != OC_HUB_UI_CLI3) || cfg->ops.bind == nullptr ||
         cfg->ops.begin == nullptr || cfg->ops.cancel == nullptr || cfg->ops.attempt == nullptr ||
@@ -141,7 +198,9 @@ int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
 
 int oc_hub_ui_in_fd(const struct oc_hub_ui *u)
 {
-    return u != nullptr && u->in_open && !oc_app_headless(&u->app) ? u->cfg.in_fd : -1;
+    if (u == nullptr || !u->in_open || oc_app_headless(&u->app))
+        return -1;
+    return is_phys(u->cfg.mode) ? oc_gpio_btn_fd(u->cfg.gpio) : u->cfg.in_fd;
 }
 
 uint64_t oc_hub_ui_next_ns(const struct oc_hub_ui *u, uint64_t now_ns)
@@ -150,7 +209,15 @@ uint64_t oc_hub_ui_next_ns(const struct oc_hub_ui *u, uint64_t now_ns)
         return UINT64_MAX;
     const bool work = !oc_app_headless(&u->app) || u->discarding || u->app.pending.kind != OC_APP_CMD_NONE ||
                       u->app.inflight.kind != OC_APP_CMD_NONE;
-    return work ? now_ns + OC_HUB_UI_REFRESH_NS : UINT64_MAX;
+    if (!work)
+        return UINT64_MAX;
+    uint64_t dl = now_ns + OC_HUB_UI_REFRESH_NS;
+    if (is_phys(u->cfg.mode) && !oc_app_headless(&u->app)) {
+        const uint64_t s = oc_input_settle_deadline(&u->in);   /* a press must not wait for the refresh tick */
+        if (s < dl)
+            dl = s;
+    }
+    return dl;
 }
 
 static void key(struct oc_hub_ui *u, char ch)
@@ -190,6 +257,19 @@ static void read_keys(struct oc_hub_ui *u)
         u->st.in_err = -errno;
     u->in_open = false;
     oc_input_fault(&u->in, n == 0 ? -ENODATA : u->st.in_err);
+}
+
+/* Stage 2C: one bounded GPIO pass; an error is an input failure. */
+static void read_buttons(struct oc_hub_ui *u, uint64_t now)
+{
+    if (!u->in_open || u->in.failed)
+        return;
+    const int rc = oc_gpio_btn_service(u->cfg.gpio, &u->in, now);
+    if (rc == 0)
+        return;
+    u->st.in_err = rc;
+    u->in_open = false;
+    oc_input_fault(&u->in, rc);
 }
 
 static void exec(struct oc_hub_ui *u, const struct oc_app_cmd *c, uint64_t now)
@@ -247,7 +327,10 @@ int oc_hub_ui_service(struct oc_hub_ui *u, uint64_t now_ns, const struct oc_app_
     if (u == nullptr || v == nullptr)
         return -EINVAL;
     const uint64_t t0 = mono_ns();
-    if (u->discarding && u->in_open)   /* without a readiness hint too: the end is EAGAIN */
+    if (is_phys(u->cfg.mode)) {
+        if (!oc_app_headless(&u->app))
+            read_buttons(u, now_ns);   /* every pass: values are sampled, edges drained */
+    } else if (u->discarding && u->in_open)   /* without a readiness hint too: the end is EAGAIN */
         u->discarding = !discard_pending(u, OC_HUB_UI_DISCARD_PASS);
     else if (in_ready)
         read_keys(u);
@@ -286,6 +369,11 @@ void oc_hub_ui_close(struct oc_hub_ui *u)
 {
     if (u == nullptr || !u->active)
         return;
+    if (is_phys(u->cfg.mode)) {        /* fb and gpio belong to the caller */
+        u->active = false;
+        u->in_open = false;
+        return;
+    }
     (void)fcntl(u->cfg.in_fd, F_SETFL, u->in_flags_orig);   /* best effort, as oc_runlog_restore */
     oc_runlog_restore(&u->scr);
     u->active = false;

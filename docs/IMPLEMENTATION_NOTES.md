@@ -3021,3 +3021,51 @@ Alan provisionally accepted Stage 2B on the report and asked for these points to
 - **Next: Stage 2C.** Its scope will be set by Alan. Then the Stage 3 acceptance campaign (gates B–C), which includes rerunning the full `make test` and the multiprocess, ASan and Valgrind campaigns on the committed code (38.12 item 5). After that come physical acceptance (gate D) and release and the graded soak (gate E).
 - **Not authorized without approval:** pushing, updating or merging #61, the full acceptance campaign, calibration-threshold changes, the physical UI, and the soak.
 - **Carried obligations:** see 38.11, plus `close_range` on the Pi (38.12 item 6).
+
+## 39. Stage 2C: physical PiTFT UI and soak preparation (2026-12-07)
+
+The 38.13 resume point is historical: Stage 2B was committed and pushed to #61 (`310bcd5`, `7a9e33f`, `435622c`).
+
+### 39.1 Implementation
+
+| Area | Change |
+|---|---|
+| `src/ui/oc_fbdev.c`, `include/oc_fbdev.h` | Linux fbdev backend for `oc_disp`. It validates `FBIOGET_V/FSCREENINFO`: 16 bpp TRUECOLOR, channel bitfields taken from the driver (not hard-coded RGB565), visible area inside the virtual area, `line_length` and `smem_len`. It renders with the public-domain font8x8 (`docs/third_party.md`) and writes dirty rows with `pwrite` (no mmap). On open it re-applies the mode (`FBIOPUT_VSCREENINFO` with `FB_ACTIVATE_NOW\|FORCE`) and unblanks (39.3). |
+| `src/ui/oc_gpio_btn.c`, `include/oc_gpio_btn.h` | Button levels from the Linux GPIO uAPI v2 (the ABI libgpiod wraps; no link dependency, so the host, ASan and Valgrind builds are unchanged). Edge events are clamped into oc_input's time order, then the current values (`GET_VALUES`) are fed at `now` as the authoritative level. Debounce, held-at-start and no-repeat stay in `oc_input` (30 ms physical default). The mapping comes only from `--ui-gpio`. |
+| `oc_input` | Read-only `oc_input_settle_deadline` so the hub wakes when a press settles. |
+| `oc_hub_ui` | `PITFT`/`PITFT3` modes on the same `oc_app`. A GPIO error is an input failure and an fbdev error a display failure; either gives `UI_FAIL` with the UI headless while sensing and storage continue. |
+| Roles, supervisor | `--ui pitft\|pitft3 --ui-fb DEV --ui-gpio SPEC`. SPEC is validated at parse time, BACK must be present with `pitft` and absent with `pitft3`, and both are forwarded to every hub instance. `UI_DEVICES` logs the layout, `activate_rc`, `unblank_rc` and the mapping. `UISTAT` now reports `ui=`/`origin=` instead of a hard-coded `host_only=1`. |
+| Deploy | The launcher passes `OC_UI_FB`/`OC_UI_GPIO` for `pitft*`. The service now has `SupplementaryGroups=i2c gpio video`, from the observed device ownership. |
+| Soak | A graded run refuses `cli`/`cli3` and needs `OC_UI_FB` and `OC_UI_GPIO`. New `physical_ui` verdict check: `UI_START mode=pitft*` for every hub instance and no `UI_FAIL`, else FAIL or INCOMPLETE. New `--expected-rate-basis measured\|upper-bound` (graded: required), recorded in `run.json`. |
+| Tools | `tools/pitft_probe.c` (`make probe-pitft`): `info`, `draw` and `buttons` for bring-up. |
+
+### 39.2 Physical evidence (Pi; reported by Alan; raw files on the Pi, to be imported)
+
+- **Framebuffer.** `fb1` = `ili9341drmfb`, 320x240 visible and virtual, 16 bpp, RGB565 (red 11/5, green 5/6, blue 0/5), `line_length` 640, `smem_len` 155648, offsets 0, `FBLAYOUT rc=0`. Device access as `openchair` without sudo: `ACCESS_OK`.
+- **Buttons.** `gpiochip0` offsets 17, 22, 23, 27, left to right. They idle `active` (high) with pull-up; a press is a falling edge. Mapping: UP=17, DOWN=22, ENTER=23, BACK=27, active-low, pull-up; mode `pitft`.
+- **Integrated UI.** LIVE, supervised: checklist 9/9 (menu, UP, DOWN, ENTER, BACK, SHARK selection, manual lookup, `MANUAL ENTRY` + `Saved.`, History). Automatic LIVE diagnosis stays disabled, and SHARK stays PROPOSED.
+- **Not yet supplied as raw files:** the `pitft_probe buttons` output, the integrated-run logs, the code chosen, and readback after restart.
+
+### 39.3 Display activation finding
+
+After boot the SPI connector was `disabled` (`/sys/class/drm/card0-SPI-1/enabled`) and the panel stayed white, although `pwrite` and a direct `os.write` of 153600 bytes succeeded. The console sits on `fb0` (HDMI), so nothing performed the initial mode set on `fb1`. Alan's troubleshooting made it work. The exact command is not recorded (`fb1/blank`, or `con2fbmap 2 1` plus `chvt 2`). Mapping the console onto fb1 is not acceptable for the soak: it draws over the UI and can blank it. Fix: `oc_fbdev_open` re-applies the mode and unblanks on every hub start. **Host-tested only; to be confirmed after a cold boot on the released build** (connector `disabled` before, `enabled` after, `activate_rc=0`).
+
+### 39.4 Decisions and approved deviations (Alan, 2026-12-07)
+
+1. **Outer restarter (final).** Nothing restarts the supervisor during the graded soak. `ocsoak` launches it directly through the launcher and systemd is not involved. A supervisor restart ends continuity. Child recovery stays with the C supervisor.
+2. **Pre-soak one-hour LIVE rehearsal removed** from the schedule. This is an APPROVED DEVIATION, not a completed or passing rehearsal. CLAUDE.md asks for shorter soak tests well before the final run. Existing shorter runs: the host SIMULATED one-hour rehearsal (31), the Pi 60 s LIVE runs, and the Pi interactive UI runs. A 10-minute LIVE runner smoke on the Pi is recommended (39.6).
+3. **`--expected-bytes-per-hour`** for the graded run is an upper-bound estimate (`--expected-rate-basis upper-bound`), not a measurement. Basis: 514 kB/h measured in the host SIMULATED rehearsal at the same 60 s reporting intervals (31), with margin. The value only drives disk warnings; the hard guard is the 1 GiB free-space reserve. The real LIVE rate is measured by the runner's DISK records during the soak.
+4. **Deferred, not passed:** the mutation-verification campaign and the additional F4a Valgrind regression, until after the soak starts. Also deferred: the independent review (stopped at Alan's request), the ordinary systemd install, and #51 (the existing guidance already says "saturated", "weak contrast" and "noisy").
+5. **Ownership.** No change to Kacper's storage, position or distance code.
+
+### 39.5 Host verification (raw logs in `YL626/evidence/integration-stage2c/`)
+
+See the `README.md` index there. It records exact commands and exit statuses, including the ASan `test_supervisor` timeout and its rerun, and the launcher-lock test race and its fix.
+
+### 39.6 Limitations
+
+- All adapter tests are host-only: a memfd stands in for the framebuffer and a fake seam for GPIO. Physical claims rest only on 39.2.
+- The display activation fix is unconfirmed on the panel.
+- `pitft_probe buttons` debounce, bounce and long-hold output not yet supplied raw.
+- No rehearsal of the runner on the Pi: pidfd injection, monitor and disk guard have not run there.
+- UI service latency on the Pi (`UISTAT svc_hist`) is not yet measured.

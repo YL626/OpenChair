@@ -59,8 +59,16 @@ fi
 if [ -n "${OC_HEARTBEAT_MS:-}" ]; then
     set -- "$@" --heartbeat-ms "$OC_HEARTBEAT_MS"
 fi
-if [ -n "${OC_UI:-}" ]; then
-    set -- "$@" --ui "$OC_UI" --ui-in "${OC_UI_IN:?OC_UI_IN required with OC_UI}" \
-        --ui-out "${OC_UI_OUT:?OC_UI_OUT required with OC_UI}"
-fi
+case "${OC_UI:-}" in
+    "") ;;
+    pitft|pitft3)
+        # Stage 2C: the physical PiTFT (framebuffer + GPIO buttons). The supervisor
+        # validates OC_UI_GPIO again and forwards both to every hub instance.
+        case "${OC_UI_FB:-}" in /*) ;; *) die "OC_UI_FB must be an absolute path with OC_UI=$OC_UI" ;; esac
+        [ -n "${OC_UI_GPIO:-}" ] || die "OC_UI_GPIO is required with OC_UI=$OC_UI"
+        set -- "$@" --ui "$OC_UI" --ui-fb "$OC_UI_FB" --ui-gpio "$OC_UI_GPIO" ;;
+    *)
+        set -- "$@" --ui "$OC_UI" --ui-in "${OC_UI_IN:?OC_UI_IN required with OC_UI}" \
+            --ui-out "${OC_UI_OUT:?OC_UI_OUT required with OC_UI}" ;;
+esac
 exec "$OC_EXE" "$@"

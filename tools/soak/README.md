@@ -30,7 +30,8 @@ acceptance review.
 | Faults | 8 h light SIGKILL, 20 h distance SIGKILL, 32 h light SIGSTOP, 40 h hub SIGKILL | default 10, 25, 40, 50 min (same kinds), or `--schedule comp:kind:s,...` |
 | Build | identified clean build required (`BUILDINFO`: `dirty=0`, binary hash, checkout at the same commit with no modified tracked files) | recorded; problems reported |
 | Storage rate | `--expected-bytes-per-hour` required (measured in a rehearsal) | default 8 MiB/h placeholder |
-| UI | `OC_UI` set (integrated physical UI); headless only with `--headless-approved` | headless allowed |
+| UI | `OC_UI=pitft` or `pitft3` with `OC_UI_FB` and `OC_UI_GPIO` (physical PiTFT; `cli`/`cli3` refused); verdict `physical_ui` needs `UI_START mode=pitft*` for every hub instance and no `UI_FAIL`; headless only with `--headless-approved` | headless allowed (`physical_ui` REVIEW) |
+| Rate basis | `--expected-rate-basis measured\|upper-bound` required (recorded in `run.json`; an estimate is never labelled measured) | - |
 | Verdict | `PASS` / `FAIL` / `INCOMPLETE` / `REVIEW` | always `REHEARSAL-...` |
 
 The course requires at least one injected fault. The four planned faults are

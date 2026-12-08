@@ -215,7 +215,7 @@ class Disk(unittest.TestCase):
 
 def args(**kw):
     d = dict(mode="rehearsal", env=None, duration_s=None, schedule=None, min_duration_s=None,
-             expected_bytes_per_hour=None, headless_approved=False, workload=None)
+             expected_bytes_per_hour=None, headless_approved=False, workload=None, expected_rate_basis="measured")
     d.update(kw)
     return argparse.Namespace(**d)
 
@@ -229,7 +229,8 @@ class Plan(unittest.TestCase):
 
     def env(self, **kw):
         base = {"OC_EXE": "/x/openchair", "OC_INPUT": "live", "OC_RUNTIME_DIR": "/x/run", "OC_LOG_DIR": "/x/log",
-                "OC_STORE_DIR": "/x/store", "OC_LOCK": "/x/lock", "OC_UI": "cli3"}
+                "OC_STORE_DIR": "/x/store", "OC_LOCK": "/x/lock", "OC_UI": "pitft3",
+                "OC_UI_FB": "/dev/fb1", "OC_UI_GPIO": "/dev/gpiochip0:UP=1,DOWN=2,ENTER=3:active-low:pull-up"}
         base.update(kw)
         p = os.path.join(self.tmp.name, "env")
         with open(p, "w") as f:
@@ -253,8 +254,15 @@ class Plan(unittest.TestCase):
         self.refused(args(mode="graded", env=self.env(), expected_bytes_per_hour=1e6, duration_s=60), "fixed")
         self.refused(args(mode="graded", env=self.env(), expected_bytes_per_hour=1e6, schedule="hub:crash:1"), "fixed")
         self.refused(args(mode="graded", env=self.env()), "expected-bytes-per-hour")
+        self.refused(args(mode="graded", env=self.env(), expected_bytes_per_hour=1e6, expected_rate_basis=None),
+                     "expected-rate-basis")
+        ocsoak.plan(args(mode="graded", env=self.env(), expected_bytes_per_hour=8e6, expected_rate_basis="upper-bound"))
         self.refused(args(mode="graded", env=self.env(OC_UI=None), expected_bytes_per_hour=1e6), "headless")
         ocsoak.plan(args(mode="graded", env=self.env(OC_UI=None), expected_bytes_per_hour=1e6, headless_approved=True))
+        # Stage 2C: the CLI is not the physical UI; physical needs both devices.
+        self.refused(args(mode="graded", env=self.env(OC_UI="cli3"), expected_bytes_per_hour=1e6), "physical UI")
+        self.refused(args(mode="graded", env=self.env(OC_UI_FB=None), expected_bytes_per_hour=1e6), "OC_UI_FB")
+        self.refused(args(mode="graded", env=self.env(OC_UI_GPIO=None), expected_bytes_per_hour=1e6), "OC_UI_GPIO")
 
     def test_configuration_refusals(self):
         self.refused(args(env=self.env(OC_LIFETIME_MS="1000")), "OC_LIFETIME_MS")
@@ -311,7 +319,14 @@ class Locks(unittest.TestCase):
     def test_second_launch_refused_while_first_runs(self):
         first = self.launch()
         self.wait_exec(first)
-        fds = [os.readlink(f"/proc/{first.pid}/fd/{n}") for n in os.listdir(f"/proc/{first.pid}/fd")]
+        # Stage 2C: an fd may close between listdir and readlink (sleep's setlocale briefly
+        # opens the locale archive on fd 3); skip vanished entries, the lock (fd 9) must remain.
+        fds = []
+        for n in os.listdir(f"/proc/{first.pid}/fd"):
+            try:
+                fds.append(os.readlink(f"/proc/{first.pid}/fd/{n}"))
+            except FileNotFoundError:
+                pass
         self.assertIn(self.lock, fds)                              # held by the exec'd process itself
         second = self.launch()
         self.assertEqual(second.wait(timeout=10), ocsoak.LOCKED_EXIT)
@@ -326,6 +341,35 @@ class Locks(unittest.TestCase):
             f.write("OC_LIFETIME_MS=1000\n")
         self.assertEqual(self.launch().wait(timeout=10), 2)
         self.assertEqual(self.launch("relative/env").wait(timeout=10), 2)
+
+    def test_launcher_pitft_arguments(self):
+        """Stage 2C: OC_UI=pitft|pitft3 forwards --ui-fb/--ui-gpio (never --ui-in/--ui-out) and
+        refuses a missing or relative device; the CLI path is unchanged."""
+        argf = os.path.join(self.tmp.name, "args")
+        rec = os.path.join(self.tmp.name, "rec")
+        with open(rec, "w") as f:
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$@" > {argf}\n')
+        os.chmod(rec, 0o755)
+        base = open(self.envf).read().replace(f"OC_EXE={self.stub}", f"OC_EXE={rec}")
+        gpio = "/dev/gpiochip0:UP=1,DOWN=2,ENTER=3:active-low:pull-up"
+
+        def run(extra):
+            with open(self.envf, "w") as f:
+                f.write(base + extra)
+            return self.launch().wait(timeout=10)
+
+        self.assertEqual(run(f"OC_UI=pitft3\nOC_UI_FB=/dev/fb1\nOC_UI_GPIO={gpio}\n"), 0)
+        args = open(argf).read().split("\n")
+        i = args.index("--ui")
+        self.assertEqual(args[i:i + 6], ["--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", gpio])
+        self.assertNotIn("--ui-in", args)
+        self.assertEqual(run(f"OC_UI=pitft3\nOC_UI_GPIO={gpio}\n"), 2)
+        self.assertEqual(run(f"OC_UI=pitft\nOC_UI_FB=fb1\nOC_UI_GPIO={gpio}\n"), 2)
+        self.assertEqual(run("OC_UI=pitft3\nOC_UI_FB=/dev/fb1\n"), 2)
+        self.assertEqual(run("OC_UI=cli3\nOC_UI_IN=/x/k\nOC_UI_OUT=/x/s\n"), 0)
+        args = open(argf).read().split("\n")
+        self.assertIn("--ui-in", args)
+        self.assertNotIn("--ui-fb", args)
 
     def test_one_runner_per_run(self):
         p = os.path.join(self.tmp.name, "runner.lock")

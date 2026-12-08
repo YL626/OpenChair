@@ -127,6 +127,23 @@ bool oc_input_has_back(const struct oc_input *in)
     return in != nullptr && (in->cfg.present_mask & OC_BTN_BIT(OC_BTN_BACK)) != 0;
 }
 
+uint64_t oc_input_settle_deadline(const struct oc_input *in)
+{
+    if (in == nullptr || in->failed)
+        return UINT64_MAX;
+    uint64_t dl = UINT64_MAX;
+    for (uint8_t i = 0; i < OC_BTN_COUNT; i++) {
+        const struct oc_input_btn *b = &in->b[i];
+        if (b->cand == OC_BTN_LVL_UNKNOWN || b->cand == b->stable)
+            continue;
+        const uint64_t t = b->cand_since > UINT64_MAX - in->cfg.debounce_ns ? UINT64_MAX
+                                                                             : b->cand_since + in->cfg.debounce_ns;
+        if (t < dl)
+            dl = t;
+    }
+    return dl;
+}
+
 void oc_input_fault(struct oc_input *in, int err)
 {
     if (in == nullptr)

@@ -129,6 +129,8 @@ struct hub_run {
     bool ui_on;
     struct oc_hub_ui ui;
     int ui_in_fd, ui_out_fd;    /* S10.1: dedicated endpoints this process opened and owns, -1 none */
+    struct oc_fbdev ui_fb;      /* Stage 2C: physical display, owned (closed by ui_close_endpoints) */
+    struct oc_gpio_btn ui_gpio; /* Stage 2C: physical buttons, owned; fd -1 none */
     const struct oc_role_opts *opts;
     struct oc_diag_hist_entry hist[OC_APP_RING];   /* start-up readback, newest first */
     size_t n_hist;
@@ -1131,6 +1133,43 @@ static void ui_close_endpoints(struct hub_run *h)
     if (h->ui_out_fd >= 0)
         close(h->ui_out_fd);
     h->ui_in_fd = h->ui_out_fd = -1;
+    oc_fbdev_close(&h->ui_fb);         /* Stage 2C: idempotent; the screen keeps its last frame */
+    oc_gpio_btn_close(&h->ui_gpio);    /* releases the lines */
+}
+
+/* Stage 2C: opens the PiTFT framebuffer and the button lines (--ui pitft|pitft3).
+ * 0, or a negative errno with *why naming the device that failed. Both are
+ * left closed on error. */
+static int ui_open_pitft(struct hub_run *h, const struct oc_role_opts *o, const char **why)
+{
+    struct oc_gpio_btn_cfg gc;
+    const char *perr = nullptr;
+    if (oc_gpio_btn_parse(o->ui_gpio, &gc, &perr) != 0) {
+        *why = "gpio_config";
+        return -EINVAL;
+    }
+    int rc = oc_fbdev_open(&h->ui_fb, o->ui_fb, OC_DISP_DEFAULT_COLS, OC_DISP_DEFAULT_ROWS);
+    if (rc != 0) {
+        h->ui_fb.fd = -1;
+        *why = "fb";
+        return rc;
+    }
+    rc = oc_gpio_btn_open(&h->ui_gpio, &gc);
+    if (rc != 0) {
+        h->ui_gpio.fd = -1;
+        oc_fbdev_close(&h->ui_fb);
+        *why = "gpio";
+        return rc;
+    }
+    char fbd[200], gd[160];
+    if (oc_fb_layout_describe(&h->ui_fb.L, fbd, sizeof fbd) != 0)
+        snprintf(fbd, sizeof fbd, "fb_describe=failed");
+    if (oc_gpio_btn_describe(&h->ui_gpio.cfg, gd, sizeof gd) != 0)
+        snprintf(gd, sizeof gd, "gpio_describe=failed");
+    (void)oc_runlog_line(&h->log, "UI_DEVICES fb=%.80s %s cell=%ux%u scale=%u activate_rc=%d unblank_rc=%d gpio=%s",
+                         o->ui_fb, fbd, h->ui_fb.cell_w, h->ui_fb.cell_h, h->ui_fb.sx, h->ui_fb.activate_rc,
+                         h->ui_fb.unblank_rc, gd);
+    return 0;
 }
 
 static void ui_stat(struct hub_run *h, const char *tag)
@@ -1141,10 +1180,11 @@ static void ui_stat(struct hub_run *h, const char *tag)
     const struct oc_app_stats *a = &h->ui.app.st;
     (void)oc_runlog_line(
         &h->log,
-        "UISTAT tag=%s host_only=1 screen=%u headless=%d passes=%llu svc_us_max=%llu svc_us_mean=%llu "
+        "UISTAT tag=%s ui=%s origin=%s screen=%u headless=%d passes=%llu svc_us_max=%llu svc_us_mean=%llu "
         "svc_hist=%llu/%llu/%llu/%llu/%llu flushes=%llu frames=%llu screen_lines=%llu screen_dropped=%llu "
         "resyncs=%llu append_us_last=%llu append_us_max=%llu hist_scan_us=%llu cached=%zu",
-        tag, h->ui.app.screen, oc_app_headless(&h->ui.app), (unsigned long long)s->passes,
+        tag, oc_ui_kind_name(h->opts->ui), h->origin_name, h->ui.app.screen, oc_app_headless(&h->ui.app),
+        (unsigned long long)s->passes,
         (unsigned long long)(s->svc_ns_max / 1000u),
         (unsigned long long)(s->passes != 0 ? s->svc_ns_sum / s->passes / 1000u : 0u),
         (unsigned long long)s->svc_hist[0], (unsigned long long)s->svc_hist[1],
@@ -1448,6 +1488,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
     static struct hub_run h;            /* large with the UI; one per process */
     memset(&h, 0, sizeof h);
     h.ui_in_fd = h.ui_out_fd = -1;
+    h.ui_fb.fd = -1;
+    h.ui_gpio.fd = -1;
     h.opts = o;
     h.origin = oc_role_input_origin(o->input);
     h.origin_name = oc_role_origin_name(h.origin);
@@ -1649,7 +1691,12 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         int in_fd = STDIN_FILENO, out_fd = STDERR_FILENO;
         const char *why = nullptr;
         rc = 0;
-        if (o->ui_in != nullptr) {
+        if (oc_ui_is_pitft(o->ui)) {
+            rc = ui_open_pitft(&h, o, &why);
+            if (rc != 0)
+                (void)oc_runlog_line(&h.log, "UI_FAIL reason=open device=%s errno=%d (running headless)", why,
+                                     -rc);
+        } else if (o->ui_in != nullptr) {
             rc = open_ui_endpoint(o->ui_in, O_RDONLY);
             if (rc >= 0) {
                 h.ui_in_fd = rc;
@@ -1674,9 +1721,15 @@ int oc_role_hub_run(const struct oc_role_opts *o)
         if (rc == 0) {
             size_t nd = 0;
             const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
+            const uint8_t mode = o->ui == OC_UI_PITFT    ? OC_HUB_UI_PITFT
+                                 : o->ui == OC_UI_PITFT3 ? OC_HUB_UI_PITFT3
+                                 : o->ui == OC_UI_CLI3   ? OC_HUB_UI_CLI3
+                                                         : OC_HUB_UI_CLI;
+            const bool phys = oc_ui_is_pitft(o->ui);
             const struct oc_hub_ui_cfg uc = {
-                .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
-                .session_id = o->session_id, .in_fd = in_fd, .screen_fd = out_fd, .defs = reg,
+                .mode = mode, .origin = h.origin,
+                .session_id = o->session_id, .in_fd = phys ? -1 : in_fd, .screen_fd = phys ? -1 : out_fd,
+                .fb = phys ? &h.ui_fb : nullptr, .gpio = phys ? &h.ui_gpio : nullptr, .defs = reg,
                 .n_defs = nd,
                 .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
                         .attempt = ui_attempt, .report = ui_report},
@@ -1687,8 +1740,9 @@ int oc_role_hub_run(const struct oc_role_opts *o)
                 (void)oc_runlog_line(&h.log,
                                      "UI_START mode=%s keys=%.120s screen=%.120s cols=%u rows=%u cached=%zu stale=%llu "
                                      "stale_capped=%d",
-                                     o->ui == OC_UI_CLI3 ? "cli3" : "cli", o->ui_in != nullptr ? o->ui_in : "stdin",
-                                     o->ui_out != nullptr ? o->ui_out : "stderr", h.ui.d.cols, h.ui.d.rows, h.n_hist,
+                                     oc_ui_kind_name(o->ui),
+                                     phys ? o->ui_gpio : o->ui_in != nullptr ? o->ui_in : "stdin",
+                                     phys ? o->ui_fb : o->ui_out != nullptr ? o->ui_out : "stderr", h.ui.d.cols, h.ui.d.rows, h.n_hist,
                                      (unsigned long long)h.ui.st.stale_discarded, h.ui.st.discard_capped);
             else {
                 (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);

@@ -49,9 +49,23 @@
 #include <stdint.h>
 
 #include "oc_app.h"
+#include "oc_fbdev.h"
+#include "oc_gpio_btn.h"
 #include "oc_runlog.h"
 
-enum oc_hub_ui_mode : uint8_t { OC_HUB_UI_OFF = 0, OC_HUB_UI_CLI, OC_HUB_UI_CLI3 };
+/* Stage 2C: PITFT / PITFT3 run the same oc_app on the physical PiTFT. The
+ * screen is drawn by oc_fbdev (cfg.fb) and raw switch levels come from
+ * oc_gpio_btn (cfg.gpio), debounced by oc_input with
+ * OC_INPUT_DEBOUNCE_DEFAULT_NS (never the CLI's OC_HUB_UI_DEBOUNCE_NS).
+ * Both objects are opened, owned and closed by the caller; in_fd / screen_fd
+ * are unused (-1). The GPIO descriptor is the poll descriptor; every pass also
+ * samples the line values, and oc_hub_ui_next_ns includes the debounce
+ * settle deadline so a press surfaces without waiting for the refresh tick.
+ * There is no stale-input discard: a button already held when the UI starts
+ * settles as held without an event (oc_input), so it cannot act by itself.
+ * A GPIO read error is an input failure, an fbdev write error a display
+ * failure: either makes the UI headless (UI_FAIL), sensing continues. */
+enum oc_hub_ui_mode : uint8_t { OC_HUB_UI_OFF = 0, OC_HUB_UI_CLI, OC_HUB_UI_CLI3, OC_HUB_UI_PITFT, OC_HUB_UI_PITFT3 };
 
 #define OC_HUB_UI_READ_MAX 64u
 #define OC_HUB_UI_REFRESH_NS 250000000ull   /* live status redraw cadence */
@@ -78,11 +92,13 @@ struct oc_hub_ui_ops {
 };
 
 struct oc_hub_ui_cfg {
-    uint8_t mode;                        /* CLI or CLI3 */
+    uint8_t mode;                        /* CLI, CLI3, PITFT or PITFT3 */
     uint8_t origin;                      /* hub input origin */
     uint64_t session_id;                 /* carried in BEGIN acks (oc_dsess results use the same) */
-    int in_fd;                           /* key input; not owned */
-    int screen_fd;                       /* SCREEN output; not owned; never the report channel */
+    int in_fd;                           /* key input; not owned (CLI modes) */
+    int screen_fd;                       /* SCREEN output; not owned; never the report channel (CLI modes) */
+    struct oc_fbdev *fb;                 /* PITFT modes: opened display; not owned */
+    struct oc_gpio_btn *gpio;            /* PITFT modes: requested buttons; not owned */
     const struct oc_ctrl_def *defs;
     size_t n_defs;
     struct oc_hub_ui_ops ops;
@@ -99,7 +115,7 @@ struct oc_hub_ui_stats {
     bool discard_capped;                 /* init hit OC_HUB_UI_DISCARD_MAX */
     bool in_eof;
     int in_err;                          /* read errno (negative), 0 none */
-    int out_err;                         /* fatal SCREEN write error, 0 none */
+    int out_err;                         /* fatal SCREEN / framebuffer write error, 0 none */
     uint64_t svc_ns_max, svc_ns_sum;
     uint64_t svc_hist[OC_HUB_UI_HIST_BUCKETS];
 };

@@ -118,6 +118,10 @@ WORKLOADS = {
     "no-target": {"expect_valid": ("light",), "ready": ("service=ok", "valid_l=1")},
 }
 GRADED_WORKLOAD = "fixed-target"
+# Stage 2C: the integrated physical UI (PiTFT framebuffer + GPIO buttons). The CLI
+# modes (cli, cli3) drive the same state machine over FIFOs but are NOT the
+# physical UI and never satisfy the graded UI requirement.
+PHYSICAL_UI_MODES = ("pitft", "pitft3")
 
 
 def workload_of(meta: dict) -> dict:
@@ -815,9 +819,15 @@ def plan(a) -> dict:
             raise ValueError("a graded run uses the fixed 48 h 30 min plan and default fault schedule")
         if a.expected_bytes_per_hour is None:
             raise ValueError("a graded run needs --expected-bytes-per-hour measured in a rehearsal")
-        if not env.get("OC_UI") and not a.headless_approved:
-            raise ValueError("a graded run uses the integrated physical UI (OC_UI); a headless graded run needs "
-                             "--headless-approved (an approved, documented deviation)")
+        if getattr(a, "expected_rate_basis", None) not in ("measured", "upper-bound"):
+            raise ValueError("a graded run needs --expected-rate-basis measured|upper-bound (how the "
+                             "--expected-bytes-per-hour value was obtained; an estimate is never a measurement)")
+        if env.get("OC_UI") not in PHYSICAL_UI_MODES and not a.headless_approved:
+            raise ValueError("a graded run uses the integrated physical UI (OC_UI=pitft or pitft3; cli/cli3 "
+                             "are not the physical UI); a headless graded run needs --headless-approved "
+                             "(an approved, documented deviation)")
+        if env.get("OC_UI") in PHYSICAL_UI_MODES and (not env.get("OC_UI_FB") or not env.get("OC_UI_GPIO")):
+            raise ValueError("OC_UI=pitft|pitft3 needs OC_UI_FB and OC_UI_GPIO")
         if a.workload not in (None, GRADED_WORKLOAD):
             raise ValueError(f"a graded run uses the {GRADED_WORKLOAD} workload (valid-measurement recovery of "
                              "both readers is required)")
@@ -865,14 +875,19 @@ def cmd_start(a) -> int:
         "schedule": p["schedule"], "settle_s": a.settle_s, "max_postpone_s": a.max_postpone_s,
         "workload": p["workload"],
         "monitor_interval_s": a.monitor_interval_s, "hb_log_ms": int(env.get("OC_HB_LOG_MS", "60000")),
-        "ui": env.get("OC_UI"), "headless_approved": bool(a.headless_approved),
+        "ui": env.get("OC_UI"), "ui_fb": env.get("OC_UI_FB"), "ui_gpio": env.get("OC_UI_GPIO"),
+        "headless_approved": bool(a.headless_approved),
         "exe": exe, "exe_sha256": sha256_file(exe), "launcher": LAUNCHER, "launcher_sha256": sha256_file(LAUNCHER),
         "env_source": os.path.abspath(a.env), "env_source_sha256": sha256_file(a.env),
         "store_dir": env["OC_STORE_DIR"], "lock": env["OC_LOCK"],
         "buildinfo": info, "build_problems": problems,
         "boot_id": boot_id(), "start_mono_ns": mono_ns(), "start_wall": time.time(),
         "host": host_facts(), "disk": {"free_at_start": free, "needed_at_start": int(need)},
-        "expected_bytes_per_hour": expected, "expected_rate_measured": a.expected_bytes_per_hour is not None,
+        "expected_bytes_per_hour": expected,
+        "expected_rate_measured": a.expected_bytes_per_hour is not None
+                                  and getattr(a, "expected_rate_basis", None) == "measured",
+        "expected_rate_basis": getattr(a, "expected_rate_basis", None)
+                               or ("unspecified" if a.expected_bytes_per_hour is not None else "placeholder"),
         "reserve_bytes": reserve, "collector_same_filesystem": collector_same_fs,
     }
     if not collector_same_fs:
@@ -1004,6 +1019,8 @@ def main(argv=None) -> int:
     s.add_argument("--min-duration-s", type=float, help="rehearsal only (default: the planned duration)")
     s.add_argument("--schedule", help="rehearsal only: comp:kind:offset_s,...")
     s.add_argument("--expected-bytes-per-hour", type=float, help="measured rehearsal rate (graded: required)")
+    s.add_argument("--expected-rate-basis", choices=("measured", "upper-bound"),
+                   help="graded: required; 'upper-bound' records a conservative estimate, not a measurement")
     s.add_argument("--reserve-bytes", type=int, default=1 << 30)
     s.add_argument("--monitor-interval-s", type=float, default=10.0)
     s.add_argument("--settle-s", type=float, default=120.0)

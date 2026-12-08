@@ -113,6 +113,11 @@ bool oc_input_next(struct oc_input *in, uint8_t *btn);
 
 bool oc_input_has_back(const struct oc_input *in);
 
+/* Stage 2C: earliest time at which a pending raw level would settle (the
+ * caller must tick then for the press to surface), or UINT64_MAX when nothing
+ * is pending or after a fault. Read-only. */
+uint64_t oc_input_settle_deadline(const struct oc_input *in);
+
 /* Latches failure (err is a negative errno; anything else becomes -EIO) and
  * discards queued events. */
 void oc_input_fault(struct oc_input *in, int err);

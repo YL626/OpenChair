@@ -10,8 +10,7 @@
 #
 # No network dependency: the device must work offline.
 #
-# NOT INSTALLED OR TESTED ON THE PI YET. Hardware group membership is
-# deliberately left open until the devices have been verified on the Pi.
+# NOT INSTALLED OR TESTED ON THE PI YET (Stage 2C prepares it).
 
 [Unit]
 Description=OpenChair wheelchair diagnostic reader (supervisor)
@@ -22,9 +21,11 @@ StartLimitBurst=5
 Type=simple
 User=openchair
 Group=openchair
-# [VERIFY ON PI] device access, e.g. the group owning /dev/i2c-1; PiTFT/GPIO
-# access only after hardware verification.
-#SupplementaryGroups=
+# Stage 2C: least-privilege device access from the ownership observed on the Pi
+# (2026-12-07, Alan): /dev/i2c-1 root:i2c, /dev/gpiochip0 root:gpio, /dev/fb1
+# root:video, all mode 0660. The openchair account already belongs to these
+# groups; naming them here makes the dependency explicit. Never run as root.
+SupplementaryGroups=i2c gpio video
 StateDirectory=openchair
 StateDirectoryMode=0700
 LogsDirectory=openchair

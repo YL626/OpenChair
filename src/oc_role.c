@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "oc_capture.h"
+#include "oc_gpio_btn.h"
 #include "oc_role_hub.h"
 #include "oc_role_reader.h"
 #include "oc_role_supervisor.h"
@@ -30,7 +31,7 @@ enum opt_id {
     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
     O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_SIM_INVALID, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
-    O_UI, O_UI_IN, O_UI_OUT, O_COUNT
+    O_UI, O_UI_IN, O_UI_OUT, O_UI_FB, O_UI_GPIO, O_COUNT
 };
 
 struct optdef {
@@ -39,6 +40,32 @@ struct optdef {
     unsigned roles;
     enum opt_id id;
 };
+
+
+int oc_ui_kind_parse(const char *v, uint8_t *out)
+{
+    static const struct { const char *n; uint8_t k; } K[] = {
+        {"cli", OC_UI_CLI}, {"cli3", OC_UI_CLI3}, {"pitft", OC_UI_PITFT}, {"pitft3", OC_UI_PITFT3}};
+    if (v == nullptr || out == nullptr)
+        return -EINVAL;
+    for (size_t i = 0; i < sizeof K / sizeof K[0]; i++)
+        if (strcmp(v, K[i].n) == 0) {
+            *out = K[i].k;
+            return 0;
+        }
+    return -EINVAL;
+}
+
+const char *oc_ui_kind_name(uint8_t ui)
+{
+    switch (ui) {
+    case OC_UI_CLI: return "cli";
+    case OC_UI_CLI3: return "cli3";
+    case OC_UI_PITFT: return "pitft";
+    case OC_UI_PITFT3: return "pitft3";
+    default: return "off";
+    }
+}
 
 static const struct optdef OPTS[] = {
     {"--simulate", false, R_ALL, O_SIMULATE},
@@ -75,6 +102,8 @@ static const struct optdef OPTS[] = {
     {"--ui", true, R_HUB, O_UI},
     {"--ui-in", true, R_HUB, O_UI_IN},
     {"--ui-out", true, R_HUB, O_UI_OUT},
+    {"--ui-fb", true, R_HUB, O_UI_FB},
+    {"--ui-gpio", true, R_HUB, O_UI_GPIO},
 };
 
 static int fail(char *err, size_t cap, const char *what, const char *detail)
@@ -289,13 +318,22 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char 
         o->store_dir = val;
         return 0;
     case O_UI:
-        if (val != nullptr && strcmp(val, "cli") == 0)
-            o->ui = OC_UI_CLI;
-        else if (val != nullptr && strcmp(val, "cli3") == 0)
-            o->ui = OC_UI_CLI3;
-        else
-            return fail(err, errcap, "--ui must be cli or cli3", val);
+        if (oc_ui_kind_parse(val, &o->ui) != 0)
+            return fail(err, errcap, "--ui must be cli, cli3, pitft or pitft3", val);
         return 0;
+    case O_UI_FB:
+        if (val == nullptr || val[0] != '/')
+            return fail(err, errcap, "--ui-fb must be an absolute path", val);
+        o->ui_fb = val;
+        return 0;
+    case O_UI_GPIO: {
+        struct oc_gpio_btn_cfg gc;
+        const char *why = nullptr;
+        if (oc_gpio_btn_parse(val, &gc, &why) != 0)
+            return fail(err, errcap, why != nullptr ? why : "bad --ui-gpio", val);
+        o->ui_gpio = val;
+        return 0;
+    }
     case O_UI_IN:
     case O_UI_OUT:
         if (val == nullptr || val[0] != '/')
@@ -388,7 +426,7 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
         /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
         if (seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
             return fail(err, errcap, "--fusion-test-begin-ms requires --unsupervised-test", nullptr);
-        if (seen[O_UI] && (!seen[O_UI_IN] || !seen[O_UI_OUT]))
+        if (seen[O_UI] && !oc_ui_is_pitft(o->ui) && (!seen[O_UI_IN] || !seen[O_UI_OUT]))
             return fail(err, errcap,
                         "--ui under --supervised requires --ui-in and --ui-out (dedicated "
                         "endpoints; never the supervisor's inherited stdio)", nullptr);
@@ -426,6 +464,20 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
                         o->store_dir);
         if ((seen[O_UI_IN] || seen[O_UI_OUT]) && !seen[O_UI])
             return fail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
+        if (oc_ui_is_pitft(o->ui)) {
+            if (!seen[O_UI_FB] || !seen[O_UI_GPIO])
+                return fail(err, errcap, "--ui pitft|pitft3 requires --ui-fb and --ui-gpio", nullptr);
+            if (seen[O_UI_IN] || seen[O_UI_OUT])
+                return fail(err, errcap, "--ui pitft|pitft3 excludes --ui-in / --ui-out", nullptr);
+            struct oc_gpio_btn_cfg gc;
+            (void)oc_gpio_btn_parse(o->ui_gpio, &gc, nullptr);   /* validated at parse */
+            const bool back = (gc.present_mask & OC_BTN_BIT(OC_BTN_BACK)) != 0;
+            if (back != (o->ui == OC_UI_PITFT))
+                return fail(err, errcap, "--ui pitft needs BACK in --ui-gpio; pitft3 must not list BACK",
+                            o->ui_gpio);
+        } else if (seen[O_UI_FB] || seen[O_UI_GPIO]) {
+            return fail(err, errcap, "--ui-fb / --ui-gpio require --ui pitft|pitft3", nullptr);
+        }
         if (seen[O_UI_IN] != seen[O_UI_OUT])
             return fail(err, errcap, "--ui-in and --ui-out go together", nullptr);
         if (seen[O_UI_IN] && oc_role_paths_overlap(o->ui_in, o->ui_out))
@@ -540,6 +592,9 @@ void oc_role_usage(FILE *out)
           "                 [--ui cli|cli3 [--ui-in FIFO --ui-out FIFO]]   (S9.2/S10.1: text UI; keys\n"
           "                  u/d/b/e, SCREEN lines; on stdin/stderr, or on the dedicated FIFOs the hub\n"
           "                  opens itself (required under --supervised); cli3 = no BACK key)\n"
+          "                 [--ui pitft|pitft3 --ui-fb DEV --ui-gpio SPEC]   (Stage 2C: physical PiTFT;\n"
+          "                  SPEC = CHIP:UP=N,DOWN=N,ENTER=N[,BACK=N]:active-low|active-high:\n"
+          "                  pull-up|pull-down|bias-off|as-is; pitft3 = no BACK)\n"
           "       openchair --role light|distance (--input sim|live | --simulate)\n"
           "                 --runtime-dir DIR --session-id HEX --instance N\n"
           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"

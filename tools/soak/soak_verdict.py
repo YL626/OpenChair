@@ -189,6 +189,43 @@ def fault_trials(meta, inj_recs, events, start, stop):
     return out
 
 
+def physical_ui(meta, events, raw) -> tuple[str, dict]:
+    """Stage 2C: the graded run uses the integrated physical UI, EVIDENCED, not just configured.
+    PASS: meta.ui is a physical mode, every hub instance seen in the fallback log logged
+    UI_START with a physical mode on raw/supervisor.stdout, and no UI_FAIL appears. FAIL:
+    a non-physical UI was configured (cli/cli3 or none, without an approved headless deviation),
+    a UI_START names another mode, or any UI_FAIL (the UI went headless during the run).
+    INCOMPLETE: fewer physical UI_START lines than hub instances (missing evidence). An approved
+    headless deviation is reported as such (PASS with the note), never as a physical UI."""
+    ui = meta.get("ui")
+    if ui not in ocsoak.PHYSICAL_UI_MODES:
+        if meta.get("headless_approved"):
+            return "PASS", {"ui": ui, "note": "approved headless deviation (documented); NOT the physical UI"}
+        return "FAIL", {"ui": ui, "note": "the configured UI is not the physical PiTFT UI"}
+    starts, other, fails = 0, [], []
+    path = os.path.join(raw, "supervisor.stdout")
+    if os.path.exists(path):
+        with open(path, errors="replace") as f:
+            for line in f:
+                t = oclog.parse_tagged(line)
+                if t is None:
+                    continue
+                if t[0] == "UI_START":
+                    if t[1].get("mode") in ocsoak.PHYSICAL_UI_MODES:
+                        starts += 1
+                    else:
+                        other.append(t[1].get("mode"))
+                elif t[0] == "UI_FAIL":
+                    fails.append(line.strip()[:200])
+    hubs = sorted({e.inst for e in events if e.comp == "hub" and e.inst is not None})
+    d = {"ui": ui, "ui_starts": starts, "hub_instances": len(hubs), "other_modes": other, "ui_fail": fails[:5]}
+    if other or fails:
+        return "FAIL", d
+    if starts == 0 or starts < len(hubs):
+        return "INCOMPLETE", d
+    return "PASS", d
+
+
 def storage_finalization(meta, events, raw) -> tuple[str, dict]:
     """Stage 2B (notes 37.11, Kacper's PR #61 review item 4). The run's persistent store must
     be finalized and that must be EVIDENCED, never inferred from an exit status (the hub exits
@@ -393,7 +430,7 @@ def evaluate(run: str) -> dict:
     fin = next((r for r in runner if r.get("type") == "FINALIZED"), None)
     sha_end_ok = fin is not None and fin.get("binary_sha256_end") == meta.get("exe_sha256")
     origin_live = sc is not None and sc.origin == "LIVE"
-    ui_ok = bool(meta.get("ui")) or bool(meta.get("headless_approved"))
+    ui_ok = meta.get("ui") in ocsoak.PHYSICAL_UI_MODES or bool(meta.get("headless_approved"))
     pc = {"mode": meta.get("mode"), "input": meta.get("input"), "startup_origin": sc.origin if sc else None,
           "workload": meta.get("workload"),
           "build_problems": bp, "binary_unchanged": sha_end_ok, "ui": meta.get("ui"),
@@ -405,6 +442,10 @@ def evaluate(run: str) -> dict:
         ck.add("graded_configuration", "project",
                "PASS" if (not bp and sha_end_ok and origin_live and ui_ok
                           and meta.get("workload") == ocsoak.GRADED_WORKLOAD) else "FAIL", pc)
+    pust, pud = physical_ui(meta, events, raw)
+    if not graded and pust != "PASS":
+        pust = "REVIEW"                             # rehearsals report it; only a graded run requires it
+    ck.add("physical_ui", "project", pust, pud)
     sfst, sfd = storage_finalization(meta, events, raw)
     ck.add("storage_finalization", "project", sfst, sfd)
     bad_faults = [r for r in rows if not fault_ok(r)]

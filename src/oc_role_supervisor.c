@@ -18,6 +18,7 @@
 #include "oc_clock.h"
 #include "oc_ctl_chan.h"
 #include "oc_fallback_log.h"
+#include "oc_gpio_btn.h"
 #include "oc_hub.h"
 #include "oc_ipc_msg.h"
 #include "oc_recovery.h"
@@ -59,7 +60,7 @@ static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
 enum sopt {
     S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
     S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY,
-    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_CSTAT, S_COUNT
+    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_UI_FB, S_UI_GPIO, S_CSTAT, S_COUNT
 };
 
 static const struct {
@@ -93,6 +94,8 @@ static const struct {
     {"--ui", true, S_UI, 0, 0},
     {"--ui-in", true, S_UI_IN, 0, 0},
     {"--ui-out", true, S_UI_OUT, 0, 0},
+    {"--ui-fb", true, S_UI_FB, 0, 0},       /* Stage 2C: physical PiTFT, forwarded to every hub */
+    {"--ui-gpio", true, S_UI_GPIO, 0, 0},
     {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports; 1..99 refused (C2) */
 };
 
@@ -146,13 +149,17 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
             o->input = OC_INPUT_SIM;
             break;
         case S_UI:
-            if (strcmp(v, "cli") == 0)
-                o->ui = OC_UI_CLI;
-            else if (strcmp(v, "cli3") == 0)
-                o->ui = OC_UI_CLI3;
-            else
-                return sfail(err, errcap, "--ui must be cli or cli3", v);
+            if (oc_ui_kind_parse(v, &o->ui) != 0)
+                return sfail(err, errcap, "--ui must be cli, cli3, pitft or pitft3", v);
             break;
+        case S_UI_GPIO: {
+            struct oc_gpio_btn_cfg gc;
+            const char *why = nullptr;
+            if (oc_gpio_btn_parse(v, &gc, &why) != 0)
+                return sfail(err, errcap, why != nullptr ? why : "bad --ui-gpio", v);
+            o->ui_gpio = v;
+            break;
+        }
         case S_RUNTIME:
         case S_LOG:
         case S_CAP_DIR:
@@ -161,6 +168,7 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
         case S_STORE:
         case S_UI_IN:
         case S_UI_OUT:
+        case S_UI_FB:
             if (v[0] != '/')
                 return sfail(err, errcap, "path must be absolute", argv[i - 1]);
             if (id == S_STORE)
@@ -169,6 +177,8 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
                 o->ui_in = v;
             else if (id == S_UI_OUT)
                 o->ui_out = v;
+            else if (id == S_UI_FB)
+                o->ui_fb = v;
             else if (id == S_RUNTIME)
                 o->runtime_dir = v;
             else if (id == S_LOG)
@@ -240,7 +250,20 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
     }
     if ((o->ui_in != nullptr || o->ui_out != nullptr) && o->ui == OC_UI_OFF)
         return sfail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
-    if (o->ui != OC_UI_OFF) {
+    if (oc_ui_is_pitft(o->ui)) {
+        if (o->ui_fb == nullptr || o->ui_gpio == nullptr)
+            return sfail(err, errcap, "--ui pitft|pitft3 requires --ui-fb and --ui-gpio", nullptr);
+        if (o->ui_in != nullptr || o->ui_out != nullptr)
+            return sfail(err, errcap, "--ui pitft|pitft3 excludes --ui-in / --ui-out", nullptr);
+        struct oc_gpio_btn_cfg gc;
+        (void)oc_gpio_btn_parse(o->ui_gpio, &gc, nullptr);   /* validated at parse */
+        if (((gc.present_mask & OC_BTN_BIT(OC_BTN_BACK)) != 0) != (o->ui == OC_UI_PITFT))
+            return sfail(err, errcap, "--ui pitft needs BACK in --ui-gpio; pitft3 must not list BACK", o->ui_gpio);
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--ui excludes --capture-dir (the UI owns the capture session)", nullptr);
+    } else if (o->ui_fb != nullptr || o->ui_gpio != nullptr) {
+        return sfail(err, errcap, "--ui-fb / --ui-gpio require --ui pitft|pitft3", nullptr);
+    } else if (o->ui != OC_UI_OFF) {
         if (o->ui_in == nullptr || o->ui_out == nullptr)
             return sfail(err, errcap,
                          "--ui requires --ui-in and --ui-out (dedicated endpoints the hub opens; the "
@@ -266,6 +289,7 @@ static void sup_usage(FILE *out)
           "                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]\n"
           "                 [--restart-grace-ms N] [--restart-ready-ms N]\n"
           "                 [--store-dir DIR] [--ui cli|cli3 --ui-in FIFO --ui-out FIFO]\n"
+          "                 [--ui pitft|pitft3 --ui-fb DEV --ui-gpio SPEC]   (Stage 2C: physical PiTFT)\n"
           "                 [--child-stat-ms N]\n"
           "Starts and supervises the hub and both readers and restarts a failed child.\n"
           "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n"
@@ -531,7 +555,14 @@ static int spawn_child(struct sup *s, enum cid id)
         av[n++] = "--store-dir";
         av[n++] = s->o->store_dir;
     }
-    if (id == C_HUB && s->o->ui != OC_UI_OFF) {
+    if (id == C_HUB && oc_ui_is_pitft(s->o->ui)) {
+        av[n++] = "--ui";
+        av[n++] = oc_ui_kind_name(s->o->ui);
+        av[n++] = "--ui-fb";
+        av[n++] = s->o->ui_fb;
+        av[n++] = "--ui-gpio";
+        av[n++] = s->o->ui_gpio;
+    } else if (id == C_HUB && s->o->ui != OC_UI_OFF) {
         av[n++] = "--ui";
         av[n++] = s->o->ui == OC_UI_CLI3 ? "cli3" : "cli";
         av[n++] = "--ui-in";

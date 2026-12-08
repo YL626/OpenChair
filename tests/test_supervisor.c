@@ -3143,6 +3143,8 @@ static void e_sui_display_full_then_gone(void)
     CHECK(out_last(&r, "UISTAT tag=FINAL", NULL, "screen_dropped=") > 0);
 }
 
+#define G3 "/dev/gpiochip0:UP=17,DOWN=22,ENTER=23:active-low:pull-up"
+#define G4 "/dev/gpiochip0:UP=17,DOWN=22,ENTER=23,BACK=27:active-low:pull-up"
 static void e_parse(void)
 {
     struct oc_sup_opts o;
@@ -3230,6 +3232,30 @@ static void e_parse(void)
     S1("--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
     CHECK(rc == -EINVAL);                                   /* endpoints need --ui */
     S1("--ui", "tft", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);
+    /* Stage 2C: physical PiTFT forwarding (devices instead of FIFOs). */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3);
+    CHECK(rc == 0 && o.ui == OC_UI_PITFT3 && strcmp(o.ui_fb, "/dev/fb1") == 0 && o.ui_gpio != NULL &&
+          o.ui_in == NULL);
+    S1("--ui", "pitft", "--ui-fb", "/dev/fb1", "--ui-gpio", G4);
+    CHECK(rc == 0 && o.ui == OC_UI_PITFT);
+    S1("--ui", "pitft", "--ui-fb", "/dev/fb1", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);                                   /* pitft needs BACK */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G4);
+    CHECK(rc == -EINVAL);                                   /* pitft3 must not list BACK */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1");
+    CHECK(rc == -EINVAL);
+    S1("--ui", "pitft3", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);
+    S1("--ui", "pitft3", "--ui-fb", "fb1", "--ui-gpio", G3);
+    CHECK(rc == -EINVAL);                                   /* absolute */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", "/dev/gpiochip0:UP=17:active-low:pull-up");
+    CHECK(rc == -EINVAL && strstr(err, "ENTER") != NULL);   /* spec validated at parse */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3, "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s");
+    CHECK(rc == -EINVAL);                                   /* devices or FIFOs, not both */
+    S1("--ui", "cli", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/s", "--ui-fb", "/dev/fb1");
+    CHECK(rc == -EINVAL);                                   /* devices need pitft */
+    S1("--ui", "pitft3", "--ui-fb", "/dev/fb1", "--ui-gpio", G3, "--capture-dir", "/tmp/c");
     CHECK(rc == -EINVAL);
     S1("--ui", "cli", "--ui-in", "/tmp/u/k", "--ui-out", "/tmp/u/k");
     CHECK(rc == -EINVAL);
