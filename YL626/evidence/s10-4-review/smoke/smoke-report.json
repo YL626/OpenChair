@@ -1,0 +1,122 @@
+{
+ "ok": true,
+ "evidence_class": "HOST-GENERATED, SIMULATED",
+ "expectations": [
+  {
+   "expectation": "A: supervisor reached STARTUP_COMPLETE",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "expectation": "C: concurrent launch refused by the instance lock (exit 75)",
+   "ok": true,
+   "detail": {
+    "exit": 75
+   }
+  },
+  {
+   "expectation": "A: second runner on the same run refused",
+   "ok": true,
+   "detail": "ocsoak: refused: another runner holds this run"
+  },
+  {
+   "expectation": "A: runner finished",
+   "ok": true,
+   "detail": {
+    "exit": 0
+   }
+  },
+  {
+   "expectation": "A: every course/project check PASS except build identity",
+   "ok": true,
+   "detail": {
+    "evidence_integrity": "PASS",
+    "timestamped_startup": "PASS",
+    "continuous_duration": "PASS",
+    "hourly_heartbeats": "PASS",
+    "process_liveness": "PASS",
+    "resident_memory": "PASS",
+    "cumulative_counts": "PASS",
+    "injected_fault_recovered": "PASS",
+    "orderly_end": "PASS",
+    "all_planned_faults": "PASS",
+    "no_unexplained_restarts": "PASS",
+    "monitor_coverage": "PASS",
+    "runner_continuity_and_disk": "PASS"
+   }
+  },
+  {
+   "expectation": "A: verdict is a rehearsal verdict, never a graded pass",
+   "ok": true,
+   "detail": "REHEARSAL-REVIEW"
+  },
+  {
+   "expectation": "A: unidentified development build reported (REVIEW)",
+   "ok": true,
+   "detail": "REVIEW"
+  },
+  {
+   "expectation": "A: storage growth measured for the disk projection",
+   "ok": true,
+   "detail": 11541425.0
+  },
+  {
+   "expectation": "A: both faults delivered once through pidfd",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "expectation": "B: first fault delivered before the runner is killed",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "expectation": "B: supervisor survives the runner's death",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "expectation": "B: resumed runner finished",
+   "ok": true,
+   "detail": {
+    "exit": 0
+   }
+  },
+  {
+   "expectation": "B: no fault repeated after resume",
+   "ok": true,
+   "detail": [
+    "f1",
+    "f2"
+   ]
+  },
+  {
+   "expectation": "B: exit status recorded as unavailable, not invented",
+   "ok": true,
+   "detail": [
+    {
+     "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+     "gen": 1,
+     "mono_ns": 108903930235156,
+     "note": "resumed runner is not the parent; the exit status cannot be observed",
+     "returncode": null,
+     "run_id": "83ec5f9d656147bf88941be2d42283e1",
+     "source": "unavailable",
+     "type": "SUPERVISOR_EXIT",
+     "wall": 1796266528.1730359
+    }
+   ]
+  },
+  {
+   "expectation": "B: reattachment recorded with the same boot ID",
+   "ok": true,
+   "detail": null
+  },
+  {
+   "expectation": "B: verdict INCOMPLETE (orderly end unproven), faults recovered",
+   "ok": true,
+   "detail": "REHEARSAL-INCOMPLETE"
+  }
+ ],
+ "runtime_base": "/tmp/ocs.849g4wde"
+}

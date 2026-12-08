@@ -1,0 +1,3 @@
+sh -n ok: deploy/openchair-run.sh
+sh -n ok: tools/soak/buildinfo.sh
+py_compile-ok

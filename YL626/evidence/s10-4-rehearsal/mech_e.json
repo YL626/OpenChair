@@ -1,0 +1,1360 @@
+{
+ "origin": "SIMULATED",
+ "host": "YLSTATION",
+ "flog": {
+  "lines": 349,
+  "events": 349,
+  "other_lines": 0,
+  "malformed": 0,
+  "duplicates": 0,
+  "conflicts": [],
+  "seq_gaps": [],
+  "missing_prefix": [],
+  "no_mono": 0,
+  "sessions": [
+   "3736663d1ed51b89"
+  ]
+ },
+ "injections": {
+  "trials": [
+   {
+    "id": "f1",
+    "kind": "crash",
+    "comp": "light",
+    "pid": 479159,
+    "inst": 1,
+    "origin": "SIMULATED",
+    "reasons": [],
+    "policy_backoff_ms": 1000,
+    "fails_in_window": 1,
+    "detect_event": "CONTROL_EOF",
+    "new_inst": 4,
+    "detect_ms": 0.22244,
+    "spawn_ms": 1010.876611,
+    "ready_ms": 1016.339528,
+    "first_sample_ms": 1031.531499,
+    "valid_ms": 1033.811958,
+    "status": "RECOVERED"
+   },
+   {
+    "id": "f2",
+    "kind": "crash",
+    "comp": "distance",
+    "pid": 479160,
+    "inst": 2,
+    "origin": "SIMULATED",
+    "reasons": [],
+    "policy_backoff_ms": 1000,
+    "fails_in_window": 1,
+    "detect_event": "CONTROL_EOF",
+    "new_inst": 5,
+    "detect_ms": 0.296138,
+    "spawn_ms": 1009.754432,
+    "ready_ms": 1015.196763,
+    "first_sample_ms": 1060.438125,
+    "valid_ms": 1062.635629,
+    "status": "RECOVERED"
+   },
+   {
+    "id": "f3",
+    "kind": "hang",
+    "comp": "light",
+    "pid": 481692,
+    "inst": 4,
+    "origin": "SIMULATED",
+    "reasons": [],
+    "policy_backoff_ms": 1000,
+    "fails_in_window": 1,
+    "detect_event": "RECOVERY_STATE/HANG",
+    "new_inst": 6,
+    "detect_ms": 2606.780427,
+    "spawn_ms": 3620.993269,
+    "ready_ms": 3625.470639,
+    "first_sample_ms": 3642.591469,
+    "valid_ms": 3644.838253,
+    "status": "RECOVERED"
+   },
+   {
+    "id": "f4",
+    "kind": "crash",
+    "comp": "hub",
+    "pid": 479158,
+    "inst": 3,
+    "origin": "SIMULATED",
+    "reasons": [],
+    "policy_backoff_ms": 1000,
+    "fails_in_window": 1,
+    "detect_event": "CONTROL_EOF",
+    "new_inst": 7,
+    "detect_ms": 1.119009,
+    "spawn_ms": 1006.680097,
+    "ready_ms": 1015.067272,
+    "first_sample_ms": 1515.70614,
+    "valid_ms": 1543.189144,
+    "status": "RECOVERED"
+   }
+  ],
+  "summary": {
+   "crash/hub": {
+    "trials": 1,
+    "status": {
+     "RECOVERED": 1
+    },
+    "detect_ms": {
+     "n": 1,
+     "min": 1.119009,
+     "p50": 1.119009,
+     "p95": 1.119009,
+     "p99": 1.119009,
+     "max": 1.119009,
+     "mean": 1.119009,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "spawn_ms": {
+     "n": 1,
+     "min": 1006.680097,
+     "p50": 1006.680097,
+     "p95": 1006.680097,
+     "p99": 1006.680097,
+     "max": 1006.680097,
+     "mean": 1006.680097,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "ready_ms": {
+     "n": 1,
+     "min": 1015.067272,
+     "p50": 1015.067272,
+     "p95": 1015.067272,
+     "p99": 1015.067272,
+     "max": 1015.067272,
+     "mean": 1015.067272,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "first_sample_ms": {
+     "n": 1,
+     "min": 1515.70614,
+     "p50": 1515.70614,
+     "p95": 1515.70614,
+     "p99": 1515.70614,
+     "max": 1515.70614,
+     "mean": 1515.70614,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_ms": {
+     "n": 1,
+     "min": 1543.189144,
+     "p50": 1543.189144,
+     "p95": 1543.189144,
+     "p99": 1543.189144,
+     "max": 1543.189144,
+     "mean": 1543.189144,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_minus_backoff_ms": {
+     "n": 1,
+     "min": 543.1891439999999,
+     "p50": 543.1891439999999,
+     "p95": 543.1891439999999,
+     "p99": 543.1891439999999,
+     "max": 543.1891439999999,
+     "mean": 543.1891439999999,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "policy_backoff_ms": {
+     "n": 1,
+     "min": 1000,
+     "p50": 1000,
+     "p95": 1000,
+     "p99": 1000,
+     "max": 1000,
+     "mean": 1000.0,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "by_isolation": {
+     "isolated": {
+      "trials": 1,
+      "status": {
+       "RECOVERED": 1
+      },
+      "detect_ms": {
+       "n": 1,
+       "min": 1.119009,
+       "p50": 1.119009,
+       "p95": 1.119009,
+       "p99": 1.119009,
+       "max": 1.119009,
+       "mean": 1.119009,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "spawn_ms": {
+       "n": 1,
+       "min": 1006.680097,
+       "p50": 1006.680097,
+       "p95": 1006.680097,
+       "p99": 1006.680097,
+       "max": 1006.680097,
+       "mean": 1006.680097,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "ready_ms": {
+       "n": 1,
+       "min": 1015.067272,
+       "p50": 1015.067272,
+       "p95": 1015.067272,
+       "p99": 1015.067272,
+       "max": 1015.067272,
+       "mean": 1015.067272,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "first_sample_ms": {
+       "n": 1,
+       "min": 1515.70614,
+       "p50": 1515.70614,
+       "p95": 1515.70614,
+       "p99": 1515.70614,
+       "max": 1515.70614,
+       "mean": 1515.70614,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_ms": {
+       "n": 1,
+       "min": 1543.189144,
+       "p50": 1543.189144,
+       "p95": 1543.189144,
+       "p99": 1543.189144,
+       "max": 1543.189144,
+       "mean": 1543.189144,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_minus_backoff_ms": {
+       "n": 1,
+       "min": 543.1891439999999,
+       "p50": 543.1891439999999,
+       "p95": 543.1891439999999,
+       "p99": 543.1891439999999,
+       "max": 543.1891439999999,
+       "mean": 543.1891439999999,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "policy_backoff_ms": {
+       "n": 1,
+       "min": 1000,
+       "p50": 1000,
+       "p95": 1000,
+       "p99": 1000,
+       "max": 1000,
+       "mean": 1000.0,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      }
+     },
+     "repeated": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     },
+     "unclassified": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "crash/reader": {
+    "trials": 2,
+    "status": {
+     "RECOVERED": 2
+    },
+    "detect_ms": {
+     "n": 2,
+     "min": 0.22244,
+     "p50": 0.22244,
+     "p95": 0.296138,
+     "p99": 0.296138,
+     "max": 0.296138,
+     "mean": 0.259289,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "spawn_ms": {
+     "n": 2,
+     "min": 1009.754432,
+     "p50": 1009.754432,
+     "p95": 1010.876611,
+     "p99": 1010.876611,
+     "max": 1010.876611,
+     "mean": 1010.3155214999999,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "ready_ms": {
+     "n": 2,
+     "min": 1015.196763,
+     "p50": 1015.196763,
+     "p95": 1016.339528,
+     "p99": 1016.339528,
+     "max": 1016.339528,
+     "mean": 1015.7681455,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "first_sample_ms": {
+     "n": 2,
+     "min": 1031.531499,
+     "p50": 1031.531499,
+     "p95": 1060.438125,
+     "p99": 1060.438125,
+     "max": 1060.438125,
+     "mean": 1045.984812,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_ms": {
+     "n": 2,
+     "min": 1033.811958,
+     "p50": 1033.811958,
+     "p95": 1062.635629,
+     "p99": 1062.635629,
+     "max": 1062.635629,
+     "mean": 1048.2237935,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_minus_backoff_ms": {
+     "n": 2,
+     "min": 33.811958000000004,
+     "p50": 33.811958000000004,
+     "p95": 62.63562900000011,
+     "p99": 62.63562900000011,
+     "max": 62.63562900000011,
+     "mean": 48.223793500000056,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "policy_backoff_ms": {
+     "n": 2,
+     "min": 1000,
+     "p50": 1000,
+     "p95": 1000,
+     "p99": 1000,
+     "max": 1000,
+     "mean": 1000.0,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "by_isolation": {
+     "isolated": {
+      "trials": 2,
+      "status": {
+       "RECOVERED": 2
+      },
+      "detect_ms": {
+       "n": 2,
+       "min": 0.22244,
+       "p50": 0.22244,
+       "p95": 0.296138,
+       "p99": 0.296138,
+       "max": 0.296138,
+       "mean": 0.259289,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "spawn_ms": {
+       "n": 2,
+       "min": 1009.754432,
+       "p50": 1009.754432,
+       "p95": 1010.876611,
+       "p99": 1010.876611,
+       "max": 1010.876611,
+       "mean": 1010.3155214999999,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "ready_ms": {
+       "n": 2,
+       "min": 1015.196763,
+       "p50": 1015.196763,
+       "p95": 1016.339528,
+       "p99": 1016.339528,
+       "max": 1016.339528,
+       "mean": 1015.7681455,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "first_sample_ms": {
+       "n": 2,
+       "min": 1031.531499,
+       "p50": 1031.531499,
+       "p95": 1060.438125,
+       "p99": 1060.438125,
+       "max": 1060.438125,
+       "mean": 1045.984812,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_ms": {
+       "n": 2,
+       "min": 1033.811958,
+       "p50": 1033.811958,
+       "p95": 1062.635629,
+       "p99": 1062.635629,
+       "max": 1062.635629,
+       "mean": 1048.2237935,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_minus_backoff_ms": {
+       "n": 2,
+       "min": 33.811958000000004,
+       "p50": 33.811958000000004,
+       "p95": 62.63562900000011,
+       "p99": 62.63562900000011,
+       "max": 62.63562900000011,
+       "mean": 48.223793500000056,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "policy_backoff_ms": {
+       "n": 2,
+       "min": 1000,
+       "p50": 1000,
+       "p95": 1000,
+       "p99": 1000,
+       "max": 1000,
+       "mean": 1000.0,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      }
+     },
+     "repeated": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     },
+     "unclassified": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "hang/reader": {
+    "trials": 1,
+    "status": {
+     "RECOVERED": 1
+    },
+    "detect_ms": {
+     "n": 1,
+     "min": 2606.780427,
+     "p50": 2606.780427,
+     "p95": 2606.780427,
+     "p99": 2606.780427,
+     "max": 2606.780427,
+     "mean": 2606.780427,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "spawn_ms": {
+     "n": 1,
+     "min": 3620.993269,
+     "p50": 3620.993269,
+     "p95": 3620.993269,
+     "p99": 3620.993269,
+     "max": 3620.993269,
+     "mean": 3620.993269,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "ready_ms": {
+     "n": 1,
+     "min": 3625.470639,
+     "p50": 3625.470639,
+     "p95": 3625.470639,
+     "p99": 3625.470639,
+     "max": 3625.470639,
+     "mean": 3625.470639,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "first_sample_ms": {
+     "n": 1,
+     "min": 3642.591469,
+     "p50": 3642.591469,
+     "p95": 3642.591469,
+     "p99": 3642.591469,
+     "max": 3642.591469,
+     "mean": 3642.591469,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_ms": {
+     "n": 1,
+     "min": 3644.838253,
+     "p50": 3644.838253,
+     "p95": 3644.838253,
+     "p99": 3644.838253,
+     "max": 3644.838253,
+     "mean": 3644.838253,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "valid_minus_backoff_ms": {
+     "n": 1,
+     "min": 2644.838253,
+     "p50": 2644.838253,
+     "p95": 2644.838253,
+     "p99": 2644.838253,
+     "max": 2644.838253,
+     "mean": 2644.838253,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "policy_backoff_ms": {
+     "n": 1,
+     "min": 1000,
+     "p50": 1000,
+     "p95": 1000,
+     "p99": 1000,
+     "max": 1000,
+     "mean": 1000.0,
+     "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+    },
+    "by_isolation": {
+     "isolated": {
+      "trials": 1,
+      "status": {
+       "RECOVERED": 1
+      },
+      "detect_ms": {
+       "n": 1,
+       "min": 2606.780427,
+       "p50": 2606.780427,
+       "p95": 2606.780427,
+       "p99": 2606.780427,
+       "max": 2606.780427,
+       "mean": 2606.780427,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "spawn_ms": {
+       "n": 1,
+       "min": 3620.993269,
+       "p50": 3620.993269,
+       "p95": 3620.993269,
+       "p99": 3620.993269,
+       "max": 3620.993269,
+       "mean": 3620.993269,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "ready_ms": {
+       "n": 1,
+       "min": 3625.470639,
+       "p50": 3625.470639,
+       "p95": 3625.470639,
+       "p99": 3625.470639,
+       "max": 3625.470639,
+       "mean": 3625.470639,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "first_sample_ms": {
+       "n": 1,
+       "min": 3642.591469,
+       "p50": 3642.591469,
+       "p95": 3642.591469,
+       "p99": 3642.591469,
+       "max": 3642.591469,
+       "mean": 3642.591469,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_ms": {
+       "n": 1,
+       "min": 3644.838253,
+       "p50": 3644.838253,
+       "p95": 3644.838253,
+       "p99": 3644.838253,
+       "max": 3644.838253,
+       "mean": 3644.838253,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "valid_minus_backoff_ms": {
+       "n": 1,
+       "min": 2644.838253,
+       "p50": 2644.838253,
+       "p95": 2644.838253,
+       "p99": 2644.838253,
+       "max": 2644.838253,
+       "mean": 2644.838253,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      },
+      "policy_backoff_ms": {
+       "n": 1,
+       "min": 1000,
+       "p50": 1000,
+       "p95": 1000,
+       "p99": 1000,
+       "max": 1000,
+       "mean": 1000.0,
+       "note": "n < 100: p99 is the maximum or near it; read as a bound, not a stable estimate"
+      }
+     },
+     "repeated": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     },
+     "unclassified": {
+      "trials": 0,
+      "status": {},
+      "detect_ms": {
+       "n": 0
+      },
+      "spawn_ms": {
+       "n": 0
+      },
+      "ready_ms": {
+       "n": 0
+      },
+      "first_sample_ms": {
+       "n": 0
+      },
+      "valid_ms": {
+       "n": 0
+      },
+      "valid_minus_backoff_ms": {
+       "n": 0
+      },
+      "policy_backoff_ms": {
+       "n": 0
+      }
+     }
+    }
+   }
+  }
+ },
+ "latency": {
+  "collection": {
+   "samplat": 123,
+   "samplatb": 123,
+   "malformed": 0,
+   "duplicates": 0,
+   "orphan_parts": 0,
+   "iv_gaps": [],
+   "incomplete": 0,
+   "percentile_mismatch": 0
+  },
+  "all": {
+   "light": {
+    "n": 179576,
+    "neg": 0,
+    "over": 0,
+    "min_us": 8,
+    "p50_us": 43,
+    "p95_us": 55,
+    "p99_us": 71,
+    "max_us": 5524,
+    "intervals_used": 62,
+    "excluded_incomplete": 0,
+    "excluded_straddling_window": 0
+   },
+   "distance": {
+    "n": 71902,
+    "neg": 0,
+    "over": 0,
+    "min_us": 9,
+    "p50_us": 43,
+    "p95_us": 51,
+    "p99_us": 71,
+    "max_us": 2400,
+    "intervals_used": 61,
+    "excluded_incomplete": 0,
+    "excluded_straddling_window": 0
+   }
+  },
+  "windows": {}
+ },
+ "loss": {
+  "per_reader_instance": [
+   {
+    "session": "3736663d1ed51b89",
+    "role": "distance",
+    "inst": 2,
+    "reader_line": "STAT",
+    "attempted": 30000,
+    "sent": 30000,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 30000,
+    "hub_seq_lost": 0,
+    "unaccounted": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "role": "distance",
+    "inst": 5,
+    "reader_line": "SUMMARY",
+    "attempted": 41957,
+    "sent": 41927,
+    "drop_disconnected": 30,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 41876,
+    "hub_seq_lost": 0,
+    "unaccounted": 51
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "role": "light",
+    "inst": 1,
+    "reader_line": "STAT",
+    "attempted": 30000,
+    "sent": 30000,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 29999,
+    "hub_seq_lost": 0,
+    "unaccounted": 1
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "role": "light",
+    "inst": 4,
+    "reader_line": "STAT",
+    "attempted": 90001,
+    "sent": 90001,
+    "drop_disconnected": 0,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 89916,
+    "hub_seq_lost": 0,
+    "unaccounted": 85
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "role": "light",
+    "inst": 6,
+    "reader_line": "SUMMARY",
+    "attempted": 59725,
+    "sent": 59650,
+    "drop_disconnected": 75,
+    "drop_backpressure": 0,
+    "drop_send_fail": 0,
+    "delivered_at_hubs": 59524,
+    "hub_seq_lost": 0,
+    "unaccounted": 126
+   }
+  ],
+  "hub_streams": [
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 3,
+    "src": "distance",
+    "inst": 2,
+    "gen": 1,
+    "accepted": 30000,
+    "lost": 0,
+    "unobs": 0,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 0,
+    "conns": 1,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 3,
+    "src": "distance",
+    "inst": 5,
+    "gen": 2,
+    "accepted": 29953,
+    "lost": 0,
+    "unobs": 0,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 1,
+    "conns": 2,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 3,
+    "src": "light",
+    "inst": 1,
+    "gen": 1,
+    "accepted": 29999,
+    "lost": 0,
+    "unobs": 0,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 0,
+    "conns": 1,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 3,
+    "src": "light",
+    "inst": 4,
+    "gen": 2,
+    "accepted": 89916,
+    "lost": 0,
+    "unobs": 0,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 1,
+    "conns": 2,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 3,
+    "src": "light",
+    "inst": 6,
+    "gen": 3,
+    "accepted": 29716,
+    "lost": 0,
+    "unobs": 0,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 2,
+    "conns": 3,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 7,
+    "src": "distance",
+    "inst": 5,
+    "gen": 1,
+    "accepted": 11923,
+    "lost": 0,
+    "unobs": 30034,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 0,
+    "conns": 1,
+    "reconn": 0
+   },
+   {
+    "session": "3736663d1ed51b89",
+    "hub_inst": 7,
+    "src": "light",
+    "inst": 6,
+    "gen": 1,
+    "accepted": 29808,
+    "lost": 0,
+    "unobs": 29917,
+    "dup": 0,
+    "regr": 0,
+    "ts_back": 0,
+    "resets": 0,
+    "conns": 1,
+    "reconn": 0
+   }
+  ],
+  "totals": {
+   "attempted": 251683,
+   "sent": 251578,
+   "drop_disconnected": 105,
+   "drop_backpressure": 0,
+   "drop_send_fail": 0,
+   "delivered_at_hubs": 251315,
+   "hub_seq_lost": 0,
+   "unaccounted": 263
+  },
+  "note": "Hub side: the last SRC line per (hub process, source, reader instance,\ngeneration); 'lost' are numbers skipped inside a stream, 'unobs' numbers\nbefore an instance's first sample at that hub (not loss by themselves).\nReader side: the last STAT, or the final SUMMARY, of each reader instance:\nattempted reads, sent, and drops by cause (unsent_disc: discarded while not\nconnected, e.g. during a hub outage; bp_drop: backpressure; send_fail)."
+ },
+ "hub_summaries": [
+  {
+   "role": "light",
+   "origin": "SIMULATED",
+   "inst": "6",
+   "up": "0",
+   "attempted": "59725",
+   "sent": "59650",
+   "unsent_disc": "75",
+   "bp_drop": "0",
+   "send_fail": "0",
+   "overruns": "0",
+   "connect_attempts": "5",
+   "connects": "2",
+   "disconnects": "1",
+   "rejects": "0",
+   "non_ok": "0",
+   "next_seq": "59725",
+   "log_dropped": "0",
+   "exit": "0"
+  },
+  {
+   "role": "distance",
+   "origin": "SIMULATED",
+   "inst": "5",
+   "up": "0",
+   "attempted": "41957",
+   "sent": "41927",
+   "unsent_disc": "30",
+   "bp_drop": "0",
+   "send_fail": "0",
+   "overruns": "0",
+   "connect_attempts": "5",
+   "connects": "2",
+   "disconnects": "1",
+   "rejects": "0",
+   "non_ok": "0",
+   "next_seq": "41957",
+   "log_dropped": "0",
+   "exit": "0"
+  },
+  {
+   "role": "hub",
+   "origin": "SIMULATED",
+   "exit": "0",
+   "log_dropped": "0"
+  },
+  {
+   "role": "supervisor",
+   "exit": "0",
+   "degraded": "1",
+   "startup_complete": "1",
+   "hub": "exit:0",
+   "light": "exit:0",
+   "distance": "exit:0",
+   "kill_pending": "0",
+   "id_rejects": "0",
+   "rx_bad": "0",
+   "hb_gaps": "0",
+   "ack_unmatched": "0",
+   "log_file_lines": "346",
+   "log_suppressed": "0",
+   "log_lost": "0",
+   "restarts_hub": "1",
+   "restarts_light": "2",
+   "restarts_distance": "1",
+   "shutdown": "clean"
+  }
+ ],
+ "resources": {
+  "processes": [
+   {
+    "pid": 479155,
+    "starttime": 10894388,
+    "role": "supervisor",
+    "inst": null,
+    "samples": 360,
+    "first_mono_ns": 108944141994643,
+    "last_mono_ns": 112536903556116,
+    "cpu_pct": 0.011690171830601634,
+    "rss_kib": {
+     "first": 2340,
+     "last": 2340,
+     "min": 2340,
+     "max": 2340
+    },
+    "fds": {
+     "first": 10,
+     "last": 10,
+     "min": 10,
+     "max": 10
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 479158,
+    "starttime": 10894389,
+    "role": "hub",
+    "inst": 3,
+    "samples": 300,
+    "first_mono_ns": 108944141994643,
+    "last_mono_ns": 111936439597909,
+    "cpu_pct": 0.16408795684763733,
+    "rss_kib": {
+     "first": 2464,
+     "last": 2464,
+     "min": 2464,
+     "max": 2464
+    },
+    "fds": {
+     "first": 14,
+     "last": 14,
+     "min": 13,
+     "max": 14
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 479159,
+    "starttime": 10894391,
+    "role": "light",
+    "inst": 1,
+    "samples": 61,
+    "first_mono_ns": 108944141994643,
+    "last_mono_ns": 109544583653582,
+    "cpu_pct": 0.17487127756181745,
+    "rss_kib": {
+     "first": 2268,
+     "last": 0,
+     "min": 0,
+     "max": 2332
+    },
+    "fds": {
+     "first": 7,
+     "last": 7,
+     "min": 7,
+     "max": 7
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 479160,
+    "starttime": 10894391,
+    "role": "distance",
+    "inst": 2,
+    "samples": 150,
+    "first_mono_ns": 108944141994643,
+    "last_mono_ns": 110435218136286,
+    "cpu_pct": 0.07176025221763518,
+    "rss_kib": {
+     "first": 2304,
+     "last": 2368,
+     "min": 2304,
+     "max": 2368
+    },
+    "fds": {
+     "first": 7,
+     "last": 7,
+     "min": 7,
+     "max": 7
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 481692,
+    "starttime": 10954559,
+    "role": "light",
+    "inst": 4,
+    "samples": 180,
+    "first_mono_ns": 109554590339062,
+    "last_mono_ns": 111345989536380,
+    "cpu_pct": 0.1758402038315097,
+    "rss_kib": {
+     "first": 2328,
+     "last": 2392,
+     "min": 2328,
+     "max": 2392
+    },
+    "fds": {
+     "first": 7,
+     "last": 7,
+     "min": 7,
+     "max": 7
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 485576,
+    "starttime": 11044624,
+    "role": "distance",
+    "inst": 5,
+    "samples": 209,
+    "first_mono_ns": 110455242881146,
+    "last_mono_ns": 112536903556116,
+    "cpu_pct": 0.07301862490253871,
+    "rss_kib": {
+     "first": 2304,
+     "last": 2368,
+     "min": 2304,
+     "max": 2368
+    },
+    "fds": {
+     "first": 7,
+     "last": 7,
+     "min": 6,
+     "max": 7
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 498183,
+    "starttime": 11134960,
+    "role": "light",
+    "inst": 6,
+    "samples": 119,
+    "first_mono_ns": 111355998228124,
+    "last_mono_ns": 112536903556116,
+    "cpu_pct": 0.17444243422144637,
+    "rss_kib": {
+     "first": 2328,
+     "last": 2392,
+     "min": 2328,
+     "max": 2392
+    },
+    "fds": {
+     "first": 7,
+     "last": 7,
+     "min": 6,
+     "max": 7
+    },
+    "threads_max": 1
+   },
+   {
+    "pid": 505916,
+    "starttime": 11194746,
+    "role": "hub",
+    "inst": 7,
+    "samples": 59,
+    "first_mono_ns": 111956467050154,
+    "last_mono_ns": 112536903556116,
+    "cpu_pct": 0.16194708471033695,
+    "rss_kib": {
+     "first": 2468,
+     "last": 2468,
+     "min": 2468,
+     "max": 2468
+    },
+    "fds": {
+     "first": 14,
+     "last": 14,
+     "min": 14,
+     "max": 14
+    },
+    "threads_max": 1
+   }
+  ],
+  "roles": {
+   "supervisor": {
+    "processes": 1,
+    "instances": [
+     null
+    ],
+    "rss_kib_max": 2340,
+    "cpu_pct_max": 0.011690171830601634,
+    "fds_max_by_process": [
+     10
+    ],
+    "fds_constant_across_processes": true
+   },
+   "hub": {
+    "processes": 2,
+    "instances": [
+     3,
+     7
+    ],
+    "rss_kib_max": 2468,
+    "cpu_pct_max": 0.16408795684763733,
+    "fds_max_by_process": [
+     14,
+     14
+    ],
+    "fds_constant_across_processes": true
+   },
+   "light": {
+    "processes": 3,
+    "instances": [
+     1,
+     4,
+     6
+    ],
+    "rss_kib_max": 2392,
+    "cpu_pct_max": 0.1758402038315097,
+    "fds_max_by_process": [
+     7,
+     7,
+     7
+    ],
+    "fds_constant_across_processes": true
+   },
+   "distance": {
+    "processes": 2,
+    "instances": [
+     2,
+     5
+    ],
+    "rss_kib_max": 2368,
+    "cpu_pct_max": 0.07301862490253871,
+    "fds_max_by_process": [
+     7,
+     7
+    ],
+    "fds_constant_across_processes": true
+   }
+  },
+  "supervisor": {
+   "window": "steady",
+   "samples": 360,
+   "fds": {
+    "first": 10,
+    "last": 10,
+    "min": 10,
+    "max": 10
+   },
+   "fd_growth": 0,
+   "rss_kib": {
+    "first": 2340,
+    "last": 2340,
+    "max": 2340
+   },
+   "rss_growth_kib": 0,
+   "cpu_pct": 0.011690171830601634
+  }
+ },
+ "targets": [
+  {
+   "target": "crash_detect_p99_ms (reader)",
+   "isolation": "isolated",
+   "value": 0.296138,
+   "limit": 100.0,
+   "met": true,
+   "reason": "within_limit",
+   "n": 2,
+   "trials": 2,
+   "excluded": {},
+   "unclassified": 0
+  },
+  {
+   "target": "crash_first_valid_p95_ms (reader)",
+   "isolation": "isolated",
+   "value": 1062.635629,
+   "limit": 5000.0,
+   "met": true,
+   "reason": "within_limit",
+   "n": 2,
+   "trials": 2,
+   "excluded": {},
+   "unclassified": 0
+  },
+  {
+   "target": "hang_detect_max_ms (reader)",
+   "isolation": "isolated",
+   "value": 2606.780427,
+   "limit": 3500.0,
+   "met": true,
+   "reason": "within_limit",
+   "n": 1,
+   "trials": 1,
+   "excluded": {},
+   "unclassified": 0
+  },
+  {
+   "target": "latency_idle_p99_us (distance)",
+   "isolation": null,
+   "value": null,
+   "limit": 5000,
+   "met": false,
+   "reason": "no_data",
+   "n": null
+  },
+  {
+   "target": "latency_idle_p99_us (light)",
+   "isolation": null,
+   "value": null,
+   "limit": 5000,
+   "met": false,
+   "reason": "no_data",
+   "n": null
+  },
+  {
+   "target": "latency_loaded_p99_us (distance)",
+   "isolation": null,
+   "value": null,
+   "limit": 20000,
+   "met": false,
+   "reason": "no_data",
+   "n": null
+  },
+  {
+   "target": "latency_loaded_p99_us (light)",
+   "isolation": null,
+   "value": null,
+   "limit": 20000,
+   "met": false,
+   "reason": "no_data",
+   "n": null
+  }
+ ],
+ "injection_records_unparseable": 0
+}

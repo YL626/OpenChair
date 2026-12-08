@@ -1,0 +1,36 @@
+{
+ "arch": "MP",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--input",
+  "sim",
+  "--runtime-dir",
+  "/tmp/ocb.zi7_monv",
+  "--log-dir",
+  "/tmp/claude-1000/-home-rauld-projects-OpenChair/f248c867-b6bc-4ae4-83b6-dd5905453441/scratchpad/cmp-smoke/raw/hang_repeated/MP/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "faults": [
+  [
+   6.0,
+   "light",
+   "hang"
+  ],
+  [
+   15.0,
+   "light",
+   "hang"
+  ],
+  [
+   26.0,
+   "light",
+   "hang"
+  ]
+ ],
+ "startup_mono_ns": 114597804605531,
+ "stop_mono_ns": 114639837643605,
+ "exit": 0
+}

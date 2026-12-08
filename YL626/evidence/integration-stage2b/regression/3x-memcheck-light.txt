@@ -1,0 +1,48 @@
+# 2026-12-06T22:50:48-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ make memcheck-light
+== test_config_words
+== test_config_rejects_invalid
+== test_init_validates_before_hardware
+== test_read_transactions
+== test_read_uses_configured_address
+== test_signed_values
+== test_no_duplicate_samples
+== test_conversion_is_never_read_before_ready
+== test_time_based_conversion
+== test_timeout_when_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_deadline_holds_when_transfers_are_slow
+== test_timeout_each_rate
+== test_sleep_failure_propagates
+== test_clock_failure_propagates
+== test_bus_errors_pass_through_each_step
+== test_config_readback_mismatch
+== test_system_clock
+== test_status_mapping
+== test_light_init_validation
+== test_light_ok_sample
+== test_light_timestamp_taken_after_attempt_even_on_failure
+== test_light_failures_map_and_zero_value
+== test_light_readback_mismatch_is_io_err
+== test_light_seq_counts_attempts
+== test_light_seq_wraps
+== test_light_digital_clipping
+== test_light_health
+== test_light_origin_comes_from_bus
+== test_light_origin_fixed_at_init
+== test_light_clock_failure_keeps_attempt_errno
+== test_light_clock_failure_is_not_fabricated
+== test_light_samples_survive_the_wire
+test_light: all passed
+== test_open_missing_path
+== test_open_args
+== test_open_close_ok
+== test_open_cleans_up_when_adapter_unsuitable
+== test_xfer_builds_rdwr_request
+== test_xfer_single_write
+== test_xfer_errors_and_short_completion
+== test_xfer_eintr_is_retried_but_bounded
+== test_xfer_rejects_bad_requests_without_ioctl
+== test_xfer_after_close
+test_i2c_linux: all passed
+exit=0

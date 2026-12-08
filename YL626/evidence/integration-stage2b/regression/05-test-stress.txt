@@ -1,0 +1,18 @@
+# 2026-12-06T22:42:45-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ make test-stress
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_stress.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o -o build/plain/test_multiproc_stress
+timeout 300 ./build/plain/test_multiproc_stress
+== T7 same-instance respawn with reset sequence: regressions, abuse close
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-lv7fw8
+  T7 old last_seq=600; 100 ms after respawn: regr=8 abusive_closes=1 accepted 601 -> 601
+  T7 B reached its 5th connect attempt 1711 ms after spawn (growing backoff >= 1500 ms)
+  T7 LIMITATION OBSERVED: S3B accepted the respawned process again once its seq passed 600 (accepted now 604); S4 must allocate a fresh instance per spawn
+PASS T7 same-instance respawn with reset sequence: regressions, abuse close
+== T8 descriptor exhaustion: accept backoff, no busy loop, recovery, shutdown
+  T8 raw clients connected: 6 of 6
+  T8 window 1000 ms: hub iterations +27, accept_errors +3, backoffs +3, cpu +0 ticks
+  T8 recovered: distance ACTIVE, accept_errors stable at 9
+  T8 hub exited 432 us after SIGTERM while in accept backoff
+PASS T8 descriptor exhaustion: accept backoff, no busy loop, recovery, shutdown
+test_multiproc_stress: 2/2 scenarios passed, 0 failed check(s) [SIMULATED]
+exit=0

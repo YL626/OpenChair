@@ -1,0 +1,9 @@
+CODE index=0 code_id=F-2-3 pattern=2,3
+CODE index=1 code_id=F-1-4 pattern=1,4
+CODE index=2 code_id=F-3 pattern=3
+CODE index=3 code_id=F-4-1-2 pattern=4,1,2
+CODE index=4 code_id=F-5 pattern=5
+CODE index=5 code_id=F-2-2 pattern=2,2
+CODE index=6 code_id=F-1-1-1 pattern=1,1,1
+CODE index=7 code_id=F-6-2 pattern=6,2
+PROFILE on_ms=100..400 gap_ms=150..500 ggap_ms=900..1600 cgap_ms=2500..6000 max_groups=8 max_flashes=16

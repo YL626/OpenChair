@@ -1,0 +1,26 @@
+{
+ "arch": "MP",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--input",
+  "sim",
+  "--runtime-dir",
+  "/tmp/ocb.dwdqqfdl",
+  "--log-dir",
+  "/tmp/claude-1000/-home-rauld-projects-OpenChair/f248c867-b6bc-4ae4-83b6-dd5905453441/scratchpad/cmp-smoke/raw/crash_isolated/t1/MP/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "faults": [
+  [
+   6.0,
+   "light",
+   "crash"
+  ]
+ ],
+ "startup_mono_ns": 114443501604425,
+ "stop_mono_ns": 114461532957348,
+ "exit": 0
+}

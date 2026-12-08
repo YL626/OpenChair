@@ -1,0 +1,80 @@
+{
+ "tool": "mech_e_demo",
+ "origin": "SIMULATED",
+ "host": "YLSTATION",
+ "kernel": "6.18.33.2-microsoft-standard-WSL2",
+ "python": "3.14.4",
+ "git_head": "1055f8f1c8dac0c023feccd7f54aa46eccca62b0",
+ "exe": "/home/rauld/projects/OpenChair/build/plain/openchair",
+ "exe_sha256": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--simulate",
+  "--runtime-dir",
+  "/tmp/oc.4irk0oj3",
+  "--log-dir",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-4-soak/c1c4-demo/raw/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "args": {
+  "exe": "build/plain/openchair",
+  "out": "/home/rauld/projects/OpenChair/YL626/evidence/s10-4-soak/c1c4-demo",
+  "crashes_per_reader": 1,
+  "hangs_per_reader": 1,
+  "hub_crashes": 1,
+  "idle_s": 5.0,
+  "load_s": 0.0,
+  "load_procs": 0,
+  "child_stat_ms": 1000,
+  "settle_s": 2.0,
+  "recover_timeout_s": 30.0
+ },
+ "windows": {
+  "idle": [
+   106355172044,
+   106360172144
+  ]
+ },
+ "sequence": [
+  {
+   "id": "inj-001",
+   "role": "light",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-002",
+   "role": "distance",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-003",
+   "role": "light",
+   "kind": "hang",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-004",
+   "role": "distance",
+   "kind": "hang",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-005",
+   "role": "hub",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  }
+ ],
+ "note": "host-generated SIMULATED demonstration; not Raspberry Pi evidence",
+ "supervisor_exit": 0
+}

@@ -1,0 +1,50 @@
+# 2026-12-06T20:09:16-07:00 HEAD=9f3ba69 (+ uncommitted Stage 2A changes)
+$ make memcheck-multiproc
+test_backoff: all passed
+test_role_args: all passed
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+rm -f build/valgrind-mp-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 4 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --child-silent-after-fork=no --log-file=build/valgrind-mp-%p.log \
+	./build/plain/test_multiproc
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=8 valgrind=1 dir=/tmp/oc-s3c-ygLvHj
+  T1 elapsed=1910 ms connect_attempts=5 attempted=320 unsent_disc=320
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=70873 light=70856 distance=70885 (harness=70855)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=288 lost=0 unobs=621 | distance accepted=105 (st_other=10) lost=0
+  T3 fd counts hub=14 light=12 distance=12
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=1025 sent=349 bp_drop=55 overruns=3
+  T4 after SIGCONT: hub light lost 0 -> 55
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 200 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 70856, inst 7; reader attempted 1045->1106 unsent_disc 621->641; hub last_seq 1045->1105 lost 55->75 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=197 frozen; light accepted 430 -> 531; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=532 attempted=1228 (bp_drop=55 unsent_disc=641) | hub accepted=532 lost=75 unobs=621
+  T9 latency light: intervals=26 n=532 last: p50_us=256 p99_us=256 max_us=256
+  T9 latency distance: intervals=16 n=197 last: p50_us=79 p99_us=110 max_us=110
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 23188 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+memcheck-multiproc: no errors; logs in build/valgrind-mp-*.log
+exit=0 elapsed_s=11

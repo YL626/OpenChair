@@ -1,0 +1,80 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_capture.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_input.o build/plain/oc_ui_list.o -o build/plain/test_multiproc_capture
+timeout 300 ./build/plain/test_multiproc_capture
+== M1 three-process SIMULATED capture: PASS with exact counts and content
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-cumr34
+[capture dir /tmp/oc-s3c-cap-aZskpt]
+  M1 CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=5000 have_seq=1 first_store_seq=0 last_store_seq=1499 appended=1500 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=1500 uncertain=0 durable_seq=1499 finish_ms=5
+  M1 CAPSRC src=light pre=2 accepted=1000 ok=1000 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=7 first_seq=2 last_seq=1001 last_store_seq=1499 rb0=1000 rb1=1000
+  M1 CAPSRC src=distance pre=0 accepted=500 ok=500 fail=0 not_stored=0 post=1 non_ok=50 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=9 first_seq=0 last_seq=499 last_store_seq=1497 rb0=500 rb1=500
+  M1 CAPRB pass=sync done=1 rc=0 records=1500 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=1499 l_samples=1000 l_prov=1 d_samples=500 d_prov=1
+  M1 CAPRB pass=reopen done=1 rc=0 records=1500 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=1499 l_samples=1000 l_prov=1 d_samples=500 d_prov=1
+  M1 CAPSTORE open_kept=0 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=0 reopen_kept=1500 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=1500
+  M1 CAPLAT what=callback n=1503 max_us=19 total_us=2463 gt1ms=0 gt10ms=0 gt100ms=0
+  M1 CAPLAT what=append n=1500 max_us=14 total_us=1144 gt1ms=0 gt10ms=0 gt100ms=0
+  M1 CAPLAT what=tick n=100 max_us=22 total_us=344 gt1ms=0 gt10ms=0 gt100ms=0
+  M1 CAPLAT what=sync n=1 max_us=3 total_us=3 gt1ms=0 gt10ms=0 gt100ms=0
+  M1 STORE_RECOVER dir=/tmp/oc-s3c-cap-aZskpt trace_kept=0 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=0 ev_kept=0 ev_torn=0 ev_next_seq=0
+  M1 independent: records=1500 light=1000 distance=500 (non_ok=50) gaps l=0 d=0 bad=0
+PASS M1 three-process SIMULATED capture: PASS with exact counts and content
+== M2 reader SIGKILLed mid-capture: capture FAILS honestly, other source still recorded
+openchair: hub: capture FAILED (SOURCE_LOST,SOURCE_STALLED); SIMULATED, not M3 evidence either way data
+[capture dir /tmp/oc-s3c-cap-fhfuQ0]
+  M2 CAPRESULT verdict=FAIL flags=SOURCE_LOST,SOURCE_STALLED origin=SIMULATED window_ms=7000 have_seq=1 first_store_seq=0 last_store_seq=1468 appended=1469 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=1469 uncertain=0 durable_seq=1468 finish_ms=5
+  M2 CAPSRC src=light pre=2 accepted=1399 ok=1399 fail=0 not_stored=0 post=1 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=7 first_seq=2 last_seq=1400 last_store_seq=1468 rb0=1399 rb1=1399
+  M2 CAPSRC src=distance pre=0 accepted=70 ok=70 fail=0 not_stored=0 post=0 non_ok=7 gaps=0 ts_back=0 went_down=1 inst_changed=0 inst=9 first_seq=0 last_seq=69 last_store_seq=207 rb0=70 rb1=70
+  M2 CAPRB pass=sync done=1 rc=0 records=1469 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=1468 l_samples=1399 l_prov=1 d_samples=70 d_prov=1
+  M2 CAPRB pass=reopen done=1 rc=0 records=1469 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=1468 l_samples=1399 l_prov=1 d_samples=70 d_prov=1
+  M2 CAPSTORE open_kept=0 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=0 reopen_kept=1469 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=1469
+  M2 CAPLAT what=callback n=1472 max_us=19 total_us=2403 gt1ms=0 gt10ms=0 gt100ms=0
+  M2 CAPLAT what=append n=1469 max_us=18 total_us=1119 gt1ms=0 gt10ms=0 gt100ms=0
+  M2 CAPLAT what=tick n=139 max_us=18 total_us=376 gt1ms=0 gt10ms=0 gt100ms=0
+  M2 CAPLAT what=sync n=1 max_us=5 total_us=5 gt1ms=0 gt10ms=0 gt100ms=0
+PASS M2 reader SIGKILLed mid-capture: capture FAILS honestly, other source still recorded
+== M3 only one reader: capture never arms, nothing stored, hub keeps sensing
+openchair: hub: capture FAILED (ARM_TIMEOUT); SIMULATED, not M3 evidence either way data
+[capture dir /tmp/oc-s3c-cap-R6CXWA]
+  M3 CAPRESULT verdict=FAIL flags=ARM_TIMEOUT origin=SIMULATED window_ms=0 have_seq=0 first_store_seq=0 last_store_seq=0 appended=0 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=0 uncertain=0 durable_seq=0 finish_ms=0
+  M3 CAPSRC src=light pre=151 accepted=0 ok=0 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=0 first_seq=0 last_seq=0 last_store_seq=0 rb0=0 rb1=0
+  M3 CAPSRC src=distance pre=0 accepted=0 ok=0 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=0 first_seq=0 last_seq=0 last_store_seq=0 rb0=0 rb1=0
+  M3 CAPRB pass=sync done=1 rc=0 records=0 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=0 l_samples=0 l_prov=1 d_samples=0 d_prov=1
+  M3 CAPRB pass=reopen done=1 rc=0 records=0 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=0 l_samples=0 l_prov=1 d_samples=0 d_prov=1
+  M3 CAPSTORE open_kept=0 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=0 reopen_kept=0 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=0
+  M3 CAPLAT what=callback n=151 max_us=0 total_us=23 gt1ms=0 gt10ms=0 gt100ms=0
+  M3 CAPLAT what=append n=0 max_us=0 total_us=0 gt1ms=0 gt10ms=0 gt100ms=0
+  M3 CAPLAT what=tick n=31 max_us=0 total_us=4 gt1ms=0 gt10ms=0 gt100ms=0
+  M3 CAPLAT what=sync n=0 max_us=0 total_us=0 gt1ms=0 gt10ms=0 gt100ms=0
+PASS M3 only one reader: capture never arms, nothing stored, hub keeps sensing
+== M4 real EFBIG from the kernel: honest degraded storage, sensing continues
+openchair: hub: storage failed (TICK_FAILED,STORE_FAILED); samples are no longer being stored
+openchair: hub: capture FAILED (TICK_FAILED,STORE_FAILED,NOT_STORED,NOT_DURABLE); SIMULATED, not M3 evidence either way data
+[capture dir /tmp/oc-s3c-cap-GdftII]
+  M4 STORE_FAIL origin=SIMULATED flags=TICK_FAILED,STORE_FAILED errno=27 (sensing continues; nothing is retried or reported durable)
+  M4 CAPRESULT verdict=FAIL flags=TICK_FAILED,STORE_FAILED,NOT_STORED,NOT_DURABLE origin=SIMULATED window_ms=6000 have_seq=1 first_store_seq=0 last_store_seq=1582 appended=1583 store_failed=1 store_errno=27 tick_fail=1 sync_fail=0 sync_rc=0 close_rc=-27 reopen_rc=0 reopen_done=0 status_valid=1 store=FAILED buffered=0 written=0 durable=1548 uncertain=35 durable_seq=1547 finish_ms=2
+  M4 CAPSRC src=light pre=2 accepted=3000 ok=1130 fail=0 not_stored=1870 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=7 first_seq=2 last_seq=3001 last_store_seq=1581 rb0=1105 rb1=0
+  M4 CAPSRC src=distance pre=0 accepted=1200 ok=453 fail=0 not_stored=747 post=1 non_ok=120 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=9 first_seq=0 last_seq=1199 last_store_seq=1582 rb0=443 rb1=0
+  M4 CAPRB pass=sync done=1 rc=0 records=1548 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=0 last_seen=1547 l_samples=1105 l_prov=1 d_samples=443 d_prov=1
+  M4 CAPRB pass=reopen done=0 rc=0 records=0 decode_err=0 foreign=0 order_err=0 contiguous=0 first_seen=0 last_seen=0 l_samples=0 l_prov=0 d_samples=0 d_prov=0
+  M4 CAPSTORE open_kept=0 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=0 reopen_kept=0 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=0
+  M4 CAPLAT what=callback n=4203 max_us=32 total_us=2992 gt1ms=0 gt10ms=0 gt100ms=0
+  M4 CAPLAT what=append n=1583 max_us=31 total_us=1210 gt1ms=0 gt10ms=0 gt100ms=0
+  M4 CAPLAT what=tick n=46 max_us=13 total_us=290 gt1ms=0 gt10ms=0 gt100ms=0
+  M4 CAPLAT what=sync n=0 max_us=0 total_us=0 gt1ms=0 gt10ms=0 gt100ms=0
+  M4 after failure, recovery kept 1562 trace records (durable at failure: 1548), bad=0
+PASS M4 real EFBIG from the kernel: honest degraded storage, sensing continues
+== M5 hub SIGKILL after a confirmed-durable watermark: retained range verified, restart reports recovery
+[capture dir /tmp/oc-s3c-cap-wAbXtF]
+  M5 last progress before kill: CAPTURE state=RUNNING flags=- origin=SIMULATED have_seq=1 first_store_seq=0 last_store_seq=327 appended=328 store=OK buffered=14 written=0 durable=314 uncertain=0 has_durable=1 durable_seq=313 l_acc=218 l_ok=218 l_fail=0 l_ns=0 d_acc=110 d_ok=110 d_fail=0 d_ns=0 tick_fail=0
+  M5 D=313 F=0; recovery kept 314 records [0..313] torn_bytes=0 damaged=0 bad=0
+  M5 restart STORE_RECOVER dir=/tmp/oc-s3c-cap-wAbXtF trace_kept=314 trace_torn=0 trace_damaged=0 trace_removed=0 trace_gaps=0 trace_next_seq=314 ev_kept=0 ev_torn=0 ev_next_seq=0
+  M5 restart CAPRESULT verdict=PASS flags=- origin=SIMULATED window_ms=4000 have_seq=1 first_store_seq=314 last_store_seq=1513 appended=1200 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=1200 uncertain=0 durable_seq=1513 finish_ms=6
+  M5 restart CAPSRC src=light pre=2 accepted=800 ok=800 fail=0 not_stored=0 post=0 non_ok=0 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=7 first_seq=242 last_seq=1041 last_store_seq=1513 rb0=800 rb1=800
+  M5 restart CAPSRC src=distance pre=0 accepted=400 ok=400 fail=0 not_stored=0 post=1 non_ok=40 gaps=0 ts_back=0 went_down=0 inst_changed=0 inst=9 first_seq=120 last_seq=519 last_store_seq=1511 rb0=400 rb1=400
+  M5 restart CAPRB pass=sync done=1 rc=0 records=1200 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=314 last_seen=1513 l_samples=800 l_prov=1 d_samples=400 d_prov=1
+  M5 restart CAPRB pass=reopen done=1 rc=0 records=1200 decode_err=0 foreign=0 order_err=0 contiguous=1 first_seen=314 last_seen=1513 l_samples=800 l_prov=1 d_samples=400 d_prov=1
+  M5 restart CAPSTORE open_kept=314 open_torn=0 open_damaged=0 open_removed=0 open_gaps=0 open_next_seq=314 reopen_kept=1514 reopen_torn=0 reopen_damaged=0 reopen_removed=0 reopen_gaps=0 reopen_next_seq=1514
+  M5 restart CAPLAT what=callback n=1203 max_us=3 total_us=1912 gt1ms=0 gt10ms=0 gt100ms=0
+  M5 restart CAPLAT what=append n=1200 max_us=2 total_us=905 gt1ms=0 gt10ms=0 gt100ms=0
+  M5 restart CAPLAT what=tick n=82 max_us=20 total_us=261 gt1ms=0 gt10ms=0 gt100ms=0
+  M5 restart CAPLAT what=sync n=1 max_us=4 total_us=4 gt1ms=0 gt10ms=0 gt100ms=0
+PASS M5 hub SIGKILL after a confirmed-durable watermark: retained range verified, restart reports recovery
+test_multiproc_capture: 5/5 scenarios passed, 0 failed check(s) [SIMULATED]

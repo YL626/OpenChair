@@ -1,0 +1,10 @@
+# 2026-12-06T22:57:49-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes, final)
+$ sup
+== e_store_open_failure_reports_failed
+== e_store_close_failure_reported
+== e_store_close_failure_event_lost
+== e_store_clean_close
+== e_store_final_evidence_missing
+== e_store_evidence_full_warns_once
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0

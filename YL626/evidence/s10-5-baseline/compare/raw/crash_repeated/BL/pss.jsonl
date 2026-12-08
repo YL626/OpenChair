@@ -1,0 +1,17 @@
+{"mono_ns": 115503308165690, "procs": [{"pid": 548022, "Rss": 2320, "Pss": 465, "Private_Clean": 212, "Private_Dirty": 208}]}
+{"mono_ns": 115505316162009, "procs": [{"pid": 548022, "Rss": 2388, "Pss": 533, "Private_Clean": 276, "Private_Dirty": 212}]}
+{"mono_ns": 115507317319092, "procs": [{"pid": 548022, "Rss": 2388, "Pss": 533, "Private_Clean": 276, "Private_Dirty": 212}]}
+{"mono_ns": 115509318380998, "procs": [{"pid": 548022, "Rss": 2388, "Pss": 533, "Private_Clean": 276, "Private_Dirty": 212}]}
+{"mono_ns": 115511319457778, "procs": [{"pid": 548022, "Rss": 2388, "Pss": 531, "Private_Clean": 276, "Private_Dirty": 212}]}
+{"mono_ns": 115513321038156, "procs": [{"pid": 548022, "Rss": 2388, "Pss": 533, "Private_Clean": 276, "Private_Dirty": 212}]}
+{"mono_ns": 115514869965992, "procs": [{"pid": 548156, "Rss": 2316, "Pss": 461, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 115516878576332, "procs": [{"pid": 548156, "Rss": 2420, "Pss": 565, "Private_Clean": 312, "Private_Dirty": 208}]}
+{"mono_ns": 115518880326475, "procs": [{"pid": 548156, "Rss": 2420, "Pss": 565, "Private_Clean": 312, "Private_Dirty": 208}]}
+{"mono_ns": 115521652148007, "procs": [{"pid": 548246, "Rss": 2316, "Pss": 458, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 115523660527432, "procs": [{"pid": 548246, "Rss": 2400, "Pss": 545, "Private_Clean": 292, "Private_Dirty": 208}]}
+{"mono_ns": 115525661677993, "procs": [{"pid": 548246, "Rss": 2400, "Pss": 545, "Private_Clean": 292, "Private_Dirty": 208}]}
+{"mono_ns": 115527662973121, "procs": [{"pid": 548246, "Rss": 2400, "Pss": 545, "Private_Clean": 292, "Private_Dirty": 208}]}
+{"mono_ns": 115532054823153, "procs": [{"pid": 548365, "Rss": 2316, "Pss": 461, "Private_Clean": 212, "Private_Dirty": 204}]}
+{"mono_ns": 115534064319512, "procs": [{"pid": 548365, "Rss": 2436, "Pss": 581, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 115536065412030, "procs": [{"pid": 548365, "Rss": 2436, "Pss": 581, "Private_Clean": 328, "Private_Dirty": 208}]}
+{"mono_ns": 115538066533022, "procs": [{"pid": 548365, "Rss": 2436, "Pss": 581, "Private_Clean": 328, "Private_Dirty": 208}]}

@@ -1,0 +1,68 @@
+S10.5 Mechanism E comparison: multiprocess (MP) vs single-process threaded baseline (BL)
+HOST-GENERATED, SIMULATED. A short demonstration, not the final campaign; never Pi evidence.
+
+Steady state (total over all processes of each architecture):
+  MP: processes=4 threads=4 cpu=0.407% (tick resolution 0.019%) rss_sum=9476 KiB pss_sum=970 KiB private=488 KiB fds=32 window=54.0 s
+      latency light: n=3004 p50=43 p95=51 p99=63 max=434 us
+      latency distance: n=1201 p50=43 p95=51 p99=59 max=103 us
+      accounting: {'attempted': 4205, 'sent': 4205, 'drop_disconnected': 0, 'drop_backpressure': 0, 'drop_send_fail': 0, 'delivered_at_hubs': 4205, 'hub_seq_lost': 0, 'unaccounted': 0}
+  BL: processes=1 threads=4 cpu=0.333% (tick resolution 0.019%) rss_sum=2428 KiB pss_sum=573 KiB private=528 KiB fds=3 window=54.0 s
+      latency light: n=3000 p50=31 p95=39 p99=47 max=2004 us
+      latency distance: n=1200 p50=29 p95=35 p99=43 max=1915 us
+      accounting: {'attempted': 4200, 'sent': 4200, 'drop_disconnected': 0, 'drop_backpressure': 0, 'drop_send_fail': 0, 'delivered_at_hubs': 4200, 'hub_seq_lost': 0, 'unaccounted': 0}
+
+Faults on the light source (ms after the fault; isolated and repeated kept apart):
+  crash_isolated  BL crash isolated     trials=5 status={'RECOVERED': 5}
+      detect   n=5 min=0.3 med=0.3 max=0.4
+      valid    n=5 min=1021.8 med=1022.0 max=1022.1  (includes backoff [1000] ms)
+      unaffected distance: interrupted in every trial; outage n=5 min=1051.8 med=1052.1 max=1052.2; hub and all state lost
+  crash_isolated  MP crash isolated     trials=5 status={'RECOVERED': 5}
+      detect   n=5 min=0.2 med=0.3 max=0.3
+      valid    n=5 min=1031.3 med=1032.8 max=1033.4  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/5; max gap n=5 min=50.1 med=50.1 max=50.1; hub survived 5/5
+  crash_repeated  BL crash isolated     trials=1 status={'RECOVERED': 1}
+      detect   n=1 min=0.3 med=0.3 max=0.3
+      valid    n=1 min=1022.0 med=1022.0 max=1022.0  (includes backoff [1000] ms)
+      unaffected distance: interrupted in every trial; outage n=1 min=1052.1 med=1052.1 max=1052.1; hub and all state lost
+  crash_repeated  BL crash repeated     trials=2 status={'RECOVERED': 2}
+      detect   n=2 min=0.4 med=0.4 max=0.4
+      valid    n=2 min=2022.5 med=4022.0 max=4022.0  (includes backoff [2000, 4000] ms)
+      unaffected distance: interrupted in every trial; outage n=2 min=2052.7 med=4052.1 max=4052.1; hub and all state lost
+  crash_repeated  MP crash isolated     trials=1 status={'RECOVERED': 1}
+      detect   n=1 min=0.3 med=0.3 max=0.3
+      valid    n=1 min=1034.5 med=1034.5 max=1034.5  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/1; max gap n=1 min=50.1 med=50.1 max=50.1; hub survived 1/1
+  crash_repeated  MP crash repeated     trials=2 status={'RECOVERED': 2}
+      detect   n=2 min=0.3 med=0.3 max=0.3
+      valid    n=2 min=2035.3 med=4031.7 max=4031.7  (includes backoff [2000, 4000] ms)
+      unaffected distance: interrupted=0/2; max gap n=2 min=50.1 med=50.1 max=50.1; hub survived 2/2
+  exit_isolated   BL exit  isolated     trials=5 status={'RECOVERED': 5}
+      detect   n=5 min=0.1 med=0.1 max=0.1
+      valid    n=5 min=1020.3 med=1020.4 max=1020.4  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/5; max gap n=5 min=50.0 med=50.0 max=50.1; hub survived 5/5
+  hang_isolated   BL hang  isolated     trials=5 status={'RECOVERED': 5}
+      detect   n=5 min=2160.1 med=2400.1 max=2980.1
+      valid    n=5 min=3180.4 med=3420.4 max=4000.4  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/5; max gap n=5 min=50.0 med=50.0 max=50.0; hub survived 5/5
+  hang_isolated   MP hang  isolated     trials=5 status={'RECOVERED': 5}
+      detect   n=5 min=2108.6 med=2339.8 max=2925.3
+      valid    n=5 min=3144.0 med=3375.3 max=3959.8  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/5; max gap n=5 min=50.1 med=50.1 max=50.1; hub survived 5/5
+  hang_repeated   BL hang  isolated     trials=1 status={'RECOVERED': 1}
+      detect   n=1 min=2920.1 med=2920.1 max=2920.1
+      valid    n=1 min=3940.5 med=3940.5 max=3940.5  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/1; max gap n=1 min=50.0 med=50.0 max=50.0; hub survived 1/1
+  hang_repeated   BL hang  repeated     trials=2 status={'RECOVERED': 2}
+      detect   n=2 min=2440.1 med=2600.1 max=2600.1
+      valid    n=2 min=4620.4 med=6460.4 max=6460.4  (includes backoff [2000, 4000] ms)
+      unaffected distance: interrupted=0/2; max gap n=2 min=50.0 med=50.0 max=50.0; hub survived 2/2
+  hang_repeated   MP hang  isolated     trials=1 status={'RECOVERED': 1}
+      detect   n=1 min=2873.7 med=2873.7 max=2873.7
+      valid    n=1 min=3908.0 med=3908.0 max=3908.0  (includes backoff [1000] ms)
+      unaffected distance: interrupted=0/1; max gap n=1 min=50.1 med=50.1 max=50.1; hub survived 1/1
+  hang_repeated   MP hang  repeated     trials=2 status={'RECOVERED': 2}
+      detect   n=2 min=2405.0 med=2575.6 max=2575.6
+      valid    n=2 min=4611.9 med=6439.9 max=6439.9  (includes backoff [2000, 4000] ms)
+      unaffected distance: interrupted=0/2; max gap n=2 min=50.1 med=50.2 max=50.2; hub survived 2/2
+
+Runs: steady MP exit=0 incarnations=1 stderr=0B; steady BL exit=0 incarnations=1 stderr=0B; crash_isolated/t1 MP exit=0 incarnations=1 stderr=0B; crash_isolated/t1 BL exit=0 incarnations=2 stderr=0B; hang_isolated/t1 MP exit=0 incarnations=1 stderr=0B; hang_isolated/t1 BL exit=0 incarnations=1 stderr=0B; exit_isolated/t1 BL exit=0 incarnations=1 stderr=0B; crash_isolated/t2 MP exit=0 incarnations=1 stderr=0B; crash_isolated/t2 BL exit=0 incarnations=2 stderr=0B; hang_isolated/t2 MP exit=0 incarnations=1 stderr=0B; hang_isolated/t2 BL exit=0 incarnations=1 stderr=0B; exit_isolated/t2 BL exit=0 incarnations=1 stderr=0B; crash_isolated/t3 MP exit=0 incarnations=1 stderr=0B; crash_isolated/t3 BL exit=0 incarnations=2 stderr=0B; hang_isolated/t3 MP exit=0 incarnations=1 stderr=0B; hang_isolated/t3 BL exit=0 incarnations=1 stderr=0B; exit_isolated/t3 BL exit=0 incarnations=1 stderr=0B; crash_isolated/t4 MP exit=0 incarnations=1 stderr=0B; crash_isolated/t4 BL exit=0 incarnations=2 stderr=0B; hang_isolated/t4 MP exit=0 incarnations=1 stderr=0B; hang_isolated/t4 BL exit=0 incarnations=1 stderr=0B; exit_isolated/t4 BL exit=0 incarnations=1 stderr=0B; crash_isolated/t5 MP exit=0 incarnations=1 stderr=0B; crash_isolated/t5 BL exit=0 incarnations=2 stderr=0B; hang_isolated/t5 MP exit=0 incarnations=1 stderr=0B; hang_isolated/t5 BL exit=0 incarnations=1 stderr=0B; exit_isolated/t5 BL exit=0 incarnations=1 stderr=0B; crash_repeated MP exit=0 incarnations=1 stderr=0B; crash_repeated BL exit=0 incarnations=4 stderr=0B; hang_repeated MP exit=0 incarnations=1 stderr=0B; hang_repeated BL exit=0 incarnations=1 stderr=0B

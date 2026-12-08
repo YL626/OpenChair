@@ -1,0 +1,541 @@
+{
+ "verdict": "REHEARSAL-INCOMPLETE",
+ "graded": false,
+ "course_requirements": "INCOMPLETE",
+ "project_acceptance": "REVIEW",
+ "evidence_class": "SIMULATED rehearsal: never graded soak evidence",
+ "facts": {
+  "run_id": "83ec5f9d656147bf88941be2d42283e1",
+  "mode": "rehearsal",
+  "input": "sim",
+  "graded": false,
+  "flog": {
+   "events": 171,
+   "duplicates": 171,
+   "malformed": 0,
+   "no_mono": 0,
+   "sessions": [
+    "f35053ac11503dc3"
+   ],
+   "seq_gaps": [],
+   "missing_prefix": [],
+   "conflicts": []
+  },
+  "evidence_bytes_per_hour": 11874457.4,
+  "evidence_bytes_total": 161725,
+  "ui_fail_lines": 0
+ },
+ "checks": [
+  {
+   "id": "evidence_integrity",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "sha256sums": {
+     "files": 9
+    },
+    "absent": [],
+    "foreign_run_id": [],
+    "monitor_unparseable": 0
+   }
+  },
+  {
+   "id": "timestamped_startup",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "supervisor_start": "OCFL1 seq=1 mono=108858.476745767 wall=1796266482.719 sess=f35053ac11503dc3",
+    "startup_complete": "OCFL1 seq=32 mono=108858.529070074 wall=1796266482.771 sess=f35053ac11503dc3"
+   }
+  },
+  {
+   "id": "continuous_duration",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "boot_ids": [
+     "75081217-505a-4026-b724-e29e2cbd22eb"
+    ],
+    "sessions": [
+     "f35053ac11503dc3"
+    ],
+    "discontinuities": [],
+    "seq_gaps": [],
+    "missing_prefix": [],
+    "conflicts": [],
+    "malformed": 0,
+    "duration_s": 45.2,
+    "required_s": 45.0,
+    "runner_stop_vs_flog_s": 0.0
+   }
+  },
+  {
+   "id": "hourly_heartbeats",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "hub": {
+     "n": 22,
+     "lead_s": 1.9,
+     "tail_s": 1.2,
+     "max_gap_s": 2.0,
+     "gaps_over": [],
+     "ok": true
+    },
+    "light": {
+     "n": 22,
+     "lead_s": 1.9,
+     "tail_s": 1.2,
+     "max_gap_s": 2.0,
+     "gaps_over": [],
+     "ok": true
+    },
+    "distance": {
+     "n": 21,
+     "lead_s": 1.9,
+     "tail_s": 1.2,
+     "max_gap_s": 4.0,
+     "gaps_over": [],
+     "ok": true
+    }
+   }
+  },
+  {
+   "id": "process_liveness",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "hb_without_fields": [],
+    "states": [
+     "DEGRADED",
+     "READY"
+    ]
+   }
+  },
+  {
+   "id": "resident_memory",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "children_from_hb_summary": "rss_kib in every HB_SUMMARY",
+    "supervisor_from_monitor": {
+     "n": 44,
+     "lead_s": 0.2,
+     "tail_s": 0.8
+    }
+   }
+  },
+  {
+   "id": "cumulative_counts",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "regressions": [],
+    "supervisor_counters": "id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 stale_events=2 reconciled=0"
+   }
+  },
+  {
+   "id": "injected_fault_recovered",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "recovered_with_degradation_and_restoration": [
+     "f1",
+     "f2"
+    ]
+   }
+  },
+  {
+   "id": "orderly_end",
+   "class": "course",
+   "status": "INCOMPLETE",
+   "detail": {
+    "stopping": "reason=SIGTERM",
+    "stop": "exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0 degraded=1 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 restarts_hub=0 restarts_light=1 restarts_distance=1 hub_policy=READY light_policy=READY distance_policy=READY storage=ok",
+    "forced": false,
+    "exit": {
+     "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+     "gen": 1,
+     "mono_ns": 108903930235156,
+     "note": "resumed runner is not the parent; the exit status cannot be observed",
+     "returncode": null,
+     "run_id": "83ec5f9d656147bf88941be2d42283e1",
+     "source": "unavailable",
+     "type": "SUPERVISOR_EXIT",
+     "wall": 1796266528.1730359
+    },
+    "last_event": "LOG_CLOSE"
+   }
+  },
+  {
+   "id": "graded_configuration",
+   "class": "project",
+   "status": "REVIEW",
+   "detail": {
+    "mode": "rehearsal",
+    "input": "sim",
+    "startup_origin": "SIMULATED",
+    "build_problems": [
+     "BUILDINFO missing (build with `make release`)"
+    ],
+    "binary_unchanged": true,
+    "ui": null,
+    "headless_approved": false,
+    "note": "not a graded run (rehearsal or not LIVE): REHEARSAL verdict only"
+   }
+  },
+  {
+   "id": "all_planned_faults",
+   "class": "project",
+   "status": "PASS",
+   "detail": [
+    {
+     "id": "f1",
+     "comp": "light",
+     "kind": "crash",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "degraded_visible": true,
+     "restored": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 0.271293,
+     "valid_ms": 1022.769486
+    },
+    {
+     "id": "f2",
+     "comp": "distance",
+     "kind": "crash",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "degraded_visible": true,
+     "restored": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 0.234623,
+     "valid_ms": 1052.666742
+    }
+   ]
+  },
+  {
+   "id": "no_unexplained_restarts",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "unexpected_spawns": [],
+    "restart_exhausted": []
+   }
+  },
+  {
+   "id": "monitor_coverage",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "n": 44,
+    "lead_s": 0.2,
+    "tail_s": 0.8,
+    "max_gap_s": 2.1,
+    "gaps_over": [],
+    "ok": true,
+    "generations": 2
+   }
+  },
+  {
+   "id": "runner_continuity_and_disk",
+   "class": "project",
+   "status": "REVIEW",
+   "detail": {
+    "resumes": [
+     {
+      "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+      "gap_s": 12.14,
+      "gen": 1,
+      "last_record_mono_ns": 108858723703547,
+      "mono_ns": 108870863522551,
+      "previous_gen": 0,
+      "run_id": "83ec5f9d656147bf88941be2d42283e1",
+      "type": "ATTACH",
+      "wall": 1796266495.106323
+     }
+    ],
+    "disk_guard": [],
+    "collect_errors": [],
+    "operator_stops": [],
+    "runner_errors": [],
+    "runner_error_count": 0,
+    "disk_records": [
+     {
+      "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+      "decision": "ok",
+      "free": 3651530752,
+      "gen": 0,
+      "mono_ns": 108858723703547,
+      "rate_bph": 0.0,
+      "run_id": "83ec5f9d656147bf88941be2d42283e1",
+      "type": "DISK",
+      "used": 12612,
+      "wall": 1796266482.9665036
+     },
+     {
+      "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+      "decision": "ok",
+      "free": 3651485696,
+      "gen": 1,
+      "mono_ns": 108870865440964,
+      "rate_bph": 0.0,
+      "run_id": "83ec5f9d656147bf88941be2d42283e1",
+      "type": "DISK",
+      "used": 53108,
+      "wall": 1796266495.108241
+     }
+    ]
+   }
+  },
+  {
+   "id": "resources",
+   "class": "performance",
+   "status": "PASS",
+   "detail": {
+    "warnings": [],
+    "summary": {
+     "processes": [
+      {
+       "pid": 478393,
+       "starttime": 10885847,
+       "role": "supervisor",
+       "inst": null,
+       "samples": 44,
+       "first_mono_ns": 108858722344971,
+       "last_mono_ns": 108902927105910,
+       "cpu_pct": 0.0,
+       "rss_kib": {
+        "first": 2292,
+        "last": 2292,
+        "min": 2292,
+        "max": 2292
+       },
+       "fds": {
+        "first": 10,
+        "last": 10,
+        "min": 9,
+        "max": 10
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 478396,
+       "starttime": 10885847,
+       "role": "hub",
+       "inst": 3,
+       "samples": 44,
+       "first_mono_ns": 108858722344971,
+       "last_mono_ns": 108902927105910,
+       "cpu_pct": 0.1583539838539019,
+       "rss_kib": {
+        "first": 2468,
+        "last": 2468,
+        "min": 2468,
+        "max": 2468
+       },
+       "fds": {
+        "first": 14,
+        "last": 14,
+        "min": 13,
+        "max": 14
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 478397,
+       "starttime": 10885847,
+       "role": "light",
+       "inst": 1,
+       "samples": 10,
+       "first_mono_ns": 108858722344971,
+       "last_mono_ns": 108867738839731,
+       "cpu_pct": 0.11090784463562423,
+       "rss_kib": {
+        "first": 2328,
+        "last": 2392,
+        "min": 2328,
+        "max": 2392
+       },
+       "fds": {
+        "first": 7,
+        "last": 7,
+        "min": 7,
+        "max": 7
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 478398,
+       "starttime": 10885847,
+       "role": "distance",
+       "inst": 2,
+       "samples": 26,
+       "first_mono_ns": 108858722344971,
+       "last_mono_ns": 108884891120040,
+       "cpu_pct": 0.0764269628489121,
+       "rss_kib": {
+        "first": 2332,
+        "last": 2396,
+        "min": 2332,
+        "max": 2396
+       },
+       "fds": {
+        "first": 7,
+        "last": 7,
+        "min": 7,
+        "max": 7
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 478436,
+       "starttime": 10886974,
+       "role": "light",
+       "inst": 4,
+       "samples": 33,
+       "first_mono_ns": 108870864054625,
+       "last_mono_ns": 108902927105910,
+       "cpu_pct": 0.1559427378123286,
+       "rss_kib": {
+        "first": 2384,
+        "last": 2384,
+        "min": 2384,
+        "max": 2384
+       },
+       "fds": {
+        "first": 7,
+        "last": 7,
+        "min": 7,
+        "max": 7
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 478521,
+       "starttime": 10888689,
+       "role": "distance",
+       "inst": 5,
+       "samples": 16,
+       "first_mono_ns": 108887897573491,
+       "last_mono_ns": 108902927105910,
+       "cpu_pct": 0.06653566938222391,
+       "rss_kib": {
+        "first": 2388,
+        "last": 2388,
+        "min": 2388,
+        "max": 2388
+       },
+       "fds": {
+        "first": 7,
+        "last": 7,
+        "min": 7,
+        "max": 7
+       },
+       "threads_max": 1
+      }
+     ],
+     "roles": {
+      "supervisor": {
+       "processes": 1,
+       "instances": [
+        null
+       ],
+       "rss_kib_max": 2292,
+       "cpu_pct_max": 0.0,
+       "fds_max_by_process": [
+        10
+       ],
+       "fds_constant_across_processes": true
+      },
+      "hub": {
+       "processes": 1,
+       "instances": [
+        3
+       ],
+       "rss_kib_max": 2468,
+       "cpu_pct_max": 0.1583539838539019,
+       "fds_max_by_process": [
+        14
+       ],
+       "fds_constant_across_processes": true
+      },
+      "light": {
+       "processes": 2,
+       "instances": [
+        1,
+        4
+       ],
+       "rss_kib_max": 2392,
+       "cpu_pct_max": 0.1559427378123286,
+       "fds_max_by_process": [
+        7,
+        7
+       ],
+       "fds_constant_across_processes": true
+      },
+      "distance": {
+       "processes": 2,
+       "instances": [
+        2,
+        5
+       ],
+       "rss_kib_max": 2396,
+       "cpu_pct_max": 0.0764269628489121,
+       "fds_max_by_process": [
+        7,
+        7
+       ],
+       "fds_constant_across_processes": true
+      }
+     },
+     "supervisor": {
+      "window": "steady",
+      "samples": 44,
+      "fds": {
+       "first": 10,
+       "last": 10,
+       "min": 9,
+       "max": 10
+      },
+      "fd_growth": 0,
+      "rss_kib": {
+       "first": 2292,
+       "last": 2292,
+       "max": 2292
+      },
+      "rss_growth_kib": 0,
+      "cpu_pct": 0.0
+     }
+    }
+   }
+  },
+  {
+   "id": "heartbeat_regularity",
+   "class": "performance",
+   "status": "WARN",
+   "detail": {
+    "gaps_over_2x_interval": {
+     "hub": [],
+     "light": [],
+     "distance": [
+      [
+       26.0,
+       4.0
+      ]
+     ]
+    },
+    "interval_ms": 2000
+   }
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+== test_init_bounds
+== test_text_clip
+== test_line_and_clear
+== test_wrap
+== test_change_driven_flush
+== test_failure_latch
+== test_text_backend
+test_disp: all passed [host-only, memory backend]
+== test_cfg
+== test_clean_press
+== test_bounce
+== test_hold
+== test_held_at_start
+== test_time_regression
+== test_overflow
+== test_fault
+== test_three_button
+== test_deterministic
+test_input: all passed [SIMULATED levels]
+== test_init
+== test_wrap_four_button
+== test_back_item_three_button
+== test_scroll_render
+== test_registry_list
+test_ui_list: all passed [host-only]
+== test_init
+== test_navigation_modes
+== test_controller_list_filter
+== test_shark_unavailable_and_manual_proposed
+== test_manual_documented_unsaved
+== test_auto_cancel_retry_four
+== test_auto_cancel_three
+== test_begin_failed_and_not_active_before_ack
+== test_ack_timeout_and_late_ack
+== test_stale_results_never_current
+== test_queued_enter_across_transitions
+== test_overflow_discards_batch
+== test_ui_failure_cancels_capture
+== test_history_ring
+== test_guidance_text
+== test_guidance_on_ready_screen
+== test_grid_sizes
+test_app: all passed [SIMULATED, test fixtures]

@@ -1,0 +1,21 @@
+# 2026-12-06T22:58:15-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes, final)
+$ make soak-smoke
+python3 tools/soak/smoke.py --exe /home/rauld/projects/OpenChair/build/plain/openchair
+ok   A: supervisor reached STARTUP_COMPLETE
+ok   C: concurrent launch refused by the instance lock (exit 75)  {'exit': 75}
+ok   A: second runner on the same run refused  ocsoak: refused: another runner holds this run
+ok   A: runner finished  {'exit': 0}
+ok   A: every course/project check PASS except build identity  {'evidence_integrity': 'PASS', 'timestamped_startup': 'PASS', 'continuous_duration': 'PASS', 'hourly_heartbeats': 'PASS', 'process_liveness': 'PASS', 'resident_memory': 'PASS', 'cumulative_counts': 'PASS', 'injected_fault_recovered': 'PASS', 'orderly_end': 'PASS', 'storage_finalization': 'PASS', 'all_planned_faults': 'PASS', 'no_unexplained_restarts': 'PASS', 'monitor_coverage': 'PASS', 'runner_continuity_and_disk': 'PASS'}
+ok   A: verdict is a rehearsal verdict, never a graded pass  REHEARSAL-REVIEW
+ok   A: unidentified development build reported (REVIEW)  REVIEW
+ok   A: storage growth measured for the disk projection  11664504.3
+ok   A: both faults delivered once through pidfd
+ok   B: first fault delivered before the runner is killed
+ok   B: supervisor survives the runner's death
+ok   B: resumed runner finished  {'exit': 0}
+ok   B: no fault repeated after resume  ['f1', 'f2']
+ok   B: exit status recorded as unavailable, not invented  [{'boot_id': '27c87a2a-247c-48b3-9fa3-c77e527ee365', 'gen': 1, 'mono_ns': 24325605888771, 'note': 'resumed runner is not the parent; the exit status cannot be observed', 'returncode': None, 'run_id': '5e6a81206c5e4ad19e39f1f645678584', 'source': 'unavailable', 'type': 'SUPERVISOR_EXIT', 'wall': 1796623211.362299}]
+ok   B: reattachment recorded with the same boot ID
+ok   B: verdict INCOMPLETE (orderly end unproven), faults recovered  REHEARSAL-INCOMPLETE
+soak smoke: PASS (16/16); out=/tmp/ocsoak-smoke.hwc5p65r
+exit=0

@@ -1,0 +1,16 @@
+ring 0: pushed=19228 dropped=180772 popped=19228 high_water=16
+ring 1: pushed=4173 dropped=195827 popped=4173 high_water=16
+test_bq: OK
+test_contained_thread_exit_is_restarted_without_touching_the_other_source (test_baseline_proc.Baseline.test_contained_thread_exit_is_restarted_without_touching_the_other_source) ... ok
+test_hang_detected_abandoned_replaced_and_joined_at_stop (test_baseline_proc.Baseline.test_hang_detected_abandoned_replaced_and_joined_at_stop) ... ok
+test_process_fatal_fault_ends_the_process (test_baseline_proc.Baseline.test_process_fatal_fault_ends_the_process) ... ok
+test_repeated_exits_follow_the_backoff_sequence (test_baseline_proc.Baseline.test_repeated_exits_follow_the_backoff_sequence) ... ok
+test_sigterm_stops_cleanly (test_baseline_proc.Baseline.test_sigterm_stops_cleanly) ... ok
+test_steady_state_exact_accounting_and_order (test_baseline_proc.Baseline.test_steady_state_exact_accounting_and_order) ... ok
+test_usage_errors (test_baseline_proc.Baseline.test_usage_errors) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 82.053s
+
+OK
+rc=0

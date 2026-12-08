@@ -1,0 +1,46 @@
+# 2026-12-06T20:05:55-07:00 HEAD=9f3ba69 (+ uncommitted Stage 2A changes)
+$ make asan-diag
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_ctrl.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_ctrl
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_diag.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_diag
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_diag_fmt.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_diag_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_diag_store.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_diag_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_dsess.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_dsess
+== test_registry_contents
+== test_registry_shark
+== test_registry_synthetic
+== test_find
+== test_check_rejects
+== test_lookup
+== test_digest
+== test_names
+test_ctrl: all passed [SYNTHETIC fixtures]
+== test_diagnosed_requires_everything
+== test_synthetic_definition_never_diagnoses
+== test_unknown_keeps_outcome
+== test_profile_binding
+== test_cancel_and_rejections
+== test_identity_preserved
+== test_invalid_inputs
+== test_manual
+== test_revision_identity
+== test_determinism_and_names
+test_diag: all passed [SYNTHETIC fixtures]
+== test_round_trip
+== test_golden_bytes
+== test_provenance
+== test_encode_rejects
+== test_decode_rejects
+test_diag_fmt: all passed [SYNTHETIC]
+== test_append_and_history
+== test_bounded_newest_first
+== test_foreign_and_invalid_records
+== test_revision_safety
+== test_torn_tail_never_fabricates
+== test_storage_failure_reported
+test_diag_store: all tests passed
+== test_init_rules
+== test_lifecycle_cancel_timeout_repeat
+== test_accepted_capture_and_repeat
+== test_manual_through_session
+test_dsess: all passed [SYNTHETIC]
+exit=0 elapsed_s=3

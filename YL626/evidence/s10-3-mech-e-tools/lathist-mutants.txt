@@ -1,0 +1,4 @@
+hi-off-by-one exit=1 test_lathist: 420 check(s) failed
+no-max-clamp exit=1 test_lathist: 2 check(s) failed
+rank-floor exit=1 test_lathist: 3 check(s) failed
+neg-binned exit=1 test_lathist: 6 check(s) failed

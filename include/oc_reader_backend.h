@@ -57,6 +57,11 @@ struct oc_reader_backend {
     struct oc_clock clk;
     uint32_t sim_seq;      /* SIM only */
     uint32_t fault_every;  /* SIM only */
+    bool sim_flash;        /* SIM LIGHT: oc_sim_flash_reading (S6.2 testing) */
+    uint64_t sim_move_after_ns;  /* SIM DISTANCE: 0 = off, else oc_sim_moving_reading after it */
+    uint64_t sim_invalid_after_ns; /* SIM: 0 = off, else oc_sim_invalid_reading after it (Stage 2B) */
+    bool sim_have_t0;      /* first SIM timestamp taken; the generators run from it */
+    uint64_t sim_t0;
     struct oc_light light;
     struct oc_distance dist;
     struct oc_i2c_linux i2c;   /* fd >= 0 only for LIVE */

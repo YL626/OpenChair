@@ -1,0 +1,11 @@
+2026-12-02T10:03:05Z
+Linux YLSTATION 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64 GNU/Linux
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind-3.26.0
+branch YL626-S6-fusion head 56a231739ca0285ee0b9a6197a6fc05a14e15f16 (S6.2 changes uncommitted on top)
+S6.1 commit 0a43d3d; transcript evidence commit 56a2317
+integration base local/s6-base = 1072a5cfe849f949eee01ce2ba9a184b7d1d48ad
+main 16afc6bf51d4f7bd455476761f17f7198cdeed78
+S4 #50 48a89ae2c9fd2b5093828aaef9771359e6d068ec
+S5 #52 6e9a19e13600e225ab0e3276e2e54c705a8bffcd
+#32 c9bf978fc88a3ba8e0be9a1916900232ae2b14bb (unapproved; CHANGES_REQUESTED; unchanged)

@@ -1,0 +1,44 @@
+OpenChair soak verdict: REHEARSAL-REVIEW
+  course requirements (CS370 3.4/12): PASS
+  project acceptance:                 REVIEW
+  evidence class: SIMULATED rehearsal: never graded soak evidence
+
+[course]
+  PASS       evidence_integrity
+             {"sha256sums": {"files": 9}, "absent": [], "foreign_run_id": [], "monitor_unparseable": 0}
+  PASS       timestamped_startup
+             {"supervisor_start": "OCFL1 seq=1 mono=108787.935668615 wall=1796266412.178 sess=9268fb72bb6c4f2d", "startup_complete": "OCFL1 seq=32 mono=108787.987900000 wall=1796266412.230 sess=9268fb72bb6c4f2d"}
+  PASS       continuous_duration
+             {"boot_ids": ["75081217-505a-4026-b724-e29e2cbd22eb"], "sessions": ["9268fb72bb6c4f2d"], "discontinuities": [], "seq_gaps": [], "missing_prefix": [], "conflicts": [], "malformed": 0, "duration_s": 70.135, "required_s": 70.0, "runner_stop_vs_flog_s": 0.0}
+  PASS       hourly_heartbeats
+             {"hub": {"n": 35, "lead_s": 1.9, "tail_s": 0.2, "max_gap_s": 2.0, "gaps_over": [], "ok": true}, "light": {"n": 34, "lead_s": 1.9, "tail_s": 0.2, "max_gap_s": 4.0, "gaps_over": [], "ok": true}, "distance": {"n": 35, "lead_s": 1.9, "tail_s": 0.2, "max_gap_s": 2.0, "gaps_over": [], "ok": true}}
+  PASS       process_liveness
+             {"hb_without_fields": [], "states": ["DEGRADED", "READY"]}
+  PASS       resident_memory
+             {"children_from_hb_summary": "rss_kib in every HB_SUMMARY", "supervisor_from_monitor": {"n": 70, "lead_s": 0.2, "tail_s": 0.8}}
+  PASS       cumulative_counts
+             {"regressions": [], "supervisor_counters": "id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 stale_events=1 reconciled=0"}
+  PASS       injected_fault_recovered
+             {"recovered_with_degradation_and_restoration": ["f1", "f2"]}
+  PASS       orderly_end
+             {"stopping": "reason=SIGTERM", "stop": "exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0 degraded=1 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 restarts_hub=1 restarts_light=1 restarts_distance=0 hub_policy=READY light_policy=READY distance_policy=READY storage=ok", "forced": false, "exit": {"boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "gen": 0, "mono_ns": 108858324134112, "returncode": 0, "run_id": "6b9fb7793797423fb0290cf6777dcc9b", "source": "waitpid", "type": "SUPERVISOR_EXIT", "wall": 1796266482.5669343}, "last_event": "LOG_CLOSE"}
+
+[project]
+  REVIEW     graded_configuration
+             {"mode": "rehearsal", "input": "sim", "startup_origin": "SIMULATED", "build_problems": ["BUILDINFO missing (build with `make release`)"], "binary_unchanged": true, "ui": null, "headless_approved": false, "note": "not a graded run (rehearsal or not LIVE): REHEARSAL verdict only"}
+  PASS       all_planned_faults
+             [{"id": "f1", "comp": "light", "kind": "crash", "attempts": 1, "injections": 1, "postponed": false, "skipped": false, "outcome": "RECOVERED", "degraded_visible": true, "restored": true, "trial_status": "RECOVERED", "reasons": [], "detect_ms": 0.246967, "valid_ms": 1022.347101}, {"id": "f2", "comp": "hub", "kind": "crash", "attempts": 1, "injections": 1, "postponed": false, "skipped": false, "outcome": "RECOVERED", "degraded_visible": true, "restored": true, "store_recovered": true, "trial_status": "RECOVERED", "reasons": [], "detect_ms": 0.331676, "valid_ms": 1524.054397}]
+  PASS       no_unexplained_restarts
+             {"unexpected_spawns": [], "restart_exhausted": []}
+  PASS       monitor_coverage
+             {"n": 70, "lead_s": 0.2, "tail_s": 0.8, "max_gap_s": 1.0, "gaps_over": [], "ok": true, "generations": 1}
+  PASS       runner_continuity_and_disk
+             {"resumes": [], "disk_guard": [], "collect_errors": [], "operator_stops": [], "runner_errors": [], "runner_error_count": 0, "disk_records": [{"boot_id": "75081217-505a-4026-b724-e29e2cbd22eb", "decision": "ok", "free": 3651833856, "gen": 0, "mono_ns": 108788184260691, "rate_bph": 0.0, "run_id": "6b9fb7793797423fb0290cf6777dcc9b", "type": "DISK", "used": 12606, "wall": 1796266412.4270608}]}
+
+[performance]
+  PASS       resources
+             {"warnings": [], "summary": {"processes": [{"pid": 478033, "starttime": 10878793, "role": "supervisor", "inst": null, "samples": 71, "first_mono_ns": 108788182435193, "last_mono_ns": 108858323084199, "cpu_pct": 0.014257067965174624, "rss_kib": {"first": 2352, "last": 0, "min": 0, "max": 2352}, "fds": {"first": 10, "last": 10, "min": 9, "max": 10}, "threads_max": 1}, {"pid": 478036, "starttime": 10878793, "role": "hub", "inst": 3, "samples": 40, "first_mono_ns": 108788182435193, "last_mono_ns": 108827261456598, "cpu_pct": 0.12794588554769365, "rss_kib": {"first": 2452, "last": 2452, "min": 2452...
+  WARN       heartbeat_regularity
+             {"gaps_over_2x_interval": {"hub": [], "light": [[14.0, 4.0]], "distance": []}, "interval_ms": 2000}
+
+facts: {"run_id": "6b9fb7793797423fb0290cf6777dcc9b", "mode": "rehearsal", "input": "sim", "graded": false, "evidence_bytes_per_hour": 11541425.0, "evidence_bytes_total": 237472, "ui_fail_lines": 0}

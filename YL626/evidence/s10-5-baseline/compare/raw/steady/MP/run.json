@@ -1,0 +1,20 @@
+{
+ "arch": "MP",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--input",
+  "sim",
+  "--runtime-dir",
+  "/tmp/ocb.nvjhuej9",
+  "--log-dir",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-5-baseline/compare/raw/steady/MP/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "faults": [],
+ "startup_mono_ns": 114720266490476,
+ "stop_mono_ns": 114780296519630,
+ "exit": 0
+}

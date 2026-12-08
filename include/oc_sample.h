@@ -55,10 +55,10 @@ enum oc_sample_status {
     OC_ST_TIMEOUT = 4,
     OC_ST_RANGE_ERR = 5,
     OC_ST_STALE = 6,
-    /* PENDING SHARED-INTERFACE CHANGE (S2, issue #14): not yet reviewed by
-     * Kacper. A read failed for a reason that is neither a NACK nor a
-     * timeout (e.g. EIO, EBUSY, arbitration loss, config readback
-     * mismatch). Requires his review before this merges. */
+    /* SHARED-INTERFACE STATUS (S2, issue #14), approved by Kacper in the
+     * PR #52 review. A read failed for a reason that is neither a NACK nor
+     * a timeout (e.g. EIO, EBUSY, arbitration loss, config readback
+     * mismatch). His VL6180X driver uses it for setup/readback mismatches. */
     OC_ST_IO_ERR = 7
 };
 

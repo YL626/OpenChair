@@ -223,7 +223,8 @@ static void test_cfg(void)
     CHECK(oc_pulse_init(&p, NULL) == 0);
     CHECK(p.cfg.min_contrast == 200);
     memset(&q, 0x5A, sizeof q);
-    struct oc_pulse q0 = q;
+    struct oc_pulse q0;
+    memcpy(&q0, &q, sizeof q);   /* byte snapshot: untouched on error */
     b = c;
     b.snr_min = 0;
     CHECK(oc_pulse_init(&q, &b) == -EINVAL);
@@ -241,11 +242,11 @@ static void test_invalid_input(void)
     struct runlog lg = {0};
     feed(&p, buf, 40, &lg);   /* some state first */
     CHECK(lg.rc_fail == 0);
-    p0 = p;
+    memcpy(&p0, &p, sizeof p);   /* byte snapshot */
 
     struct oc_pulse_out o, o0;
     memset(&o, 0xA5, sizeof o);
-    o0 = o;
+    memcpy(&o0, &o, sizeof o);
     struct oc_sample s = buf[40];
     struct oc_optic_key k = KEY;
 
@@ -794,7 +795,7 @@ static void test_quality_view(void)
     CHECK(q.last_t_ns == buf[9].t_mono_ns);
 
     feed_keys(&p, NULL, buf, 10, n, &lg);
-    p0 = p;
+    memcpy(&p0, &p, sizeof p);   /* byte snapshot: read-only call */
     CHECK(oc_pulse_quality(&p, &q) == 0);
     CHECK(memcmp(&p, &p0, sizeof p) == 0);   /* read-only */
     CHECK(q.flags == 0);

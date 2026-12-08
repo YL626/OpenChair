@@ -1,0 +1,3 @@
+ok -O2 bench/baseline/oc_baseline.c
+ok -O2 bench/baseline/oc_bq.c
+ok -O2 bench/baseline/test_bq.c

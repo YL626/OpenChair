@@ -1,0 +1,7 @@
+# fail-first: header stubs only, no behaviour (S10.1)
+FAIL tests/test_role_args.c:518: rc == 0 && o.ui == OC_UI_CLI && o.ui_in != nullptr && strcmp(o.ui_in, "/tmp/ui/keys") == 0 && o.ui_out != nullptr && strcmp(o.ui_out, "/tmp/ui/screen") == 0
+FAIL tests/test_role_args.c:521: rc == 0 && o.ui == OC_UI_CLI3 && o.store_dir != nullptr
+FAIL tests/test_role_args.c:523: rc == -EINVAL && strstr(err, "--ui-in") != nullptr
+FAIL tests/test_role_args.c:548: rc == 0 && o.ui_in != nullptr && o.ui_out != nullptr
+4 check(s) failed
+exit=1

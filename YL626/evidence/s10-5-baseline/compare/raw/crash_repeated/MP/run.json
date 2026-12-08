@@ -1,0 +1,36 @@
+{
+ "arch": "MP",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--input",
+  "sim",
+  "--runtime-dir",
+  "/tmp/ocb.3fzqtvco",
+  "--log-dir",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-5-baseline/compare/raw/crash_repeated/MP/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "faults": [
+  [
+   10.549,
+   "light",
+   "crash"
+  ],
+  [
+   16.323,
+   "light",
+   "crash"
+  ],
+  [
+   24.728,
+   "light",
+   "crash"
+  ]
+ ],
+ "startup_mono_ns": 115467262467767,
+ "stop_mono_ns": 115503271037791,
+ "exit": 0
+}

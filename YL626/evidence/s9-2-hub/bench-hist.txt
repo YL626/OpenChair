@@ -1,0 +1,13 @@
+=== run 1: /tmp (tmpfs)
+BENCH host_only=1 build=plain(-O0, as openchair) dir=/tmp appended=290000 fill_ms=265
+BENCH reopen_ms=454 records_kept=290000
+BENCH history_scan records_seen=290000 valid=290000 cached=16 ms_min=540.16 ms_median=542.21 ms_max=544.22
+BENCH forced_sync_append us_min=2 us_median=2 us_max=8
+exit=0
+=== run 2: /home/rauld/projects/OpenChair/build (disk-backed)
+/dev/sdd       ext4 1055762868 8907440 993151956   1% /
+BENCH host_only=1 build=plain(-O0, as openchair) dir=/home/rauld/projects/OpenChair/build appended=290000 fill_ms=790
+BENCH reopen_ms=548 records_kept=290000
+BENCH history_scan records_seen=290000 valid=290000 cached=16 ms_min=603.95 ms_median=610.47 ms_max=621.04
+BENCH forced_sync_append us_min=990 us_median=1057 us_max=1226
+exit=0

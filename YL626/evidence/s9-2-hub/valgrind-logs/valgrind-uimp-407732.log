@@ -1,0 +1,15 @@
+==407732== Memcheck, a memory error detector
+==407732== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==407732== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==407732== Command: ./build/plain/test_multiproc_ui
+==407732== Parent PID: 407731
+==407732== 
+==407732== 
+==407732== HEAP SUMMARY:
+==407732==     in use at exit: 0 bytes in 0 blocks
+==407732==   total heap usage: 341 allocs, 341 frees, 353,816 bytes allocated
+==407732== 
+==407732== All heap blocks were freed -- no leaks are possible
+==407732== 
+==407732== For lists of detected and suppressed errors, rerun with: -s
+==407732== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

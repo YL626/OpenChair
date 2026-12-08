@@ -1,0 +1,12 @@
+format=openchair-buildinfo-1
+commit=5af8486f125ccc0778ab3cd98365469d55fd82b1
+dirty=0
+describe=5af8486
+compiler=gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cflags=-std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g
+machine=x86_64
+kernel=6.18.33.2-microsoft-standard-WSL2
+built_utc=2026-12-03T02:55:51Z
+binary=/home/rauld/projects/OpenChair/build/release/plain/openchair
+binary_sha256=15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb
+binary_bytes=776264

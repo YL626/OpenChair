@@ -10,7 +10,9 @@
 
 #include "oc_backoff.h"
 #include "oc_clock.h"
+#include "oc_distance.h"
 #include "oc_ipc.h"
+#include "oc_light.h"
 #include "oc_role_ctl.h"
 #include "oc_runlog.h"
 #include "oc_sample.h"
@@ -22,6 +24,8 @@ struct counters {
     uint64_t attempted, sent, unsent_disc, bp_drop, send_fail;
     uint64_t overruns;
     uint64_t non_ok;                /* sent-or-not attempts whose sample status was not OK */
+    uint64_t hw_fault;              /* Stage 2B: attempts classified as a hardware FAULT (a subset of
+                                     * non_ok; a non-OK sample of a working sensor is not one) */
     uint64_t connect_attempts, connects, disconnects, rejects;
 };
 
@@ -47,8 +51,10 @@ struct reader {
     struct counters c;
     /* S4 supervised mode (oc_role_ctl.h) */
     struct oc_role_ctl ctl;
-    bool last_ok;                   /* latest sample status was OK (true before the first) */
-    uint64_t fail_run;              /* consecutive non-OK samples */
+    bool last_healthy;              /* Stage 2B: latest sample's HARDWARE health was not a fault
+                                     * (true before the first; the supervisor requires at least one
+                                     * classified attempt before it calls the reader healthy) */
+    uint64_t fail_run;              /* consecutive hardware-FAULT samples */
 };
 
 static void ctl_counters(const struct reader *r, uint64_t c5[5])
@@ -64,7 +70,10 @@ static uint8_t ctl_state(const struct reader *r)
 {
     if (!r->ready_sent)
         return OC_CTL_STATE_STARTING;            /* never connected to the hub yet */
-    return r->conn.open && r->last_ok ? OC_CTL_STATE_READY : OC_CTL_STATE_DEGRADED;
+    /* READY = connected and the latest sample's hardware healthy (a working sensor without a
+     * usable measurement included); DEGRADED = disconnected or a hardware fault. Measurement
+     * validity is the hub's (DISTANCE_VALID / LIGHT_VALID), never this state. */
+    return r->conn.open && r->last_healthy ? OC_CTL_STATE_READY : OC_CTL_STATE_DEGRADED;
 }
 
 static const char *const REJECT_NAMES[] = {"NONE", "MALFORMED", "BAD_SOURCE", "BAD_ORIGIN",
@@ -103,7 +112,7 @@ static void format_counters(const struct reader *r, bool up, char *buf, size_t c
              "role=%s origin=%s inst=%u up=%d attempted=%llu sent=%llu "
              "unsent_disc=%llu bp_drop=%llu send_fail=%llu overruns=%llu "
              "connect_attempts=%llu connects=%llu disconnects=%llu rejects=%llu "
-             "non_ok=%llu next_seq=%u log_dropped=%llu",
+             "non_ok=%llu hw_fault=%llu next_seq=%u log_dropped=%llu",
              r->name, oc_role_origin_name(r->be->origin), r->o->instance, up ? 1 : 0,
              (unsigned long long)r->c.attempted,
              (unsigned long long)r->c.sent, (unsigned long long)r->c.unsent_disc,
@@ -111,7 +120,8 @@ static void format_counters(const struct reader *r, bool up, char *buf, size_t c
              (unsigned long long)r->c.overruns, (unsigned long long)r->c.connect_attempts,
              (unsigned long long)r->c.connects, (unsigned long long)r->c.disconnects,
              (unsigned long long)r->c.rejects, (unsigned long long)r->c.non_ok,
-             oc_reader_backend_next_seq(r->be), (unsigned long long)r->log.dropped);
+             (unsigned long long)r->c.hw_fault, oc_reader_backend_next_seq(r->be),
+             (unsigned long long)r->log.dropped);
 }
 
 static void emit_stat(struct reader *r)
@@ -216,6 +226,21 @@ static void try_connect(struct reader *r)
     schedule_reconnect(r, now);       /* connect/handshake failure: conn is closed */
 }
 
+/* Stage 2B: hardware health of one sample, by the source's classifier
+ * (oc_distance_health: MEASURED / NO_RANGE / FAULT; oc_light_health:
+ * MEASURED / SATURATED / FAULT). Only FAULT, or a sample the classifier
+ * rejects (-EINVAL: never healthy), is a hardware failure. Per sample, no
+ * debounce or strike rule (Kacper's #62 contract). */
+static bool sample_hw_healthy(const struct oc_sample *s)
+{
+    uint8_t h = 0;
+    if (s->source == OC_SOURCE_DISTANCE)
+        return oc_distance_health(s, &h) == 0 && h != OC_DIST_HEALTH_FAULT;
+    if (s->source == OC_SOURCE_LIGHT)
+        return oc_light_health(s, &h) == 0 && h != OC_LIGHT_HEALTH_FAULT;
+    return false;
+}
+
 static void do_tick(struct reader *r, uint64_t now)
 {
     /* Ticks that were due but could not be attempted (late loop) are skipped,
@@ -244,18 +269,23 @@ static void do_tick(struct reader *r, uint64_t now)
     }
     r->c.attempted++;
     if (s.status != OC_ST_OK)
-        r->c.non_ok++;
-    /* Sensor transitions for the supervisor (reader-side corroboration). */
-    if (s.status != OC_ST_OK) {
+        r->c.non_ok++;                  /* accounting unchanged: every non-OK sample */
+    /* Hardware-health transitions for the supervisor (Stage 2B): SENSOR_FAIL when a sample is a
+     * hardware fault after a healthy one, SENSOR_OK when the hardware is healthy again (MEASURED,
+     * or a working sensor without a usable measurement). Event layout unchanged: SENSOR_FAIL
+     * carries the sample status, SENSOR_OK the number of consecutive fault samples. Every sample,
+     * fault or not, is still sent to the hub, which alone decides measurement validity. */
+    if (!sample_hw_healthy(&s)) {
+        r->c.hw_fault++;
         r->fail_run++;
-        if (r->last_ok)
+        if (r->last_healthy)
             (void)oc_role_ctl_event(&r->ctl, s.t_mono_ns, OC_CTL_EV_SENSOR_FAIL, 0, s.status, 1);
-        r->last_ok = false;
+        r->last_healthy = false;
     } else {
-        if (!r->last_ok && r->fail_run > 0)
+        if (!r->last_healthy && r->fail_run > 0)
             (void)oc_role_ctl_event(&r->ctl, s.t_mono_ns, OC_CTL_EV_SENSOR_OK, 0, r->fail_run, 0);
         r->fail_run = 0;
-        r->last_ok = true;
+        r->last_healthy = true;
     }
 
     if (!r->conn.open) {
@@ -457,7 +487,7 @@ static int finish(struct reader *r)
 static int reader_run(const struct oc_role_opts *o, struct oc_reader_backend *injected)
 {
     struct oc_reader_backend own = {.i2c = {.fd = -1}};
-    struct reader r = {.o = o, .sfd = -1, .be = injected != nullptr ? injected : &own, .last_ok = true};
+    struct reader r = {.o = o, .sfd = -1, .be = injected != nullptr ? injected : &own, .last_healthy = true};
     oc_role_ctl_init(&r.ctl);
     r.name = o->role == OC_ROLE_LIGHT ? "light" : "distance";
     r.source = o->role == OC_ROLE_LIGHT ? OC_SOURCE_LIGHT : OC_SOURCE_DISTANCE;

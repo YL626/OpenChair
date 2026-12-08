@@ -82,11 +82,39 @@ struct child {
     char cap_src[3][LINE_CAP];
     char cap_rb[2][LINE_CAP];          /* [0] pass=sync, [1] pass=reopen */
     char cap_lat[4][LINE_CAP];         /* callback, append, tick, sync */
+    /* S6.2 fusion lines (hub, --fusion-test-begin-ms): latest of each kind */
+    char fus_line[LINE_CAP], fus_stat[LINE_CAP], fus_result[LINE_CAP];
+    unsigned fus_stat_n;
+    unsigned fus_states;               /* bit (1 << state) for every FUSION state= seen */
+    /* S7.2 result lines (hub): the first 4 DIAGRESULT lines, the DIAGHIST summary and entries */
+    char diag[4][LINE_CAP];
+    unsigned diag_n;
+    char diaghist[LINE_CAP];
+    char diaghist_e[8][LINE_CAP];
+    unsigned diaghist_n;
+    char store_close[LINE_CAP];
+    /* S9.2 UI lines (hub, --ui): latest text per SCREEN row, frames, UI status lines */
+    char scr[16][LINE_CAP];
+    unsigned scr_frames;
+    char ui_start[LINE_CAP], ui_fail[LINE_CAP], ui_stat[LINE_CAP], ui_input[LINE_CAP], ui_bind[LINE_CAP];
+    unsigned ui_bind_n, ui_begin_n, ui_cancel_n;
+    char diag_last[LINE_CAP];
+    /* S10.3 latency lines (hub), per source: running totals and consistency */
+    char lat[3][LINE_CAP];             /* latest SAMPLAT */
+    uint64_t lat_n[3], lat_neg[3], lat_lines[3], lat_iv_gaps[3], lat_parts_missing[3], lat_bucket_sum[3];
+    uint64_t lat_last_iv[3], lat_parts_want[3], lat_parts_seen[3];
     char recent[RECENT_N][LINE_CAP];
     unsigned recent_n;
 };
 
 static struct child g_ch[MAX_CHILD];
+/* S9.2: if >= 0, the next spawned child gets this descriptor as stdin instead
+ * of /dev/null (the caller keeps and closes its own copy). */
+static int g_child_stdin = -1;
+/* S9.2: stderr of the next spawned child: merged into its stdout capture pipe
+ * (g_child_stderr_merge), or this descriptor if >= 0, else inherited. */
+static bool g_child_stderr_merge;
+static int g_child_stderr = -1;
 static volatile pid_t g_pids[MAX_CHILD];
 static int g_nch;
 static unsigned g_scale = 1;
@@ -176,6 +204,47 @@ static void copy_line(char *dst, const char *src)
     dst[n] = '\0';
 }
 
+/* S10.3: SAMPLAT/SAMPLATB consistency for one hub process: iv contiguous from
+ * 1, every announced part seen, bucket counts sum to n - neg - over. */
+static void lat_close_interval(struct child *c, int idx)
+{
+    if (c->lat_parts_seen[idx] != c->lat_parts_want[idx])
+        c->lat_parts_missing[idx]++;
+    c->lat_parts_seen[idx] = c->lat_parts_want[idx] = 0;
+}
+
+static void lat_line(struct child *c, int idx, const char *line)
+{
+    if (strncmp(line, "SAMPLAT ", 8) == 0) {
+        if (c->lat_lines[idx] > 0)
+            lat_close_interval(c, idx);
+        const uint64_t iv = U(line, "iv");
+        if (iv != c->lat_last_iv[idx] + 1)
+            c->lat_iv_gaps[idx]++;
+        c->lat_last_iv[idx] = iv;
+        c->lat_lines[idx]++;
+        c->lat_n[idx] += U(line, "n");
+        c->lat_neg[idx] += U(line, "neg") + U(line, "over");
+        c->lat_parts_want[idx] = U(line, "parts");
+        copy_line(c->lat[idx], line);
+        return;
+    }
+    if (U(line, "iv") != c->lat_last_iv[idx])
+        return;                          /* counted as missing at the interval close */
+    c->lat_parts_seen[idx]++;
+    const char *b = strstr(line, " b=");
+    for (const char *p = b != nullptr ? b + 3 : ""; *p != '\0';) {
+        const char *colon = strchr(p, ':');
+        if (colon == nullptr)
+            break;
+        c->lat_bucket_sum[idx] += strtoull(colon + 1, nullptr, 10);
+        const char *comma = strchr(colon, ',');
+        if (comma == nullptr)
+            break;
+        p = comma + 1;
+    }
+}
+
 static void store_line(struct child *c, const char *line)
 {
     c->nlines++;
@@ -214,6 +283,56 @@ static void store_line(struct child *c, const char *line)
                 : kv_eq(line, "what", "tick") ? 2 : kv_eq(line, "what", "sync") ? 3 : -1;
         if (k >= 0)
             copy_line(c->cap_lat[k], line);
+    } else if (strncmp(line, "FUSION ", 7) == 0) {
+        static const char *const st[] = {"?", "IDLE", "ARMING", "CAPTURING", "CLOSING",
+                                         "ACCEPTED", "REJECTED", "CANCELLED"};
+        copy_line(c->fus_line, line);
+        for (unsigned k = 1; k < sizeof st / sizeof st[0]; k++)
+            if (kv_eq(line, "state", st[k]))
+                c->fus_states |= 1u << k;
+    } else if (strncmp(line, "FUSSTAT ", 8) == 0) {
+        copy_line(c->fus_stat, line);
+        c->fus_stat_n++;
+    } else if (strncmp(line, "FUSRESULT ", 10) == 0) {
+        copy_line(c->fus_result, line);
+    } else if (strncmp(line, "SCREEN ", 7) == 0) {
+        unsigned r = 0;
+        if (sscanf(line, "SCREEN f=%*u r=%u", &r) == 1 && r < 16)
+            copy_line(c->scr[r], line);
+    } else if (strncmp(line, "SCREEN_END ", 11) == 0) {
+        c->scr_frames++;
+    } else if (strncmp(line, "UI_START ", 9) == 0) {
+        copy_line(c->ui_start, line);
+    } else if (strncmp(line, "UI_FAIL ", 8) == 0) {
+        copy_line(c->ui_fail, line);
+    } else if (strncmp(line, "UISTAT ", 7) == 0) {
+        copy_line(c->ui_stat, line);
+    } else if (strncmp(line, "UIINPUT ", 8) == 0) {
+        copy_line(c->ui_input, line);
+    } else if (strncmp(line, "EVENT ev=UI_BIND ", 17) == 0) {
+        copy_line(c->ui_bind, line);
+        c->ui_bind_n++;
+    } else if (strncmp(line, "EVENT ev=FUSION_BEGIN trigger=UI ", 33) == 0) {
+        c->ui_begin_n++;
+    } else if (strncmp(line, "EVENT ev=FUSION_CANCEL trigger=UI ", 34) == 0) {
+        c->ui_cancel_n++;
+    } else if (strncmp(line, "DIAGRESULT ", 11) == 0) {
+        copy_line(c->diag_last, line);
+        if (c->diag_n < 4)
+            copy_line(c->diag[c->diag_n], line);
+        c->diag_n++;
+    } else if (strncmp(line, "DIAGHIST_ENTRY ", 15) == 0) {
+        if (c->diaghist_n < 8)
+            copy_line(c->diaghist_e[c->diaghist_n], line);
+        c->diaghist_n++;
+    } else if (strncmp(line, "DIAGHIST ", 9) == 0) {
+        copy_line(c->diaghist, line);
+    } else if (strncmp(line, "STORE_CLOSE ", 12) == 0) {
+        copy_line(c->store_close, line);
+    } else if (strncmp(line, "SAMPLAT ", 8) == 0 || strncmp(line, "SAMPLATB ", 9) == 0) {
+        int idx = kv_eq(line, "src", "light") ? SRC_LIGHT : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;
+        if (idx != SRC_NONE)
+            lat_line(c, idx, line);
     } else if (strncmp(line, "SRC ", 4) == 0) {
         int idx = kv_eq(line, "src", "light") ? SRC_LIGHT
                   : kv_eq(line, "src", "distance") ? SRC_DIST : SRC_NONE;
@@ -368,13 +487,25 @@ static struct child *spawn_impl(const char *name, char *const argv[], int (*fn)(
         prctl(PR_SET_PDEATHSIG, SIGKILL);
         if (getppid() != parent)
             _exit(127);
-        int dn = open("/dev/null", O_RDONLY);
+        int dn = g_child_stdin >= 0 ? g_child_stdin : open("/dev/null", O_RDONLY);
         if (dn < 0 || dup2(dn, STDIN_FILENO) < 0 || dup2(p[1], STDOUT_FILENO) < 0)
+            _exit(127);
+        if ((g_child_stderr_merge && dup2(p[1], STDERR_FILENO) < 0) ||
+            (!g_child_stderr_merge && g_child_stderr >= 0 && dup2(g_child_stderr, STDERR_FILENO) < 0))
             _exit(127);
         if (dn > STDERR_FILENO)
             close(dn);
         if (fn != nullptr)
             _exit(fn(arg));
+        /* Stage 2A A6: an exec'd role starts with exactly 0, 1 and 2, whatever
+         * the launching environment leaked into this test process (VS Code's
+         * terminal leaks fd 103). This is what oc_spawn guarantees under the
+         * supervisor, and it keeps the exact descriptor counts (T3 and later)
+         * a measure of what the role itself opens. Descriptors meant for the
+         * child are already on 0-2 (dup2 above). The in-process fn path above
+         * is not exec'd and keeps the harness's descriptors on purpose. */
+        if (close_range(STDERR_FILENO + 1, ~0U, 0) != 0)
+            _exit(127);
         execv(OPENCHAIR_BIN, argv);
         _exit(127);
     }

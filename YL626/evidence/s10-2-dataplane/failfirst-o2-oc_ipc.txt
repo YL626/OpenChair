@@ -1,0 +1,28 @@
+# committed src/oc_ipc.c (HEAD 26a5ca5) at -O2 -Werror, before the fix
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c: In function ‘wait_fd’:
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:41:12: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   41 |         if (!expired) {
+      |            ^
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:35:18: note: ‘now’ was declared here
+   35 |         uint64_t now;
+      |                  ^~~
+In function ‘deadline_after_ms’,
+    inlined from ‘oc_ipc_wait_readable’ at /tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:542:14:
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   62 |     *deadline = now + (uint64_t)timeout_ms * 1000000ull;
+      |                 ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c: In function ‘oc_ipc_wait_readable’:
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:58:14: note: ‘now’ was declared here
+   58 |     uint64_t now;
+      |              ^~~
+In function ‘deadline_after_ms’,
+    inlined from ‘oc_ipc_client_handshake’ at /tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:613:10:
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:62:21: error: ‘now’ may be used uninitialized [-Werror=maybe-uninitialized]
+   62 |     *deadline = now + (uint64_t)timeout_ms * 1000000ull;
+      |                 ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c: In function ‘oc_ipc_client_handshake’:
+/tmp/claude-1000/-home-rauld-projects-OpenChair/fe3c255c-6eb5-4f5c-8faa-786244bbfe7f/scratchpad/oc_ipc_head.c:58:14: note: ‘now’ was declared here
+   58 |     uint64_t now;
+      |              ^~~
+cc1: all warnings being treated as errors
+exit=1

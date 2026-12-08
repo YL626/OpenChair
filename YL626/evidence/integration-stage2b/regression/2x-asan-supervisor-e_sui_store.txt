@@ -1,0 +1,7 @@
+# 2026-12-06T22:50:39-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ env OC_TEST_ONLY=e_sui_store make asan-supervisor
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_supervisor
+== e_sui_store_ui_recovery
+== e_sui_store_kill_pending
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0

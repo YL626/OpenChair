@@ -18,6 +18,13 @@
  * stop when the supervisor dies ("Supervisor death"). Not here: the
  * supervisor's own restarter (DESIGN.md [REVIEW]).
  *
+ * S10.1 (#42): --store-dir and --ui/--ui-in/--ui-out are passed unchanged to
+ * every hub instance (the argv is built per spawn), so a replacement hub gets
+ * the same store and UI. The hub opens the UI endpoints itself; no child ever
+ * uses the supervisor's inherited stdio for the UI. A replacement opens the
+ * store only after the previous hub was reaped (oc_recovery: SPAWN only after
+ * the reap; a KILL_PENDING hub is never replaced).
+ *
  * ---- Startup sequence (each step has a CLOCK_MONOTONIC deadline) ----
  *  1. Draw a nonzero random 64-bit session id (getrandom). Allocate the
  *     reader instances (light, distance) and then the hub's from a per-session
@@ -182,6 +189,10 @@
 #define OC_SUP_LOG_CRIT_RATE 5u      /* S4.5D critical class, per second [REVIEW] */
 #define OC_SUP_CRITICAL_MS 500
 
+/* C2 (S10.1-S10.3 review R3): smallest nonzero --child-stat-ms. Evaluation and
+ * soak runs require a nonzero value (tools/eval/README.md, tools/soak). */
+#define OC_SUP_CHILD_STAT_MIN_MS 100u
+
 struct oc_sup_opts {
     enum oc_input_mode input;
     const char *runtime_dir;            /* absolute; passed to the children */
@@ -192,11 +203,23 @@ struct oc_sup_opts {
     const char *child_exe;              /* testing: exec this instead of /proc/self/exe */
     uint64_t lifetime_ms;               /* 0 = until SIGTERM/SIGINT */
     uint32_t stat_ms;                   /* 0 = no STAT lines */
+    uint32_t child_stat_ms;             /* S10.3: --stat-ms passed to every child (0 = none; else >= 100, C2) */
     uint32_t heartbeat_ms;              /* children's heartbeat period */
     uint32_t startup_timeout_ms, ack_timeout_ms, spawn_timeout_ms, teardown_ms, hb_log_ms;
     /* S4.5B reader recovery policy (oc_recovery.h); 0 = the policy default.
      * [REVIEW] tuning values; the tests shorten them. */
     uint32_t restart_backoff_ms, restart_backoff_cap_ms, restart_grace_ms, restart_ready_ms;
+    /* S10.1 (#42): forwarded unchanged to every hub instance (so they survive
+     * hub recovery). store_dir: the hub's result store (excludes capture_dir).
+     * ui: enum oc_ui_kind; with a UI, ui_in and ui_out are required: the hub
+     * opens these dedicated endpoints itself and never uses the supervisor's
+     * inherited stdio for the UI. */
+    const char *store_dir;
+    uint8_t ui;
+    const char *ui_in, *ui_out;
+    /* Stage 2C: with ui pitft|pitft3, ui_fb and ui_gpio are required instead
+     * of ui_in/ui_out and forwarded unchanged to every hub instance. */
+    const char *ui_fb, *ui_gpio;
 };
 
 /* Parses `openchair --role supervisor ...`. 0 or -EINVAL with a message. */

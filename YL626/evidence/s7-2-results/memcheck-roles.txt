@@ -1,0 +1,11 @@
+test_backoff: all passed
+test_role_args: all passed
+== test_open_validation
+== test_sim_backend
+== test_live_open_failures_leave_nothing_open
+== test_light_backend_seq_and_failures
+== test_origin_comes_from_the_bus
+== test_clock_failure_is_not_fabricated
+== test_distance_backend
+test_reader_backend: all passed [SIMULATED]
+valgrind clean: test_backoff test_role_args test_reader_backend

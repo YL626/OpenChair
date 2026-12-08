@@ -1,0 +1,41 @@
+# 2026-12-06T22:50:50-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ make memcheck-diag
+== test_registry_contents
+== test_registry_shark
+== test_registry_synthetic
+== test_find
+== test_check_rejects
+== test_lookup
+== test_digest
+== test_names
+test_ctrl: all passed [SYNTHETIC fixtures]
+== test_diagnosed_requires_everything
+== test_synthetic_definition_never_diagnoses
+== test_unknown_keeps_outcome
+== test_profile_binding
+== test_cancel_and_rejections
+== test_identity_preserved
+== test_invalid_inputs
+== test_manual
+== test_revision_identity
+== test_determinism_and_names
+test_diag: all passed [SYNTHETIC fixtures]
+== test_round_trip
+== test_golden_bytes
+== test_provenance
+== test_encode_rejects
+== test_decode_rejects
+test_diag_fmt: all passed [SYNTHETIC]
+== test_append_and_history
+== test_bounded_newest_first
+== test_foreign_and_invalid_records
+== test_revision_safety
+== test_torn_tail_never_fabricates
+== test_storage_failure_reported
+test_diag_store: all tests passed
+== test_init_rules
+== test_lifecycle_cancel_timeout_repeat
+== test_accepted_capture_and_repeat
+== test_manual_through_session
+test_dsess: all passed [SYNTHETIC]
+exit=0

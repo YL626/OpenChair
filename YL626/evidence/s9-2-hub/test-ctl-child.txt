@@ -1,0 +1,12 @@
+== s_reader_heartbeats_and_eof
+  reader exited 50 ms after control EOF
+== s_hub_authorize
+== s_pipeline_events
+openchair: hub: capture FAILED (SOURCE_LOST); SIMULATED, not M3 evidence either way data
+== s_reader_before_authorization
+== s_sensor_events
+== s_bad_input_and_fatal
+== s_fd3_not_a_control_socket
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+openchair: reader light: --supervised but fd 3 is not a control socket (-88)
+test_ctl_child: all passed [SIMULATED]

@@ -1170,6 +1170,112 @@ static void test_disconnect_after_queued_samples(void)
     fx_end(&f);
 }
 
+/* ---------- DP-1 / DP-2 at the hub (IMPLEMENTATION_NOTES section 10) ---------- */
+
+/* Until the reader dies, the hub is not pumped: samples queue in the kernel. */
+static uint32_t queue_until_full(struct oc_ipc_conn *c, uint8_t source, uint32_t first)
+{
+    uint32_t sent = 0;
+    for (;; sent++) {
+        struct oc_sample s = mk_sample(source, first + sent, 1000 + first + sent, OC_ST_OK);
+        if (oc_ipc_send_sample(c, &s) != 0)
+            break;
+    }
+    return sent;
+}
+
+static int drain_until_down(struct fx *f, uint8_t source, int batch)
+{
+    int steps = 0;
+    while (status_of(f, source).state == OC_HUB_SRC_ACTIVE && steps < 400) {
+        int n = oc_hub_step(&f->hub, 0);
+        CHECK(n >= 0 && n <= batch);                     /* the budget still bounds each step */
+        steps++;
+    }
+    return steps;
+}
+
+/* DP-2: a reader killed with the hub's ACK unread. The hub's first recv sees
+ * ECONNRESET; every sample the reader had sent is still delivered, in order,
+ * before SOURCE_DOWN (reason RESET), with no loss in the sequence accounting.
+ * The replacement instance's samples carry the new identity only. */
+static void test_dp2_reader_killed_with_queued_samples(void)
+{
+    struct fx f;
+    fx_begin(&f);
+    f.cfg.batch = 4;
+    CHECK(fx_start(&f));
+    struct oc_ipc_conn c;
+    CHECK(cl_connect(&f, &c));
+    struct oc_hello h = hello_for(LIGHT, 1);
+    send_hello(&c, &h);
+    pump(&f, 2);                                         /* ACK sent, never read */
+    CHECK(status_of(&f, LIGHT).state == OC_HUB_SRC_ACTIVE);
+    uint32_t sent = queue_until_full(&c, LIGHT, 0);
+    CHECK(sent >= 20);
+    oc_ipc_conn_close(&c);                               /* like SIGKILL: reset behind the queue */
+    int steps = drain_until_down(&f, LIGHT, 4);
+    CHECK(steps >= (int)(sent / 4));
+    CHECK_EQ(sink.samples[LIGHT], sent);
+    CHECK_EQ(status_of(&f, LIGHT).seq.lost, 0);
+    ptrdiff_t last = last_sample_index(LIGHT);
+    ptrdiff_t down = first_event_index(OC_HUB_EV_SOURCE_DOWN, LIGHT);
+    CHECK(last >= 0 && down >= 0 && last < down);
+    CHECK_EQ(ev_or0(OC_HUB_EV_SOURCE_DOWN, LIGHT, 0)->reason, OC_HUB_CLOSE_RESET);
+    uint32_t expect = 0;
+    for (size_t i = 0; i < sink.n; i++)                  /* order and identity preserved */
+        if (sink_log[i].k == L_SAMPLE && sink_log[i].si.source == LIGHT) {
+            CHECK(sink_log[i].si.instance == 1 && sink_log[i].sample.seq == expect);
+            expect++;
+        }
+
+    /* the replacement: a new instance restarting at seq 0 */
+    CHECK_EQ(oc_hub_authorize(&f.hub, LIGHT, 2), 0);
+    struct oc_ipc_conn c2;
+    CHECK(join_ok(&f, &c2, LIGHT, 2));
+    send_n(&f, &c2, LIGHT, 0, 5);
+    pump(&f, 4);
+    CHECK_EQ(sink.samples[LIGHT], sent + 5);
+    size_t n2 = 0;
+    for (size_t i = (size_t)down + 1; i < sink.n; i++)
+        if (sink_log[i].k == L_SAMPLE && sink_log[i].si.source == LIGHT) {
+            CHECK(sink_log[i].si.instance == 2 && sink_log[i].si.generation == 2);
+            CHECK(sink_log[i].sample.seq == n2 && sink_log[i].si.first_of_instance == (n2 == 0));
+            n2++;
+        }
+    CHECK_EQ(n2, 5);
+    CHECK_EQ(status_of(&f, LIGHT).seq.lost, 0);
+    oc_ipc_conn_close(&c2);
+    fx_end(&f);
+}
+
+/* DP-1: a zero-length datagram from a reader that then dies with samples
+ * queued behind it costs one strike (malformed), not the samples. */
+static void test_dp1_zero_length_then_queued_samples(void)
+{
+    struct fx f;
+    fx_begin(&f);
+    f.cfg.batch = 4;
+    CHECK(fx_start(&f));
+    struct oc_ipc_conn c;
+    CHECK(join_ok(&f, &c, LIGHT, 1));
+    raw(&c, "", 0);
+    for (uint32_t i = 0; i < 10; i++) {
+        struct oc_sample s = mk_sample(LIGHT, i, 2000 + i, OC_ST_OK);
+        CHECK_EQ(oc_ipc_send_sample(&c, &s), 0);
+    }
+    oc_ipc_conn_close(&c);
+    drain_until_down(&f, LIGHT, 4);
+    CHECK_EQ(sink.samples[LIGHT], 10);
+    CHECK_EQ(stats_of(&f).malformed, 1);
+    CHECK_EQ(status_of(&f, LIGHT).seq.lost, 0);
+    ptrdiff_t last = last_sample_index(LIGHT);
+    ptrdiff_t down = first_event_index(OC_HUB_EV_SOURCE_DOWN, LIGHT);
+    CHECK(last >= 0 && down >= 0 && last < down);
+    CHECK_EQ(ev_or0(OC_HUB_EV_SOURCE_DOWN, LIGHT, 0)->reason, OC_HUB_CLOSE_EOF);
+    fx_end(&f);
+}
+
 static void test_fair_processing(void)
 {
     struct fx f;
@@ -1616,6 +1722,8 @@ int main(void)
     RUN(test_unsupported_version);
     RUN(test_hello_timeout_and_pending_cap);
     RUN(test_disconnect_after_queued_samples);
+    RUN(test_dp2_reader_killed_with_queued_samples);
+    RUN(test_dp1_zero_length_then_queued_samples);
     RUN(test_fair_processing);
     RUN(test_ack_send_failure);
     RUN(test_timestamp_anomalies);

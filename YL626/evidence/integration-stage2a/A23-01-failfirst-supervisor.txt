@@ -1,0 +1,32 @@
+# A2/A3 fail-first: new e_store_* scenarios against UNMODIFIED src/oc_role_hub.c and src/oc_role_supervisor.c (HEAD 9f3ba69); test-only changes: tests/test_supervisor.c, tests/ctl_fake_child.c (OC_FAKE_DROP_STOPPING_HB)
+== e_store_open_failure_reports_failed
+FAIL tests/test_supervisor.c:1389: wait for flog_has(&r, "ev=STORE_FAIL comp=hub", "errno=13")
+FAIL tests/test_supervisor.c:1390: wait for flog_has(&r, "ev=SYSTEM_STATE", "pipeline_l=1 pipeline_d=1 valid_l=1 valid_d=1 storage=failed")
+FAIL tests/test_supervisor.c:1394: flog_has(&r, "ev=DEGRADED comp=hub", "reason=store_fail")
+openchair: hub: oc_store_open(/tmp/oc-sup-rostore-q5RHyK) failed (-13); capture disabled
+FAIL tests/test_supervisor.c:1397: flog_has(&r, "ev=SUPERVISOR_STOP ", "storage=failed")
+FAIL tests/test_supervisor.c:1398: flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1")
+FAIL tests/test_supervisor.c:1399: flog_has(&r, "ev=STORAGE_FINAL", "storage=failed status=failed")
+== e_store_close_failure_reported
+FAIL tests/test_supervisor.c:1427: line_with(f, "storage=failed", NULL) > stop
+FAIL tests/test_supervisor.c:1432: line_from(f, stop, "ev=STORE_FAIL comp=hub", "errno=27") > stop
+FAIL tests/test_supervisor.c:1434: line_from(f, stop, "ev=DEGRADED comp=hub", "reason=store_fail") > stop
+FAIL tests/test_supervisor.c:1435: line_from(f, stop, "ev=DEGRADED comp=hub", "phase=stopping") > stop
+FAIL tests/test_supervisor.c:1437: line_with(f, "ev=SUPERVISOR_STOP ", "storage=failed") > stop
+FAIL tests/test_supervisor.c:1438: line_with(f, "ev=SUPERVISOR_STOP ", "degraded=1") > stop
+FAIL tests/test_supervisor.c:1439: line_with(f, "ev=STORAGE_FINAL", "storage=failed status=failed final_heartbeat=1") > stop
+== e_store_close_failure_event_lost
+FAIL tests/test_supervisor.c:1427: line_with(f, "storage=failed", NULL) > stop
+FAIL tests/test_supervisor.c:1430: line_from(f, stop, "ev=RECONCILED comp=hub", "fact=storage value=failed") > stop
+FAIL tests/test_supervisor.c:1434: line_from(f, stop, "ev=DEGRADED comp=hub", "reason=store_fail") > stop
+FAIL tests/test_supervisor.c:1435: line_from(f, stop, "ev=DEGRADED comp=hub", "phase=stopping") > stop
+FAIL tests/test_supervisor.c:1437: line_with(f, "ev=SUPERVISOR_STOP ", "storage=failed") > stop
+FAIL tests/test_supervisor.c:1438: line_with(f, "ev=SUPERVISOR_STOP ", "degraded=1") > stop
+FAIL tests/test_supervisor.c:1439: line_with(f, "ev=STORAGE_FINAL", "storage=failed status=failed final_heartbeat=1") > stop
+== e_store_clean_close
+FAIL tests/test_supervisor.c:1473: line_from(f, stop, "ev=RECONCILED comp=hub", "fact=storage value=unknown") > stop
+FAIL tests/test_supervisor.c:1475: line_with(f, "ev=STORAGE_FINAL", "storage=unknown status=closed final_heartbeat=1") > stop
+== e_store_final_evidence_missing
+FAIL tests/test_supervisor.c:1492: flog_has(&r, "ev=STORAGE_FINAL", "status=unconfirmed final_heartbeat=0")
+test_supervisor: 23 check(s) failed; artifacts kept in /tmp/oc-sup-koWhEb
+exit=1

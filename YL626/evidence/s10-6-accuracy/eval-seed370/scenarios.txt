@@ -1,0 +1,172 @@
+id=1 seed=2690584288 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1017 dmm=40 dnoise=1
+id=2 seed=2540973499 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2357 dmm=40 dnoise=1
+id=3 seed=1199878435 groups=2,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4297 dmm=40 dnoise=1
+id=4 seed=3936114457 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5447 dmm=40 dnoise=1
+id=5 seed=1222025120 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=700 dmm=40 dnoise=1
+id=6 seed=2612498865 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5017 dmm=40 dnoise=1
+id=7 seed=2483180473 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1174 dmm=40 dnoise=1
+id=8 seed=4060038928 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=6086 dmm=40 dnoise=1
+id=9 seed=2063694211 groups=3,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=86 dmm=40 dnoise=1
+id=10 seed=2892084936 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=408 dmm=40 dnoise=1
+id=11 seed=2567493233 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2642 dmm=40 dnoise=1
+id=12 seed=1268760437 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4715 dmm=40 dnoise=1
+id=13 seed=1013772559 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4494 dmm=40 dnoise=1
+id=14 seed=1636432260 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4016 dmm=40 dnoise=1
+id=15 seed=1125321696 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1010 dmm=40 dnoise=1
+id=16 seed=2364351502 groups=2,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2956 dmm=40 dnoise=1
+id=17 seed=2481204313 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5399 dmm=40 dnoise=1
+id=18 seed=492698037 groups=6,2 cycles=4 on=299 gap=397 ggap=1142 cgap=2772 tjit=30 lead=1000 phase=7177 dmm=40 dnoise=1
+id=19 seed=2017551742 groups=2,2 cycles=4 on=201 gap=312 ggap=1293 cgap=4362 tjit=30 lead=1000 phase=109 dmm=40 dnoise=1
+id=20 seed=2325567317 groups=1,4 cycles=4 on=305 gap=368 ggap=1375 cgap=4885 tjit=30 lead=1000 phase=8148 dmm=40 dnoise=1
+id=21 seed=1132753154 groups=5 cycles=4 on=298 gap=335 ggap=1242 cgap=2660 tjit=30 lead=1000 phase=5494 dmm=40 dnoise=1
+id=22 seed=1565958412 groups=1,4 cycles=4 on=255 gap=263 ggap=1058 cgap=5738 tjit=30 lead=1000 phase=5730 dmm=40 dnoise=1
+id=23 seed=3273461338 groups=1,1 cycles=4 on=214 gap=320 ggap=1110 cgap=5031 tjit=30 lead=1000 phase=1786 dmm=40 dnoise=1
+id=24 seed=477516802 groups=6,2 cycles=4 on=297 gap=266 ggap=1475 cgap=3697 tjit=30 lead=1000 phase=2000 dmm=40 dnoise=1
+id=25 seed=2706258881 groups=2,1,3 cycles=4 on=190 gap=252 ggap=1204 cgap=3622 tjit=30 lead=1000 phase=6393 dmm=40 dnoise=1
+id=26 seed=3036040301 groups=2,2 cycles=4 on=216 gap=329 ggap=1441 cgap=3008 tjit=30 lead=1000 phase=1686 dmm=40 dnoise=1
+id=27 seed=298812900 groups=2,3 cycles=4 on=281 gap=405 ggap=1338 cgap=2876 tjit=30 lead=1000 phase=438 dmm=40 dnoise=1
+id=28 seed=952387707 groups=5 cycles=4 on=281 gap=285 ggap=1068 cgap=4339 tjit=30 lead=1000 phase=1899 dmm=40 dnoise=1
+id=29 seed=2565761229 groups=4 cycles=4 on=243 gap=286 ggap=1139 cgap=3347 tjit=30 lead=1000 phase=3094 dmm=40 dnoise=1
+id=30 seed=1193520038 groups=1,1,1 cycles=4 on=516 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=31 seed=3934854254 groups=1,4 cycles=4 on=627 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=32 seed=2125347347 groups=6 cycles=4 on=579 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=33 seed=4143308305 groups=2,2 cycles=4 on=30 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=34 seed=1625000677 groups=6,2 cycles=4 on=36 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=35 seed=720898548 groups=2,1,3 cycles=4 on=35 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=36 seed=763450011 groups=1,4 cycles=4 on=200 gap=656 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=37 seed=3867961769 groups=3 cycles=4 on=200 gap=815 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=38 seed=1314799856 groups=4,1,2 cycles=4 on=200 gap=793 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=39 seed=4194236893 groups=1,4 cycles=4 on=200 gap=300 ggap=2342 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=40 seed=20738121 groups=1,4 cycles=4 on=200 gap=300 ggap=1798 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=41 seed=4197063254 groups=6,2 cycles=4 on=200 gap=300 ggap=2179 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=42 seed=579998692 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=8548 lead=1000 phase=0 dmm=40 dnoise=1
+id=43 seed=2094385897 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=7487 lead=1000 phase=0 dmm=40 dnoise=1
+id=44 seed=4030030441 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=8442 lead=1000 phase=0 dmm=40 dnoise=1
+id=45 seed=2445643410 groups=2,3 cycles=4 on=40 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=46 seed=1451928506 groups=2,3 cycles=4 on=60 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=47 seed=2622797107 groups=2,3 cycles=4 on=80 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=48 seed=1125065861 groups=2,3 cycles=4 on=100 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=49 seed=323880510 groups=2,3 cycles=4 on=120 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=50 seed=3197806216 groups=2,3 cycles=4 on=140 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=51 seed=1731331054 groups=2,3 cycles=4 on=160 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=52 seed=3601008332 groups=2,3 cycles=4 on=180 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=53 seed=2637841173 groups=2,3 cycles=4 on=320 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=54 seed=756620779 groups=2,3 cycles=4 on=340 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=55 seed=2241944454 groups=2,3 cycles=4 on=360 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=56 seed=1249106021 groups=2,3 cycles=4 on=380 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=57 seed=18407438 groups=2,3 cycles=4 on=400 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=58 seed=1846519426 groups=2,3 cycles=4 on=420 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=59 seed=2663681626 groups=2,3 cycles=4 on=440 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=60 seed=3177364044 groups=2,3 cycles=4 on=460 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=61 seed=2469363445 groups=2,3 cycles=4 on=480 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=62 seed=941381710 groups=2,3 cycles=4 on=200 gap=420 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=63 seed=4114553460 groups=2,3 cycles=4 on=200 gap=440 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=64 seed=296972247 groups=2,3 cycles=4 on=200 gap=460 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=65 seed=284114701 groups=2,3 cycles=4 on=200 gap=480 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=66 seed=2668381674 groups=2,3 cycles=4 on=200 gap=500 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=67 seed=900792063 groups=2,3 cycles=4 on=200 gap=520 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=68 seed=39178484 groups=2,3 cycles=4 on=200 gap=540 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=69 seed=3346777745 groups=2,3 cycles=4 on=200 gap=560 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=70 seed=1311002528 groups=2,3 cycles=4 on=200 gap=580 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=71 seed=2197770630 groups=2,3 cycles=4 on=200 gap=300 ggap=820 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=72 seed=3723380685 groups=2,3 cycles=4 on=200 gap=300 ggap=840 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=73 seed=2894232541 groups=2,3 cycles=4 on=200 gap=300 ggap=860 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=74 seed=3546049504 groups=2,3 cycles=4 on=200 gap=300 ggap=880 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=75 seed=1738966404 groups=2,3 cycles=4 on=200 gap=300 ggap=900 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=76 seed=2076410386 groups=2,3 cycles=4 on=200 gap=300 ggap=920 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=77 seed=2161868205 groups=2,3 cycles=4 on=200 gap=300 ggap=940 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=78 seed=896556020 groups=2,3 cycles=4 on=200 gap=300 ggap=960 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=79 seed=3264128047 groups=2,3 cycles=4 on=200 gap=300 ggap=980 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1
+id=80 seed=2281177899 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=374 amp=644 dmm=40 dnoise=1 noise=10
+id=81 seed=3626356894 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2592 amp=675 dmm=40 dnoise=1 noise=10
+id=82 seed=2343404204 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4624 amp=873 dmm=40 dnoise=1 noise=10
+id=83 seed=2307942723 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=6881 amp=748 dmm=40 dnoise=1 noise=10
+id=84 seed=1722823386 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4989 amp=757 dmm=40 dnoise=1 noise=10
+id=85 seed=2378127927 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4348 amp=762 dmm=40 dnoise=1 noise=10
+id=86 seed=2272024974 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=72 dmm=40 dnoise=1
+id=87 seed=2169989104 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=70 dmm=40 dnoise=1
+id=88 seed=2141025176 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=96 dmm=40 dnoise=1
+id=89 seed=2363299369 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=108 dmm=40 dnoise=1
+id=90 seed=346363086 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=695 dmm=40 dnoise=1 noise=125
+id=91 seed=2113143496 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5111 dmm=40 dnoise=1 noise=126
+id=92 seed=776263988 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=660 dmm=40 dnoise=1 noise=149
+id=93 seed=2510296750 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1214 dmm=40 dnoise=1 noise=154
+id=94 seed=2126570785 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2325 dmm=40 dnoise=1 noise=134
+id=95 seed=3644544051 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5485 dmm=40 dnoise=1 noise=131
+id=96 seed=222416759 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=600 dmm=40 dnoise=1 noise=583
+id=97 seed=1939753278 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=600 dmm=40 dnoise=1 noise=579
+id=98 seed=857533945 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=600 dmm=40 dnoise=1 noise=693
+id=99 seed=1043617072 groups=2,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=600 dmm=40 dnoise=1 noise=525
+id=100 seed=168568197 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=126 dmm=40 dnoise=1 spike_amp=-3000 spike_every=37
+id=101 seed=84313871 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2300 dmm=40 dnoise=1 spike_amp=3000 spike_every=37
+id=102 seed=1402408427 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=3262 dmm=40 dnoise=1 spike_amp=-3000 spike_every=37
+id=103 seed=1983984368 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=2705 dmm=40 dnoise=1 spike_amp=-3000 spike_every=71
+id=104 seed=2296463678 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1116 dmm=40 dnoise=1 ramp=-50
+id=105 seed=1955025682 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=4053 dmm=40 dnoise=1 ramp=50
+id=106 seed=3080589069 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=5449 dmm=40 dnoise=1 ramp=-50
+id=107 seed=2704518623 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=7365 dmm=40 dnoise=1 ramp=50
+id=108 seed=1761980730 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=23050 dmm=40 dnoise=1
+id=109 seed=2828931177 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=23022 dmm=40 dnoise=1
+id=110 seed=3723133874 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 amp=23988 dmm=40 dnoise=1
+id=111 seed=701560852 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dark=26617 dmm=40 dnoise=1
+id=112 seed=115332548 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dark=27462 dmm=40 dnoise=1
+id=113 seed=3524895574 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=6632 ldrop_len=20
+id=114 seed=664868701 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=6910 ldrop_len=20
+id=115 seed=110662922 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=11927 ldrop_len=100
+id=116 seed=2303802030 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=4222 ldrop_len=100
+id=117 seed=2859146804 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=7977 ldrop_len=400
+id=118 seed=3684547325 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldrop_at=5560 ldrop_len=400
+id=119 seed=1123358792 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrop_at=9822 ddrop_len=50 dmm=40 dnoise=1
+id=120 seed=3278978317 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrop_at=7601 ddrop_len=100 dmm=40 dnoise=1
+id=121 seed=1557679798 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrop_at=7931 ddrop_len=300 dmm=40 dnoise=1
+id=122 seed=3165582913 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrop_at=4921 ddrop_len=500 dmm=40 dnoise=1
+id=123 seed=167301713 groups=2,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 lstop_at=8542
+id=124 seed=3531422359 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 lstop_at=11863
+id=125 seed=97459641 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 lstop_at=3611
+id=126 seed=2422786738 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldown_at=10698
+id=127 seed=3766077988 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldown_at=3398
+id=128 seed=2936755318 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldown_at=5688
+id=129 seed=2949101448 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 dstop_at=4131
+id=130 seed=4216489386 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 dstop_at=4344
+id=131 seed=3813617587 groups=3,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 dstop_at=3961
+id=132 seed=548019454 groups=2,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddown_at=4262 dmm=40 dnoise=1
+id=133 seed=1606098117 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddown_at=11249 dmm=40 dnoise=1
+id=134 seed=2831639547 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddown_at=10546 dmm=40 dnoise=1
+id=135 seed=4101993984 groups=5 cycles=1 on=200 gap=300 ggap=1200 cgap=3000 lead=1085 phase=0 dmm=40 dnoise=1
+id=136 seed=2638749834 groups=1,1,1 cycles=1 on=200 gap=300 ggap=1200 cgap=3000 lead=2964 phase=0 dmm=40 dnoise=1
+id=137 seed=3968173002 groups=2,2 cycles=1 on=200 gap=300 ggap=1200 cgap=3000 lead=1419 phase=0 dmm=40 dnoise=1
+id=138 seed=391509632 groups=6 cycles=1 on=200 gap=300 ggap=1200 cgap=3000 lead=3949 phase=0 dmm=40 dnoise=1
+id=139 seed=2761073569 groups=1,1,1 alt=2,3 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=715 dmm=40 dnoise=1
+id=140 seed=3219942004 groups=1,4 alt=2,3 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=63 dmm=40 dnoise=1
+id=141 seed=2026911439 groups=2,2 alt=1,1 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=1842 dmm=40 dnoise=1
+id=142 seed=3492718680 groups=3 alt=4 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=620 dmm=40 dnoise=1
+id=143 seed=1228057212 groups=2,3 alt=5 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=451 dmm=40 dnoise=1
+id=144 seed=462859190 groups=1,4 alt=2,3 alt_cycle=2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=1244 dmm=40 dnoise=1
+id=145 seed=4215653238 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=8
+id=146 seed=3600823960 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=8
+id=147 seed=2050432506 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=12
+id=148 seed=1364393087 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=14
+id=149 seed=2911512140 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=5 dnoise=1
+id=150 seed=127974218 groups=3,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=10 dnoise=1
+id=151 seed=3888590247 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=160 dnoise=1
+id=152 seed=4100868819 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=220 dnoise=1
+id=153 seed=4049236339 groups=1,1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dmove_at=10220 dmove_mm=-23 dnoise=1
+id=154 seed=3015295032 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dmove_at=10540 dmove_mm=-19 dnoise=1
+id=155 seed=3429917119 groups=4,1,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dmove_at=10792 dmove_mm=-24 dnoise=1
+id=156 seed=3633970119 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dmove_at=3215 dmove_mm=-24 dnoise=1
+id=157 seed=2571136032 groups=6 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrift_dmmps=35 dmm=40 dnoise=1
+id=158 seed=2157035264 groups=3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrift_dmmps=20 dmm=40 dnoise=1
+id=159 seed=4180612973 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddrift_dmmps=37 dmm=40 dnoise=1
+id=160 seed=1568330341 groups=2,1,3 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1698 ddrift_dmmps=1 dmm=40 dnoise=1
+id=161 seed=1724180069 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=1816 ddrift_dmmps=1 dmm=40 dnoise=1
+id=162 seed=4053422678 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 tjit=0 lead=1000 phase=269 ddrift_dmmps=1 dmm=40 dnoise=1
+id=163 seed=1176138573 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldelay=400 ldelay_at=9832
+id=164 seed=155946861 groups=3,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldelay=400 ldelay_at=8817
+id=165 seed=3711889011 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 ldelay=400 ldelay_at=5749
+id=166 seed=610734670 groups=1,1 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddelay=400 ddelay_at=9323 dmm=40 dnoise=1
+id=167 seed=3018914575 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddelay=400 ddelay_at=7761 dmm=40 dnoise=1
+id=168 seed=467628711 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 ddelay=400 ddelay_at=3967 dmm=40 dnoise=1
+id=169 seed=2513417445 groups=5 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 labsent=1
+id=170 seed=1042649167 groups=4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dmm=40 dnoise=1 labsent=1
+id=171 seed=1979154596 groups=6,2 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dabsent=1 dmm=40 dnoise=1
+id=172 seed=2348755385 groups=1,4 cycles=4 on=200 gap=300 ggap=1200 cgap=3000 lead=1000 phase=0 dabsent=1 dmm=40 dnoise=1

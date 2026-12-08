@@ -43,6 +43,48 @@ int oc_light_init(struct oc_light *l, const struct oc_i2c_bus *bus,
 /* Errno-to-status table above for a failed read (err < 0). */
 uint8_t oc_light_status_for_errno(int err);
 
+/* ---- Hardware health of one light sample (Stage 2B) ----------------------
+ *
+ * The light-side counterpart of oc_distance_health (oc_distance.h): separates
+ * "the ADS1115 or its bus failed" from "the ADC converted, but the code is not
+ * a usable measurement". Health is not validity: only an OK sample is a usable
+ * measurement (the hub's LIGHT_VALID bit and the optical analysis are
+ * unchanged), and SATURATED stays an optical rejection there.
+ *
+ *   status                 health
+ *   OK                     MEASURED    the ADC converted; a usable code
+ *   SATURATED              SATURATED   the ADC converted and answered on the
+ *                                      bus; the code is clipped (INT16_MAX or
+ *                                      INT16_MIN). Input over range, not
+ *                                      necessarily a hardware failure: the
+ *                                      measurement is invalid, the device
+ *                                      healthy as far as this sample shows
+ *   NACK, TIMEOUT, IO_ERR  FAULT       device or bus failure
+ *
+ * Per sample, no memory and no debounce (the same rule as the distance
+ * classifier). A persistent SATURATED stream is visible as non-OK samples
+ * (reader non_ok, hub status counts) and as optical rejections, never as a
+ * hardware fault: whether it means a wiring or gain problem needs a
+ * measurement ([MEASURE] gain and calibration, CLAUDE.md), not a guess.
+ *
+ * Pure: no I/O, no state; uses only fields that cross the wire. */
+enum oc_light_health : uint8_t {
+    OC_LIGHT_HEALTH_MEASURED = 1,
+    OC_LIGHT_HEALTH_SATURATED = 2,
+    OC_LIGHT_HEALTH_FAULT = 3,
+};
+
+/* Classifies *s into *out (enum oc_light_health) and returns 0. Returns
+ * -EINVAL and leaves *out untouched when s or out is NULL, or when *s is not
+ * a sample oc_light_sample can produce: oc_sample_validate fails (this
+ * includes a non-OK sample with a nonzero value), source is not LIGHT, or
+ * status is RANGE_ERR or STALE. A caller must never treat -EINVAL as healthy. aux (the
+ * ADS1115 config word) is not checked. */
+int oc_light_health(const struct oc_sample *s, uint8_t *out);
+
+/* "MEASURED", "SATURATED", "FAULT", or "?" for any other value. */
+const char *oc_light_health_name(uint8_t health);
+
 /* Performs one attempt and fills *out. Returns 0 even when the attempt
  * failed (the failure is in out->status); *io_errno (may be NULL) gets the
  * original negative errno, or 0 if there was none. Returns a negative errno

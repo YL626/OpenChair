@@ -38,6 +38,32 @@
  * --unsupervised-test, --hello-timeout-ms, --capture-segment-bytes,
  * --capture-trace-segments.
  *
+ * S6.2 fusion testing (all --input sim only, rejected with --input live):
+ * --sim-flash-pattern (light), --sim-move-after-ms N (distance),
+ * --sim-invalid-after-ms N (readers, Stage 2B: a working sensor without a
+ * usable measurement: distance no target, light saturated) and, on an
+ * unsupervised hub, --fusion-test-begin-ms N, which runs one position-gated
+ * capture attempt (oc_fusion) with a SYNTHETIC test timing profile. Its
+ * results are labelled profile=SYNTHETIC-TEST diagnosis=NONE and can never be
+ * a LIVE diagnosis.
+ *
+ * S7.2 (hub): --store-dir DIR keeps diagnostic results durably in oc_store
+ * (evidence stream) and prints recent history at start-up; it is mutually
+ * exclusive with --capture-dir (one store per hub process).
+ * --fusion-test-attempts N repeats the test attempt N times.
+ *
+ * S10.1 (hub, #42): --ui cli|cli3 runs the text UI on stdin/stderr, or with
+ * --ui-in FIFO --ui-out FIFO on dedicated endpoints the hub opens itself
+ * (nonblocking, close-on-exec, its own open file description; FIFOs only).
+ * Under --supervised the endpoints are required: the supervisor's inherited
+ * stdio is never the UI. Both paths are absolute, distinct and outside the
+ * runtime directory; --ui excludes --capture-dir and --fusion-test-begin-ms.
+ *
+ * Stage 2C (hub, #36): --ui pitft|pitft3 --ui-fb DEV --ui-gpio SPEC runs the
+ * same UI on the physical PiTFT framebuffer and GPIO switches instead of the
+ * FIFOs (--ui-in/--ui-out are then rejected). SPEC is validated at parse time
+ * (oc_gpio_btn_parse); pitft requires BACK in SPEC, pitft3 forbids it.
+ *
  * Capture mode (hub only, --capture-dir): see oc_capture.h. The capture
  * directory holds persistent evidence and must be separate from the runtime
  * (socket) directory, which test code deletes. */
@@ -66,6 +92,19 @@ enum oc_input_mode {
 
 #define OC_I2C_DEV_DEFAULT "/dev/i2c-1"
 #define OC_PERIOD_LIVE_DISTANCE_MS 150   /* conservative starting value, unmeasured [MEASURE] */
+
+/* Stage 2C: PITFT/PITFT3 = the physical PiTFT (--ui-fb framebuffer and
+ * --ui-gpio buttons, see oc_fbdev.h / oc_gpio_btn.h); PITFT3 has no BACK. */
+enum oc_ui_kind : uint8_t { OC_UI_OFF = 0, OC_UI_CLI = 1, OC_UI_CLI3 = 2, OC_UI_PITFT = 3, OC_UI_PITFT3 = 4 };
+
+static inline bool oc_ui_is_pitft(uint8_t ui)
+{
+    return ui == OC_UI_PITFT || ui == OC_UI_PITFT3;
+}
+
+/* Stage 2C: parses a --ui value; 0 or -EINVAL. */
+int oc_ui_kind_parse(const char *v, uint8_t *out);
+const char *oc_ui_kind_name(uint8_t ui);
 
 struct oc_role_opts {
     enum oc_role_kind role;
@@ -97,6 +136,25 @@ struct oc_role_opts {
     size_t capture_segment_bytes;    /* testing: trace segment size, 0 = default */
     uint32_t capture_trace_segments; /* testing: trace ring length, 0 = default */
     uint64_t test_fsize_limit;       /* testing: RLIMIT_FSIZE in bytes after the store opens; 0 = off */
+    /* S6.2 testing controls (--input sim only; SYNTHETIC, never diagnostic) */
+    bool sim_flash_pattern;          /* light: oc_sim_flash_reading instead of the triangle wave */
+    uint32_t sim_move_after_ms;      /* distance: 0 = off, else oc_sim_moving_reading after N ms */
+    uint32_t sim_invalid_after_ms;   /* readers: 0 = off, else oc_sim_invalid_reading after N ms
+                                      * (Stage 2B: healthy sensor, no usable measurement) */
+    uint32_t fusion_test_begin_ms;   /* hub: 0 = fusion off, else one oc_fusion attempt N ms
+                                      * after READY with the SYNTHETIC test flash profile */
+    uint32_t fusion_test_attempts;   /* hub: attempts to run, N ms apart (default 1) */
+    /* S7.2: hub-owned result store (evidence stream), mutually exclusive with capture_dir */
+    const char *store_dir;           /* NULL = results are shown but not stored */
+    /* S9.2: hub user interface; OFF = headless (default) */
+    uint8_t ui;                      /* enum oc_ui_kind */
+    /* S10.1 (#42): dedicated UI endpoints the hub opens itself (FIFOs). Required
+     * with --ui under --supervised; optional otherwise (stdin/stderr then). */
+    const char *ui_in;               /* NULL = stdin; absolute */
+    const char *ui_out;              /* NULL = stderr; absolute */
+    /* Stage 2C: physical UI devices (required with --ui pitft|pitft3, else rejected) */
+    const char *ui_fb;               /* absolute framebuffer device, e.g. /dev/fb1 */
+    const char *ui_gpio;             /* oc_gpio_btn configuration string (validated at parse) */
 };
 
 /* Parses argv[0..argc) where argv[1] is "--role" and argv[2] the role name.

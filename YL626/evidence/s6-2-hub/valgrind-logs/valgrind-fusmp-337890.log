@@ -1,0 +1,6 @@
+==337890== Memcheck, a memory error detector
+==337890== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==337890== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==337890== Command: ./build/plain/openchair --role light --simulate --runtime-dir /tmp/oc-s3c-oQTacj --session-id 5333c0de00000001 --instance 7 --period-ms 20 --stat-ms 100 --lifetime-ms 300000 --sim-flash-pattern
+==337890== Parent PID: 337662
+==337890== 

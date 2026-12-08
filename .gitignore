@@ -9,3 +9,5 @@ build/
 .claude/
 .vscode/
 .DS_Store
+__pycache__/
+*.pyc

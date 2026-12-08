@@ -1,0 +1,18 @@
+date: 2026-12-02T14:23:09-07:00
+branch: YL626-S9-app
+HEAD: 864c4a1afc7cdb077d1664ae88d2fa3a31c5ef3b (S8 tip 864c4a1; S9.1 changes uncommitted)
+gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+valgrind: valgrind-3.26.0
+uname: Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+
+source sha256:
+ac9f55893ccaeb3400211ba37508719261db0f809e914240ba3ea707f445b8e0  include/oc_app.h
+3fcf1ea16d51600c4eb8e8eb6df47676864017b47a48dacc3e72ee5b7acda570  src/ui/oc_app.c
+5c6eda1c41ceddc4411f50105ff693406979bc92cbd2d962b6cf4c066aff72f7  src/ui/oc_app_text.c
+e0a8705da5b2c3c3ab00090bdc65c04488842695857996c3623a808c0e917963  tests/test_app.c
+fd3e5573fcec29cfc2804c6b1f8cbd141d53e3a6123efb74463b4508d524ab1c  Makefile
+
+binaries:
+2026-12-02 14:22:16.015256136 build/asan/test_app
+2026-12-02 14:22:14.687529685 build/plain/openchair
+2026-12-02 14:22:15.141963896 build/plain/test_app

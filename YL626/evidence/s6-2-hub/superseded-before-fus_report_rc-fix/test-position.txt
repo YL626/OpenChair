@@ -1,0 +1,18 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_position.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_distance.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o  -o build/plain/test_position
+./build/plain/test_position
+== test_init_validation
+== test_push_rejects_invalid
+== test_settling_then_stable
+== test_window_slides
+== test_moving
+== test_out_of_range
+== test_median
+== test_range_errors
+== test_bus_failures_unavailable
+== test_freshness
+== test_discontinuities_reset_window
+== test_seq_wrap
+== test_origin
+== test_reset
+== test_state_names
+test_position: all passed [SIMULATED]

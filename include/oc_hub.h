@@ -83,7 +83,10 @@
  * slows the hub and readers then drop samples at their end (S3A semantics).
  * Every accepted sample is delivered exactly once. When a connection ends by
  * EOF or reset, every datagram the kernel had queued is read (within the
- * per-step budget) and delivered before its SOURCE_DOWN. That guarantee does
+ * per-step budget) and delivered before its SOURCE_DOWN (since S10.2: a
+ * zero-length datagram before the hangup and the peer's ECONNRESET no longer
+ * end the connection early; a reset connection still closes with reason
+ * RESET, after its queue). That guarantee does
  * NOT cover endings the hub itself causes or that stop reading by design:
  * SUPERSEDED (the old instance's data is obsolete), SHUTDOWN, ABUSE, and
  * datagrams queued behind a BYE; whatever is still unread then is discarded.

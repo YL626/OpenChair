@@ -1,0 +1,138 @@
+== e_sui_store_ui_recovery
+FAIL tests/test_supervisor.c:2419: wait for out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL)
+FAIL tests/test_supervisor.c:2420: wait for (scr_pump(&r), scr_has("> Diagnose"))
+FAIL tests/test_supervisor.c:2421: flog_has(&r, "ev=SUPERVISOR_START", "store=1 ui=cli3")
+FAIL tests/test_supervisor.c:2424: cmdline_has(hub, "--store-dir") && cmdline_has(hub, "--ui cli3") && cmdline_has(hub, "--ui-in") && cmdline_has(hub, "--ui-out")
+FAIL tests/test_supervisor.c:2427: out_has(&r, "UI_START mode=cli3", "stale=0")
+FAIL tests/test_supervisor.c:2430: sin >= 0 && (sin & O_NONBLOCK) == 0 && hin >= 0 && (hin & O_NONBLOCK) == 0
+FAIL tests/test_supervisor.c:2432: kfd > 3 && sfd > 3
+FAIL tests/test_supervisor.c:2434: kf >= 0 && (kf & O_ACCMODE) == O_RDONLY && (kf & O_NONBLOCK) && (kf & O_CLOEXEC)
+FAIL tests/test_supervisor.c:2435: sf >= 0 && (sf & O_ACCMODE) == O_WRONLY && (sf & O_NONBLOCK) && (sf & O_CLOEXEC)
+FAIL tests/test_supervisor.c:2320: wait for (scr_pump(r), scr_has(expect))
+FAIL tests/test_supervisor.c:2439: ui_key(&r, 'e', "unavailable", 5000) && ui_key(&r, 'e', "Code 1", 5000) && ui_key(&r, 'e', "[SAVED #", 5000)
+FAIL tests/test_supervisor.c:2441: wait for out_has(&r, "DIAGRESULT", "saved=1")
+FAIL tests/test_supervisor.c:2443: seq > 0
+FAIL tests/test_supervisor.c:2446: wait for flog_has(&r, "ev=CHILD_EXIT comp=hub", NULL)
+FAIL tests/test_supervisor.c:1088: wait for flog_count(r, "ev=RECOVERED", "after=hub_restart") >= 4
+FAIL tests/test_supervisor.c:1099: rh >= 0 && sp > rh && rp > sp
+FAIL tests/test_supervisor.c:1100: ral > rp && rad > rp && okl > ral && okd > rad
+FAIL tests/test_supervisor.c:1101: pl > okl && pd > okd
+FAIL tests/test_supervisor.c:1102: line_from(f, ral, "ev=AUTH_ACK comp=light", "inst=1") > ral
+FAIL tests/test_supervisor.c:1103: line_from(f, rad, "ev=AUTH_ACK comp=distance", "inst=2") > rad
+FAIL tests/test_supervisor.c:1106: line_with(f, "ev=SYSTEM_STATE", "pipeline_l=0 pipeline_d=0 valid_l=0 valid_d=0") >= 0
+FAIL tests/test_supervisor.c:1109: nh > 0 && nh != old_hub && !gone(nh) && gone(old_hub)
+FAIL tests/test_supervisor.c:1110: cmdline_has(nh, arg) && cmdline_has(nh, "--input sim") && cmdline_has(nh, "--supervised")
+FAIL tests/test_supervisor.c:1112: flog_count(r, "ev=SPAWN ", "comp=light") == 1 && flog_count(r, "ev=SPAWN ", "comp=distance") == 1
+FAIL tests/test_supervisor.c:1114: wait for flog_has(r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY pipeline_l=1 pipeline_d=1 " "valid_l=1 valid_d=1")
+FAIL tests/test_supervisor.c:2458: ce >= 0 && rh > ce && sp > rh && sr > sp
+FAIL tests/test_supervisor.c:2461: wait for out_count(&r, "UI_START", NULL) == 2
+FAIL tests/test_supervisor.c:2462: out_last(&r, "UI_START", NULL, "stale=") == 4
+FAIL tests/test_supervisor.c:2463: out_count(&r, "STORE_RECOVER dir=", NULL) == 2
+FAIL tests/test_supervisor.c:2464: out_last(&r, "STORE_RECOVER dir=", NULL, "ev_kept=") >= 1
+FAIL tests/test_supervisor.c:2465: out_last(&r, "DIAGHIST rc=0", NULL, "valid=") >= 1
+FAIL tests/test_supervisor.c:2466: wait for (scr_pump(&r), scr_has("> Diagnose"))
+FAIL tests/test_supervisor.c:2469: scr_has("> Diagnose") && !scr_has("Code 1") && !scr_has("unavailable")
+FAIL tests/test_supervisor.c:2470: out_count(&r, "DIAGRESULT", NULL) == 1
+FAIL tests/test_supervisor.c:2320: wait for (scr_pump(r), scr_has(expect))
+FAIL tests/test_supervisor.c:2474: ui_key(&r, 'd', "> Manual", 5000) && ui_key(&r, 'd', "> History", 5000) && ui_key(&r, 'e', hist, 5000)
+FAIL tests/test_supervisor.c:1122: exited_with(r, 0)
+---- fallback.log (/tmp/oc-sup-jOf0cX/run1)
+---- end
+---- stderr
+openchair: --role supervisor: unknown option: --store-dir
+usage: openchair --role supervisor (--input sim|live | --simulate)
+                 --runtime-dir DIR --log-dir DIR
+                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]]
+                 [--i2c-dev PATH] [--lifetime-ms N] [--stat-ms N] [--heartbeat-ms N]
+                 [--startup-timeout-ms N] [--ack-timeout-ms N] [--spawn-timeout-ms N]
+                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]
+                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]
+                 [--restart-grace-ms N] [--restart-ready-ms N]
+Starts and supervises the hub and both readers; restarts a failed reader
+(S4 slice 5B; no hub restart yet).
+---- end
+FAIL tests/test_supervisor.c:2476: out_last(&r, "UIINPUT tag=FINAL", NULL, "keys=") == 3
+FAIL tests/test_supervisor.c:2477: flog_has(&r, "ev=SUPERVISOR_STOP", "restarts_hub=1 restarts_light=0 restarts_distance=0")
+== e_sui_store_kill_pending
+FAIL tests/test_supervisor.c:2496: wait for out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL)
+FAIL tests/test_supervisor.c:2497: out_count(&r, "STORE_RECOVER dir=", NULL) == 1
+FAIL tests/test_supervisor.c:2501: wait for flog_has(&r, "ev=KILL_PENDING", "comp=hub")
+FAIL tests/test_supervisor.c:2504: out_count(&r, "STORE_RECOVER dir=", NULL) == 1
+FAIL tests/test_supervisor.c:2506: wait for flog_has(&r, "ev=CHILD_EXIT comp=hub", "was KILL_PENDING")
+FAIL tests/test_supervisor.c:1088: wait for flog_count(r, "ev=RECOVERED", "after=hub_restart") >= 4
+FAIL tests/test_supervisor.c:1099: rh >= 0 && sp > rh && rp > sp
+FAIL tests/test_supervisor.c:1100: ral > rp && rad > rp && okl > ral && okd > rad
+FAIL tests/test_supervisor.c:1101: pl > okl && pd > okd
+FAIL tests/test_supervisor.c:1102: line_from(f, ral, "ev=AUTH_ACK comp=light", "inst=1") > ral
+FAIL tests/test_supervisor.c:1103: line_from(f, rad, "ev=AUTH_ACK comp=distance", "inst=2") > rad
+FAIL tests/test_supervisor.c:1106: line_with(f, "ev=SYSTEM_STATE", "pipeline_l=0 pipeline_d=0 valid_l=0 valid_d=0") >= 0
+FAIL tests/test_supervisor.c:1109: nh > 0 && nh != old_hub && !gone(nh) && gone(old_hub)
+FAIL tests/test_supervisor.c:1110: cmdline_has(nh, arg) && cmdline_has(nh, "--input sim") && cmdline_has(nh, "--supervised")
+FAIL tests/test_supervisor.c:1112: flog_count(r, "ev=SPAWN ", "comp=light") == 1 && flog_count(r, "ev=SPAWN ", "comp=distance") == 1
+FAIL tests/test_supervisor.c:1114: wait for flog_has(r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY pipeline_l=1 pipeline_d=1 " "valid_l=1 valid_d=1")
+FAIL tests/test_supervisor.c:2508: wait for out_count(&r, "STORE_RECOVER dir=", NULL) == 2
+FAIL tests/test_supervisor.c:2512: ce >= 0 && sr > ce
+FAIL tests/test_supervisor.c:2514: wait for flog_has(&r, "ev=SYSTEM_STATE", "storage=ok complete")
+FAIL tests/test_supervisor.c:1122: exited_with(r, 0)
+---- fallback.log (/tmp/oc-sup-jOf0cX/run2)
+---- end
+---- stderr
+openchair: --role supervisor: unknown option: --store-dir
+usage: openchair --role supervisor (--input sim|live | --simulate)
+                 --runtime-dir DIR --log-dir DIR
+                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]]
+                 [--i2c-dev PATH] [--lifetime-ms N] [--stat-ms N] [--heartbeat-ms N]
+                 [--startup-timeout-ms N] [--ack-timeout-ms N] [--spawn-timeout-ms N]
+                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]
+                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]
+                 [--restart-grace-ms N] [--restart-ready-ms N]
+Starts and supervises the hub and both readers; restarts a failed reader
+(S4 slice 5B; no hub restart yet).
+---- end
+== e_sui_endpoint_missing
+FAIL tests/test_supervisor.c:2527: wait for out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL)
+FAIL tests/test_supervisor.c:2528: out_has(&r, "UI_FAIL reason=open", "errno=6")
+FAIL tests/test_supervisor.c:2533: !gone(hub) && flog_count(&r, "ev=SPAWN ", "comp=hub") == 1 && !flog_has(&r, "ev=CHILD_EXIT", NULL)
+FAIL tests/test_supervisor.c:2534: wait for flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY")
+FAIL tests/test_supervisor.c:1122: exited_with(r, 0)
+---- fallback.log (/tmp/oc-sup-jOf0cX/run3)
+---- end
+---- stderr
+openchair: --role supervisor: unknown option: --ui
+usage: openchair --role supervisor (--input sim|live | --simulate)
+                 --runtime-dir DIR --log-dir DIR
+                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]]
+                 [--i2c-dev PATH] [--lifetime-ms N] [--stat-ms N] [--heartbeat-ms N]
+                 [--startup-timeout-ms N] [--ack-timeout-ms N] [--spawn-timeout-ms N]
+                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]
+                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]
+                 [--restart-grace-ms N] [--restart-ready-ms N]
+Starts and supervises the hub and both readers; restarts a failed reader
+(S4 slice 5B; no hub restart yet).
+---- end
+== e_sui_display_full_then_gone
+FAIL tests/test_supervisor.c:2549: wait for out_has(&r, "STARTUP_COMPLETE role=supervisor", NULL)
+FAIL tests/test_supervisor.c:2550: wait for (scr_pump(&r), scr_has("> Diagnose"))
+FAIL tests/test_supervisor.c:2559: g_scr.bad == 0 && g_scr.lines > 0
+FAIL tests/test_supervisor.c:2560: wait for (scr_pump(&r), scr_has("Diagnose"))
+FAIL tests/test_supervisor.c:2564: wait for out_has(&r, "UI_FAIL reason=display", NULL)
+FAIL tests/test_supervisor.c:2567: wait for flog_has(&r, "ev=SYSTEM_STATE", "hub=READY light=READY distance=READY")
+FAIL tests/test_supervisor.c:1122: exited_with(r, 0)
+---- fallback.log (/tmp/oc-sup-jOf0cX/run4)
+---- end
+---- stderr
+openchair: --role supervisor: unknown option: --ui
+usage: openchair --role supervisor (--input sim|live | --simulate)
+                 --runtime-dir DIR --log-dir DIR
+                 [--capture-dir DIR [--capture-ms N] [--capture-arm-timeout-ms N]]
+                 [--i2c-dev PATH] [--lifetime-ms N] [--stat-ms N] [--heartbeat-ms N]
+                 [--startup-timeout-ms N] [--ack-timeout-ms N] [--spawn-timeout-ms N]
+                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]
+                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]
+                 [--restart-grace-ms N] [--restart-ready-ms N]
+Starts and supervises the hub and both readers; restarts a failed reader
+(S4 slice 5B; no hub restart yet).
+---- end
+FAIL tests/test_supervisor.c:2569: out_last(&r, "UISTAT tag=FINAL", NULL, "screen_dropped=") > 0
+test_supervisor: 72 check(s) failed; artifacts kept in /tmp/oc-sup-jOf0cX
+NOTE: this run was cut off by a session interruption before its last scenario finished; no exit line was recorded.

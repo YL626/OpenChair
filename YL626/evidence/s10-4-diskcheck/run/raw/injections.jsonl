@@ -1,0 +1,2 @@
+{"comp": "light", "due_mono_ns": 113538724379399, "id": "f1", "kind": "crash", "mono_ns": 113538999769049, "type": "ATTEMPT"}
+{"type": "injection", "id": "f1", "kind": "crash", "comp": "light", "origin": "SIMULATED", "root_pid": 523047, "via": "pidfd", "root_starttime": 11341864, "pid": 523051, "starttime": 11341866, "inst": 1, "signal": "SIGKILL", "mono_ns": 113539004138006, "ok": true, "after_mono_ns": 113539004166831}

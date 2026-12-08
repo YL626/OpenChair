@@ -1,0 +1,11 @@
+# 2026-12-06T22:49:14-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ env OC_TEST_ONLY=e_reconcile_ make asan-supervisor
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 OC_TEST_TIME_SCALE=3 timeout 300 ./build/asan/test_supervisor
+== e_reconcile_dropped_source_down
+== e_reconcile_dropped_pipeline_sensor_storage
+== e_reconcile_dropped_store_fail
+== e_reconcile_needs_new_samples
+== e_reconcile_waits_for_ack
+== e_reconcile_degraded_reader
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0

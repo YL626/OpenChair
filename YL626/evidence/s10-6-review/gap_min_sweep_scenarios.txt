@@ -1,0 +1,12 @@
+id=1 seed=1 groups=5 on=284 gap=241 ggap=1406 cgap=5159 tjit=30
+id=2 seed=1 groups=5 on=284 gap=241 ggap=1406 cgap=5159 tjit=0
+id=150 seed=1 groups=2,3 phase=0 gap=150
+id=160 seed=1 groups=2,3 phase=0 gap=160
+id=170 seed=1 groups=2,3 phase=0 gap=170
+id=180 seed=1 groups=2,3 phase=0 gap=180
+id=190 seed=1 groups=2,3 phase=0 gap=190
+id=200 seed=1 groups=2,3 phase=0 gap=200
+id=210 seed=1 groups=2,3 phase=0 gap=210
+id=220 seed=1 groups=2,3 phase=0 gap=220
+id=230 seed=1 groups=2,3 phase=0 gap=230
+id=240 seed=1 groups=2,3 phase=0 gap=240

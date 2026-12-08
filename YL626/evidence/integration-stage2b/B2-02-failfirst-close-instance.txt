@@ -1,0 +1,11 @@
+# B2-02 fail-first: e_store_clean_close with the new inst= assertion against the hub's pre-fix STORE_CLOSE format (src/oc_role_hub.c temporarily without inst=; restored afterwards)
+ src/oc_role_hub.c | 34 ++++++++++++++++++++++++++++++++--
+ 1 file changed, 32 insertions(+), 2 deletions(-)
+== e_store_clean_close
+FAIL tests/test_supervisor.c:1488: inst > 0 && out_has(&r, "STORE_CLOSE rc=0", itok)
+test_supervisor: 1 check(s) failed; artifacts kept in /tmp/oc-sup-xBZw3G
+exit=1
+# after the fix:
+== e_store_clean_close
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+exit=0

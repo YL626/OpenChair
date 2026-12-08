@@ -18,6 +18,7 @@
 #include "oc_clock.h"
 #include "oc_ctl_chan.h"
 #include "oc_fallback_log.h"
+#include "oc_gpio_btn.h"
 #include "oc_hub.h"
 #include "oc_ipc_msg.h"
 #include "oc_recovery.h"
@@ -58,7 +59,8 @@ static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
 
 enum sopt {
     S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
-    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY, S_COUNT
+    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY,
+    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_UI_FB, S_UI_GPIO, S_CSTAT, S_COUNT
 };
 
 static const struct {
@@ -88,6 +90,13 @@ static const struct {
     {"--restart-backoff-cap-ms", true, S_RBCAP, 10, 600000},
     {"--restart-grace-ms", true, S_RGRACE, 100, 600000},
     {"--restart-ready-ms", true, S_RREADY, 100, 600000},
+    {"--store-dir", true, S_STORE, 0, 0},     /* S10.1 (#42): forwarded to every hub instance */
+    {"--ui", true, S_UI, 0, 0},
+    {"--ui-in", true, S_UI_IN, 0, 0},
+    {"--ui-out", true, S_UI_OUT, 0, 0},
+    {"--ui-fb", true, S_UI_FB, 0, 0},       /* Stage 2C: physical PiTFT, forwarded to every hub */
+    {"--ui-gpio", true, S_UI_GPIO, 0, 0},
+    {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports; 1..99 refused (C2) */
 };
 
 int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
@@ -139,14 +148,38 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
                 return sfail(err, errcap, "--simulate conflicts with --input live", nullptr);
             o->input = OC_INPUT_SIM;
             break;
+        case S_UI:
+            if (oc_ui_kind_parse(v, &o->ui) != 0)
+                return sfail(err, errcap, "--ui must be cli, cli3, pitft or pitft3", v);
+            break;
+        case S_UI_GPIO: {
+            struct oc_gpio_btn_cfg gc;
+            const char *why = nullptr;
+            if (oc_gpio_btn_parse(v, &gc, &why) != 0)
+                return sfail(err, errcap, why != nullptr ? why : "bad --ui-gpio", v);
+            o->ui_gpio = v;
+            break;
+        }
         case S_RUNTIME:
         case S_LOG:
         case S_CAP_DIR:
         case S_I2C:
         case S_EXE:
+        case S_STORE:
+        case S_UI_IN:
+        case S_UI_OUT:
+        case S_UI_FB:
             if (v[0] != '/')
                 return sfail(err, errcap, "path must be absolute", argv[i - 1]);
-            if (id == S_RUNTIME)
+            if (id == S_STORE)
+                o->store_dir = v;
+            else if (id == S_UI_IN)
+                o->ui_in = v;
+            else if (id == S_UI_OUT)
+                o->ui_out = v;
+            else if (id == S_UI_FB)
+                o->ui_fb = v;
+            else if (id == S_RUNTIME)
                 o->runtime_dir = v;
             else if (id == S_LOG)
                 o->log_dir = v;
@@ -165,6 +198,12 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
             case S_CAP_ARM: o->capture_arm_timeout_ms = (uint32_t)n; break;
             case S_LIFETIME: o->lifetime_ms = n; break;
             case S_STAT: o->stat_ms = (uint32_t)n; break;
+            case S_CSTAT:
+                /* C2 (review R3): 0 = no periodic reports (normal); otherwise >= 100 ms */
+                if (n != 0 && n < OC_SUP_CHILD_STAT_MIN_MS)
+                    return sfail(err, errcap, "--child-stat-ms must be 0 or 100..60000", v);
+                o->child_stat_ms = (uint32_t)n;
+                break;
             case S_HB: o->heartbeat_ms = (uint32_t)n; break;
             case S_STARTUP: o->startup_timeout_ms = (uint32_t)n; break;
             case S_ACK: o->ack_timeout_ms = (uint32_t)n; break;
@@ -199,6 +238,43 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
         return sfail(err, errcap, "--log-dir must be separate from --runtime-dir", o->log_dir);
     if (o->capture_dir != nullptr && oc_role_paths_overlap(o->capture_dir, o->runtime_dir))
         return sfail(err, errcap, "--capture-dir must be separate from --runtime-dir", o->capture_dir);
+    /* S10.1 (#42): the same rules the hub applies, checked here so a bad
+     * configuration fails at once instead of as a hub restart loop. */
+    if (o->store_dir != nullptr) {
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--store-dir and --capture-dir are mutually exclusive (one store per hub)",
+                         nullptr);
+        if (oc_role_paths_overlap(o->store_dir, o->runtime_dir) || oc_role_paths_overlap(o->store_dir, o->log_dir))
+            return sfail(err, errcap, "--store-dir must be separate from --runtime-dir and --log-dir",
+                         o->store_dir);
+    }
+    if ((o->ui_in != nullptr || o->ui_out != nullptr) && o->ui == OC_UI_OFF)
+        return sfail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
+    if (oc_ui_is_pitft(o->ui)) {
+        if (o->ui_fb == nullptr || o->ui_gpio == nullptr)
+            return sfail(err, errcap, "--ui pitft|pitft3 requires --ui-fb and --ui-gpio", nullptr);
+        if (o->ui_in != nullptr || o->ui_out != nullptr)
+            return sfail(err, errcap, "--ui pitft|pitft3 excludes --ui-in / --ui-out", nullptr);
+        struct oc_gpio_btn_cfg gc;
+        (void)oc_gpio_btn_parse(o->ui_gpio, &gc, nullptr);   /* validated at parse */
+        if (((gc.present_mask & OC_BTN_BIT(OC_BTN_BACK)) != 0) != (o->ui == OC_UI_PITFT))
+            return sfail(err, errcap, "--ui pitft needs BACK in --ui-gpio; pitft3 must not list BACK", o->ui_gpio);
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--ui excludes --capture-dir (the UI owns the capture session)", nullptr);
+    } else if (o->ui_fb != nullptr || o->ui_gpio != nullptr) {
+        return sfail(err, errcap, "--ui-fb / --ui-gpio require --ui pitft|pitft3", nullptr);
+    } else if (o->ui != OC_UI_OFF) {
+        if (o->ui_in == nullptr || o->ui_out == nullptr)
+            return sfail(err, errcap,
+                         "--ui requires --ui-in and --ui-out (dedicated endpoints the hub opens; the "
+                         "supervisor's stdio is never the UI)", nullptr);
+        if (oc_role_paths_overlap(o->ui_in, o->ui_out))
+            return sfail(err, errcap, "--ui-in and --ui-out must be different endpoints", o->ui_in);
+        if (oc_role_paths_overlap(o->ui_in, o->runtime_dir) || oc_role_paths_overlap(o->ui_out, o->runtime_dir))
+            return sfail(err, errcap, "UI endpoints must be outside --runtime-dir", nullptr);
+        if (o->capture_dir != nullptr)
+            return sfail(err, errcap, "--ui excludes --capture-dir (the UI owns the capture session)", nullptr);
+    }
     return 0;
 }
 
@@ -212,8 +288,13 @@ static void sup_usage(FILE *out)
           "                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]\n"
           "                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]\n"
           "                 [--restart-grace-ms N] [--restart-ready-ms N]\n"
-          "Starts and supervises the hub and both readers; restarts a failed reader\n"
-          "(S4 slice 5B; no hub restart yet).\n",
+          "                 [--store-dir DIR] [--ui cli|cli3 --ui-in FIFO --ui-out FIFO]\n"
+          "                 [--ui pitft|pitft3 --ui-fb DEV --ui-gpio SPEC]   (Stage 2C: physical PiTFT)\n"
+          "                 [--child-stat-ms N]\n"
+          "Starts and supervises the hub and both readers and restarts a failed child.\n"
+          "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n"
+          "--child-stat-ms N (S10.3, evaluation): every child prints its periodic STAT/SRC/SAMPLAT\n"
+          "lines every N ms on the inherited stdout (default 0: none; otherwise 100..60000).\n",
           out);
 }
 
@@ -299,6 +380,9 @@ struct sup {
     uint64_t phase_deadline;
     /* degraded is historical: degraded at any point in the run; never cleared (R2, notes 9o) */
     bool startup_failed, stop_requested, stopping, degraded, runtime_failed;
+    /* Stage 2A A3: a STOPPING-state heartbeat of the current hub instance was accepted while
+     * stopping: the final storage evidence (the hub sends it after closing its store). */
+    bool hub_final_hb;
     const char *stop_reason;
     char fail_reason[96];
     char exe[PATH_MAX];
@@ -307,12 +391,14 @@ struct sup {
     uint64_t ack_unmatched, stale_events;
     enum storage storage;
     bool spawned_now;                   /* a replacement was spawned in this loop iteration */
-    char sysstate[256];                 /* last SYSTEM_STATE line written */
+    char sysstate[256];                 /* key of the last SYSTEM_STATE written (state, reader health, service) */
     uint64_t sysstate_ns;               /* when it was written (coalescing) */
     bool sysstate_pending;              /* a newer state waits for the coalescing interval */
     unsigned sysstate_mask;             /* claims/readiness bits of the last line written */
     enum oc_rec_state pre_stop[C_N];    /* each policy's state just before teardown stopped it */
     uint32_t storage_logged_inst;       /* hub instance whose storage recovery was logged */
+    uint32_t storage_closed_inst;       /* Stage 2B: hub instance whose OWN heartbeats went from STORE_OK to
+                                         * neither bit (a clean bounded-capture close); 0 = none */
     uint64_t reconciled;                /* facts changed by heartbeat evidence (events missing or late) */
     bool force_stop;                    /* S4.6: second SIGTERM/SIGINT during shutdown */
     unsigned stop_exited, stop_killed, stop_pending, stop_failed;   /* S4.6 shutdown outcome */
@@ -346,7 +432,7 @@ static bool critical_ev(const char *ev)
         "RECOVERED", "REAUTHORIZE", "REAUTHORIZED", "HUB_AUTH_FAILURE", "AUTHORIZE", "AUTH_ACK",
         "AUTH_REJECTED", "CONTROL_EOF", "CONTROL_PROTOCOL_ERROR", "PROTOCOL_VIOLATION", "CHILD_FATAL",
         "SUPERVISOR_STOPPING", "CHILD_STOP_REQUESTED", "SUPERVISOR_STOP", "SHUTDOWN_SENT", "SHUTDOWN_FORCED",
-        "SUPERVISOR_COUNTERS"};
+        "SUPERVISOR_COUNTERS", "STORAGE_FINAL"};
     for (size_t i = 0; i < sizeof CRIT / sizeof CRIT[0]; i++)
         if (strcmp(ev, CRIT[i]) == 0)
             return true;
@@ -415,8 +501,17 @@ static void fail_startup(struct sup *s, const char *fmt, ...)
 
 static void mark_degraded(struct sup *s, const char *why, const struct schild *c)
 {
-    if (s->stopping)
+    if (s->stopping) {
+        /* Exits, EOFs and closures during an orderly shutdown are expected, not faults. A
+         * genuine storage failure found while stopping (e.g. the store's close) still makes
+         * the run historically degraded (Stage 2A A3); nothing is restarted. */
+        if (strcmp(why, "store_fail") != 0)
+            return;
+        logev_class(s, "DEGRADED", c, !s->degraded, "reason=%s first=%d restart=none phase=stopping", why,
+                    !s->degraded);
+        s->degraded = true;
         return;
+    }
     /* Every cause is evidence (rate-limited by the log), not only the first. Sensor, source and
      * storage reports are routine (a flapping sensor repeats them); everything else is a process
      * failure and critical. */
@@ -427,22 +522,54 @@ static void mark_degraded(struct sup *s, const char *why, const struct schild *c
     s->degraded = true;
 }
 
+/* Stage 2A A3: storage reported failed for the current hub instance, by its
+ * STORE_FAIL event or by its STORE_FAILED status bit. Degradation is recorded
+ * once per transition into FAILED (a failure is evidence, and historical
+ * degraded= must include it, also at startup and while stopping). */
+static void storage_failed(struct sup *s, const struct schild *hub)
+{
+    if (s->storage == STG_NA || s->storage == STG_FAILED)
+        return;
+    s->storage = STG_FAILED;
+    mark_degraded(s, "store_fail", hub);
+}
+
 /* ======================= children ======================= */
 
 static int spawn_child(struct sup *s, enum cid id)
 {
     struct schild *c = &s->c[id];
-    char sess[20], inst[12], hb[12];
+    char sess[20], inst[12], hb[12], cstat[12];
     snprintf(sess, sizeof sess, "%llx", (unsigned long long)s->session);
+    snprintf(cstat, sizeof cstat, "%u", s->o->child_stat_ms);   /* S10.3: default 0 = no periodic lines */
     snprintf(inst, sizeof inst, "%u", c->instance);
     snprintf(hb, sizeof hb, "%u", s->o->heartbeat_ms);
     const char *role = id == C_HUB ? "hub" : id == C_LIGHT ? "light" : "distance";
     const char *av[32] = {"openchair", "--role", role, "--input",
                           s->o->input == OC_INPUT_LIVE ? "live" : "sim", "--supervised",
                           "--runtime-dir", s->o->runtime_dir, "--session-id", sess, "--instance", inst,
-                          "--heartbeat-ms", hb, "--stat-ms", "0"};
+                          "--heartbeat-ms", hb, "--stat-ms", cstat};
     int n = 16;
     char cms[12], carm[12];
+    if (id == C_HUB && s->o->store_dir != nullptr) {
+        av[n++] = "--store-dir";
+        av[n++] = s->o->store_dir;
+    }
+    if (id == C_HUB && oc_ui_is_pitft(s->o->ui)) {
+        av[n++] = "--ui";
+        av[n++] = oc_ui_kind_name(s->o->ui);
+        av[n++] = "--ui-fb";
+        av[n++] = s->o->ui_fb;
+        av[n++] = "--ui-gpio";
+        av[n++] = s->o->ui_gpio;
+    } else if (id == C_HUB && s->o->ui != OC_UI_OFF) {
+        av[n++] = "--ui";
+        av[n++] = s->o->ui == OC_UI_CLI3 ? "cli3" : "cli";
+        av[n++] = "--ui-in";
+        av[n++] = s->o->ui_in;
+        av[n++] = "--ui-out";
+        av[n++] = s->o->ui_out;
+    }
     if (id == C_HUB && s->o->capture_dir != nullptr) {
         av[n++] = "--capture-dir";
         av[n++] = s->o->capture_dir;
@@ -461,6 +588,8 @@ static int spawn_child(struct sup *s, enum cid id)
         av[n++] = "--i2c-dev";
         av[n++] = s->o->i2c_dev;
     }
+    /* Hub: base 16 + store 2 + ui 6 (capture 6 excludes both); reader: base 16 + i2c 2. */
+    static_assert(16 + 2 + 6 + 1 <= 32, "child argv bound");
     av[n] = nullptr;
 
     struct oc_spawn_result res;
@@ -504,6 +633,7 @@ static void rec_apply(struct sup *s, struct schild *c, struct oc_rec_result x, u
 static void sync_claims(struct sup *s, struct schild *c, uint64_t now);
 static void hub_auth_failure(struct sup *s, struct schild *r, const char *why, uint64_t now);
 static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint64_t now);
+static void reconcile_storage_stopping(struct sup *s, const struct schild *hub, const struct oc_ctl_heartbeat *h);
 static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ctl_heartbeat *h, uint64_t now);
 static bool rec_live(const struct schild *c);
 static const char *storage_tok(enum storage st);
@@ -656,6 +786,8 @@ static void on_heartbeat(struct sup *s, struct schild *c, const struct oc_ctl_he
             reconcile_hub(s, h, c->last_hb_ns);
         else
             reconcile_reader(s, c, h, c->last_hb_ns);
+    } else if (c->source == 0 && c->rec_on && c->st == CS_RUNNING && s->stopping) {
+        reconcile_storage_stopping(s, c, h);   /* Stage 2A A3: storage only, no claims or restarts */
     }
 }
 
@@ -711,24 +843,26 @@ static void on_event(struct sup *s, struct schild *c, const struct oc_ctl_event 
     case OC_CTL_EV_SENSOR_FAIL:
         if (c->source != 0)
             s->src[c->source].valid = false;   /* sensor recovery ends until the next SOURCE_VALID */
-        logev(s, "SENSOR_FAIL", c, s->origin_tok, inj, "status=%llu consecutive=%llu",
+        if (c->source != 0 && rec_live(c))
+            c->sensor_health = "failing";      /* the current instance's own report (identity checked) */
+        logev(s, "SENSOR_FAIL", c, s->origin_tok, inj, "status=%llu consecutive=%llu (hardware fault)",
               (unsigned long long)e->arg0, (unsigned long long)e->arg1);
         if (s->ph == PH_RUNNING)
             mark_degraded(s, "sensor_fail", c);
         break;
     case OC_CTL_EV_SENSOR_OK:
-        logev(s, "SENSOR_OK", c, s->origin_tok, inj, "reader reads OK again after %llu failures",
-              (unsigned long long)e->arg0);
+        /* Hardware health only: the measurement may still be invalid (no target, saturated); its
+         * validity comes from the hub (SENSOR_VALID). reader_X=ok follows the next heartbeat. */
+        logev(s, "SENSOR_OK", c, s->origin_tok, inj, "hardware healthy again after %llu fault samples "
+              "(not a valid-measurement claim)", (unsigned long long)e->arg0);
         break;
     case OC_CTL_EV_HELLO_REJECTED:
         logev(s, "HELLO_REJECTED", c, nullptr, inj, "reject_reason=%llu", (unsigned long long)e->arg0);
         break;
     case OC_CTL_EV_STORE_FAIL:
-        if (c->source == 0 && s->storage != STG_NA)
-            s->storage = STG_FAILED;
         logev(s, "STORE_FAIL", c, nullptr, inj, "errno=%llu", (unsigned long long)e->arg0);
-        if (s->ph == PH_RUNNING)
-            mark_degraded(s, "store_fail", c);
+        if (c->source == 0)
+            storage_failed(s, c);      /* degraded once per transition, in any phase */
         break;
     case OC_CTL_EV_STORE_RECOVER:
         logev(s, "STORE_RECOVER", c, nullptr, inj, "records_kept=%llu segments=%llu torn_bytes=%llu",
@@ -1232,7 +1366,16 @@ static void rec_adopt_initial(struct sup *s, struct schild *c, uint64_t now)
     c->rec_on = true;
 }
 
-/* Reader-side sensor health, distinct from (hub-validated) measurement availability. */
+/* Reader-side HARDWARE health (Stage 2B), distinct from (hub-validated) measurement validity:
+ *   down      no live process for this reader
+ *   starting  no evidence yet from the CURRENT instance (no heartbeat, or none showing a
+ *             classified sample); evidence of an earlier instance never counts (reset_instance)
+ *   ok        the current instance's latest heartbeat: connected, at least one classified
+ *             sample, latest sample not a hardware fault (a working sensor without a usable
+ *             measurement, i.e. no distance target or a saturated light code, is ok)
+ *   failing   its latest heartbeat or SENSOR_FAIL: disconnected or a hardware fault
+ * The evidence is as fresh as the last heartbeat; a reader that stops heartbeating is
+ * found by the restart policy (HANG / NO_HEARTBEAT) and is then down. */
 static const char *reader_health(const struct schild *c)
 {
     if (!rec_live(c))
@@ -1263,11 +1406,23 @@ static void system_state(struct sup *s, uint64_t now)
     if (s->ph != PH_RUNNING || !s->log_open)
         return;
     const struct schild *h = &s->c[C_HUB], *l = &s->c[C_LIGHT], *d = &s->c[C_DIST];
+    const char *hl = reader_health(l), *hd = reader_health(d);
+    const bool hok_l = strcmp(hl, "ok") == 0, hok_d = strcmp(hd, "ok") == 0;
+    /* Stage 2B: service = hardware/service readiness, independent of measurement validity: every
+     * process ready, both pipelines up, both readers' hardware healthy (fresh current-instance
+     * evidence), storage ok or n/a, or unknown only after THIS hub instance's own clean close of
+     * its bounded capture store (no claim, not a failure; any other unknown has no evidence). */
+    const bool store_fine = s->storage == STG_OK || s->storage == STG_NA ||
+                            (s->storage == STG_UNKNOWN && s->storage_closed_inst != 0 &&
+                             s->storage_closed_inst == h->instance);
+    const bool service = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
+                         l->rec.pipeline && d->rec.pipeline && hok_l && hok_d && store_fine;
     char cur[sizeof s->sysstate];
     snprintf(cur, sizeof cur,
-             "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s",
+             "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s|%s|%s|%d",
              oc_rec_state_name(h->rec.st), oc_rec_state_name(l->rec.st), oc_rec_state_name(d->rec.st),
-             l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage));
+             l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage),
+             hl, hd, service);
     if (strcmp(cur, s->sysstate) == 0) {
         s->sysstate_pending = false;
         return;
@@ -1275,7 +1430,8 @@ static void system_state(struct sup *s, uint64_t now)
     const unsigned mask = (unsigned)l->rec.pipeline | (unsigned)d->rec.pipeline << 1 |
                           (unsigned)l->rec.sensor_valid << 2 | (unsigned)d->rec.sensor_valid << 3 |
                           (unsigned)(s->storage == STG_OK) << 4 | (unsigned)(h->rec.st == OC_REC_READY) << 5 |
-                          (unsigned)(l->rec.st == OC_REC_READY) << 6 | (unsigned)(d->rec.st == OC_REC_READY) << 7;
+                          (unsigned)(l->rec.st == OC_REC_READY) << 6 | (unsigned)(d->rec.st == OC_REC_READY) << 7 |
+                          (unsigned)hok_l << 8 | (unsigned)hok_d << 9 | (unsigned)service << 10;
     const bool loss = (s->sysstate_mask & ~mask) != 0;
     if (!loss && s->sysstate_ns != 0 && now - s->sysstate_ns < (uint64_t)OC_SUP_SYSSTATE_MS * MS_NS) {
         s->sysstate_pending = true;       /* written at sysstate_ns + interval (see the poll deadline) */
@@ -1285,11 +1441,18 @@ static void system_state(struct sup *s, uint64_t now)
     s->sysstate_ns = now;
     s->sysstate_mask = mask;
     snprintf(s->sysstate, sizeof s->sysstate, "%s", cur);
+    /* complete keeps its meaning (also both measurements valid; storage ok or n/a): the
+     * valid-measurement level for controlled Mechanism E experiments. service= is new and
+     * appended, so existing parsers of the line are unaffected. */
     const bool full = h->rec.st == OC_REC_READY && l->rec.st == OC_REC_READY && d->rec.st == OC_REC_READY &&
                       l->rec.pipeline && d->rec.pipeline && l->rec.sensor_valid && d->rec.sensor_valid &&
                       (s->storage == STG_OK || s->storage == STG_NA);
-    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false, "%s %s reader_l=%s reader_d=%s", cur,
-          full ? "complete" : "partial", reader_health(l), reader_health(d));
+    logev(s, "SYSTEM_STATE", nullptr, s->origin_tok, false,
+          "hub=%s light=%s distance=%s pipeline_l=%d pipeline_d=%d valid_l=%d valid_d=%d storage=%s %s "
+          "reader_l=%s reader_d=%s service=%s",
+          oc_rec_state_name(h->rec.st), oc_rec_state_name(l->rec.st), oc_rec_state_name(d->rec.st),
+          l->rec.pipeline, d->rec.pipeline, l->rec.sensor_valid, d->rec.sensor_valid, storage_tok(s->storage),
+          full ? "complete" : "partial", hl, hd, service ? "ok" : "partial");
 }
 
 
@@ -1377,6 +1540,13 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
                       : (bits & OC_CTL_HUB_STORE_OK) != 0   ? STG_OK
                                                             : STG_UNKNOWN;
     if (st != s->storage) {
+        if (st == STG_FAILED) {
+            reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "");
+            storage_failed(s, hub);   /* Stage 2A A3: a lost STORE_FAIL is still a degradation */
+            return;
+        }
+        if (st == STG_UNKNOWN && s->storage == STG_OK)
+            s->storage_closed_inst = hub->instance;   /* this instance's own ok -> closed (Stage 2B) */
         s->storage = st;
         if (st == STG_UNKNOWN)
             /* No event announces this (a clean capture close, R1): a state change, not a lost
@@ -1390,6 +1560,39 @@ static void reconcile_hub(struct sup *s, const struct oc_ctl_heartbeat *h, uint6
         s->storage_logged_inst = hub->instance;
         logev(s, "RECOVERED", hub, nullptr, false,
               "level=storage (the replacement hub reports its store open and not failed; heartbeat evidence)");
+    }
+}
+
+/* Stage 2A A3 (PR #50 review F1): while stopping, the current hub instance's
+ * authenticated heartbeats (identity checked in on_ctl_msg) still carry its
+ * storage status, so a STORE_FAIL lost at shutdown is recovered from the
+ * STORE_FAILED bit. Only storage is reconciled: pipeline and sensor claims are
+ * not resurrected and nothing is restarted. A failure is never cleared while
+ * stopping. Its STOPPING-state heartbeat is the final evidence: the hub sends
+ * it after closing its store, so "neither bit" then means closed cleanly. */
+static void reconcile_storage_stopping(struct sup *s, const struct schild *hub, const struct oc_ctl_heartbeat *h)
+{
+    if (s->storage == STG_NA)
+        return;
+    if (h->state == OC_CTL_STATE_STOPPING)
+        s->hub_final_hb = true;
+    const uint64_t bits = h->c[4];
+    const enum storage st = (bits & OC_CTL_HUB_STORE_FAILED) != 0 ? STG_FAILED
+                            : (bits & OC_CTL_HUB_STORE_OK) != 0   ? STG_OK
+                                                                  : STG_UNKNOWN;
+    if (st == s->storage || s->storage == STG_FAILED)
+        return;
+    if (st == STG_FAILED) {
+        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "phase=stopping ");
+        storage_failed(s, hub);
+    } else if (st == STG_UNKNOWN) {
+        s->storage = st;
+        logev(s, "RECONCILED", hub, s->origin_tok, false,
+              "fact=storage value=unknown reason=hub_status_bits phase=stopping (store closed at shutdown; "
+              "no claim; no event expected)");
+    } else {
+        s->storage = st;
+        reconcile_note(s, hub, "storage", storage_tok(st), "hub_status_bits", "phase=stopping ");
     }
 }
 
@@ -1413,9 +1616,12 @@ static void reconcile_reader(struct sup *s, struct schild *c, const struct oc_ct
     /* Reader-side health (READY = connected and the latest read OK) is reported separately
      * (SYSTEM_STATE reader_*); it can only VOID validity above, never establish it: a healthy
      * reader does not prove the hub accepted fresh OK samples (5D focused check). */
-    c->sensor_health = h->state == OC_CTL_STATE_READY      ? "ok"
-                       : h->state == OC_CTL_STATE_DEGRADED ? "failing"
-                                                           : "starting";
+    /* Stage 2B: "ok" needs evidence: a READY heartbeat of this instance that shows at least one
+     * classified sample (attempted > 0). A READY reader that has classified nothing yet is
+     * still "starting" (missing evidence never establishes health). */
+    c->sensor_health = h->state == OC_CTL_STATE_DEGRADED                ? "failing"
+                       : h->state == OC_CTL_STATE_READY && h->c[0] > 0 ? "ok"
+                                                                        : "starting";
     c->have_prev_rhb = true;
     c->prev_sent = sent;
     c->prev_nonok = nonok;
@@ -1897,8 +2103,10 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
             s->exe[n] = '\0';
         }
     }
-    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false, "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u",
-          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms);
+    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false,
+          "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u store=%d ui=%s",
+          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms, o->store_dir != nullptr,
+          o->ui == OC_UI_CLI3 ? "cli3" : o->ui == OC_UI_CLI ? "cli" : "off");
 
     /* Reader identities first, then the hub's. */
     s->next_instance = 1;
@@ -1909,7 +2117,7 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     logev(s, "INSTANCES", nullptr, nullptr, false, "light=%u distance=%u hub=%u", s->c[C_LIGHT].instance,
           s->c[C_DIST].instance, s->c[C_HUB].instance);
 
-    s->storage = o->capture_dir != nullptr ? STG_UNKNOWN : STG_NA;
+    s->storage = o->capture_dir != nullptr || o->store_dir != nullptr ? STG_UNKNOWN : STG_NA;
     if (spawn_child(s, C_HUB) != 0) {
         fail_startup(s, "spawn_hub_failed");
     } else {
@@ -1956,6 +2164,19 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
     /* Two lines (S4.7): a fallback-log line is at most OC_FLOG_LINE_MAX bytes and one line held
      * everything until the shutdown outcome no longer fit (its tail was truncated). The
      * counters go first; SUPERVISOR_STOP keeps the outcome and the per-child state. */
+    /* Stage 2A A3: the final storage status and its evidence. Without the current hub's final
+     * STOPPING heartbeat a last "ok" is reported as unconfirmed, never as a verified clean
+     * close. status: n/a | failed | closed (final heartbeat: no failure, nothing open) | open
+     * (final heartbeat: open and not failed) | unconfirmed. Health, not durability. */
+    {
+        const char *fst = s->storage == STG_NA       ? "n/a"
+                          : s->storage == STG_FAILED ? "failed"
+                          : !s->hub_final_hb         ? "unconfirmed"
+                          : s->storage == STG_OK     ? "open"
+                                                     : "closed";
+        logev(s, "STORAGE_FINAL", s->storage == STG_NA ? nullptr : &s->c[C_HUB], nullptr, false,
+              "storage=%s status=%s final_heartbeat=%d", storage_tok(s->storage), fst, s->hub_final_hb);
+    }
     logev(s, "SUPERVISOR_COUNTERS", nullptr, nullptr, false,
           "id_rejects=%llu rx_bad=%llu hb_gaps=%llu ack_unmatched=%llu stale_events=%llu reconciled=%llu",
           (unsigned long long)idrej, (unsigned long long)malformed, (unsigned long long)gaps,

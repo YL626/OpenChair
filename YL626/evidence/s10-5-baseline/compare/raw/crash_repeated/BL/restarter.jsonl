@@ -1,0 +1,11 @@
+{"type": "LAUNCH", "incarnation": 1, "pid": 548022, "mono_ns": 115503307408505, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "36000", "--stat-ms", "1000", "--fault", "light:crash:10549", "--fault", "light:crash:16323", "--fault", "light:crash:24728"]}
+{"type": "EXIT", "incarnation": 1, "pid": 548022, "mono_ns": 115513868542751, "returncode": -9}
+{"type": "BACKOFF", "mono_ns": 115513868914215, "delay_ms": 1000}
+{"type": "LAUNCH", "incarnation": 2, "pid": 548156, "mono_ns": 115514869382611, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "24438", "--stat-ms", "1000", "--fault", "light:crash:4761", "--fault", "light:crash:13166"]}
+{"type": "EXIT", "incarnation": 2, "pid": 548156, "mono_ns": 115519650523644, "returncode": -9}
+{"type": "BACKOFF", "mono_ns": 115519650910437, "delay_ms": 2000}
+{"type": "LAUNCH", "incarnation": 3, "pid": 548246, "mono_ns": 115521651403406, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "17656", "--stat-ms", "1000", "--fault", "light:crash:6384"]}
+{"type": "EXIT", "incarnation": 3, "pid": 548246, "mono_ns": 115528052919870, "returncode": -9}
+{"type": "BACKOFF", "mono_ns": 115528053332041, "delay_ms": 4000}
+{"type": "LAUNCH", "incarnation": 4, "pid": 548365, "mono_ns": 115532053811736, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "7253", "--stat-ms", "1000"]}
+{"type": "EXIT", "incarnation": 4, "pid": 548365, "mono_ns": 115539355087977, "returncode": 0}

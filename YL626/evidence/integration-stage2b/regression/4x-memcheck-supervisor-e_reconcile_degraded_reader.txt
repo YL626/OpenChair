@@ -1,0 +1,11 @@
+# 2026-12-06T22:53:34-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ env OC_TEST_ONLY=e_reconcile_degraded_reader make memcheck-supervisor
+rm -f build/valgrind-sup-*.log
+OC_TEST_UNDER_VALGRIND=1 OC_TEST_TIME_SCALE=8 timeout $(( 300 * 6 )) \
+	valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --trace-children-skip='*/test_supervisor' --log-file=build/valgrind-sup-%p.log \
+	./build/plain/test_supervisor
+== e_reconcile_degraded_reader
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+memcheck-supervisor: no errors; logs in build/valgrind-sup-*.log
+exit=0

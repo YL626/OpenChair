@@ -1,0 +1,112 @@
+{
+ "tool": "mech_e_demo",
+ "origin": "SIMULATED",
+ "host": "YLSTATION",
+ "kernel": "6.18.33.2-microsoft-standard-WSL2",
+ "python": "3.14.4",
+ "git_head": "266f316d961e2ad315b719a1d4b3cbe76f55490a",
+ "exe": "/home/rauld/projects/OpenChair/build/plain/openchair",
+ "exe_sha256": "69a797f994d3bd40c78635808699e0d1b36b31f16b64bb3f2c6f97df02fe6ef1",
+ "command": [
+  "/home/rauld/projects/OpenChair/build/plain/openchair",
+  "--role",
+  "supervisor",
+  "--simulate",
+  "--runtime-dir",
+  "/tmp/oc.cii8kfnn",
+  "--log-dir",
+  "/home/rauld/projects/OpenChair/YL626/evidence/s10-3-mech-e-tools/demo/raw/log",
+  "--child-stat-ms",
+  "1000"
+ ],
+ "args": {
+  "exe": "build/plain/openchair",
+  "out": "/home/rauld/projects/OpenChair/YL626/evidence/s10-3-mech-e-tools/demo",
+  "crashes_per_reader": 3,
+  "hangs_per_reader": 1,
+  "hub_crashes": 1,
+  "idle_s": 10.0,
+  "load_s": 10.0,
+  "load_procs": 12,
+  "child_stat_ms": 1000,
+  "settle_s": 2.0,
+  "recover_timeout_s": 30.0
+ },
+ "windows": {
+  "idle": [
+   103876654810,
+   103886654900
+  ],
+  "loaded": [
+   103887659874,
+   103897659958
+  ]
+ },
+ "sequence": [
+  {
+   "id": "inj-001",
+   "role": "light",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-002",
+   "role": "distance",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-003",
+   "role": "light",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-004",
+   "role": "distance",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-005",
+   "role": "light",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-006",
+   "role": "distance",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-007",
+   "role": "light",
+   "kind": "hang",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-008",
+   "role": "distance",
+   "kind": "hang",
+   "injected": true,
+   "recovered_within_timeout": true
+  },
+  {
+   "id": "inj-009",
+   "role": "hub",
+   "kind": "crash",
+   "injected": true,
+   "recovered_within_timeout": true
+  }
+ ],
+ "note": "host-generated SIMULATED demonstration; not Raspberry Pi evidence",
+ "supervisor_exit": 0
+}

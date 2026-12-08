@@ -1,0 +1,18 @@
+{"type": "header", "tool": "ocmon", "clk_tck": 100, "root_pid": 535566, "interval_s": 0.5, "host": "YLSTATION", "kernel": "6.18.33.2-microsoft-standard-WSL2", "start_mono_ns": 114435444965457}
+{"type": "proc", "mono_ns": 114435444977941, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2316, "fds": 3}
+{"type": "proc", "mono_ns": 114435945110417, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2424, "fds": 3}
+{"type": "proc", "mono_ns": 114436445099974, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114436945101502, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114437445100016, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114437945090944, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 0, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114438445090378, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114438945115180, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114439445100777, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114439945097676, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114440445094993, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114440945102709, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 1, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114441445087014, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 2, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114441945107688, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 2, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114442445092846, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 2, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "proc", "mono_ns": 114442945114350, "pid": 535566, "starttime": 11443544, "ppid": 535482, "role": "oc_baseline", "inst": null, "state": "S", "utime": 2, "stime": 0, "threads": 4, "rss_kib": 2428, "fds": 3}
+{"type": "footer", "rounds": 17, "vanished": 1, "end_mono_ns": 114443446428475}

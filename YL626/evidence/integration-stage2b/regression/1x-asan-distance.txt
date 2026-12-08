@@ -1,0 +1,51 @@
+# 2026-12-06T22:45:37-07:00 HEAD=a52a47d (+ unstaged Stage 2B changes)
+$ make asan-distance
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -fsanitize=address,undefined tests/test_distance.c build/asan/crc32.o build/asan/oc_ads1115.o build/asan/oc_backoff.o build/asan/oc_capture.o build/asan/oc_capture_fmt.o build/asan/oc_clock.o build/asan/oc_ctl_chan.o build/asan/oc_ctl_msg.o build/asan/oc_ctrl.o build/asan/oc_diag.o build/asan/oc_diag_fmt.o build/asan/oc_diag_store.o build/asan/oc_distance.o build/asan/oc_dsess.o build/asan/oc_fallback_log.o build/asan/oc_fd_sys.o build/asan/oc_flash.o build/asan/oc_fusion.o build/asan/oc_hub.o build/asan/oc_hub_seq.o build/asan/oc_hub_ui.o build/asan/oc_i2c_linux.o build/asan/oc_ipc.o build/asan/oc_ipc_msg.o build/asan/oc_lathist.o build/asan/oc_light.o build/asan/oc_position.o build/asan/oc_pulse.o build/asan/oc_reader_backend.o build/asan/oc_recovery.o build/asan/oc_role.o build/asan/oc_role_ctl.o build/asan/oc_role_hub.o build/asan/oc_role_reader.o build/asan/oc_role_supervisor.o build/asan/oc_runlog.o build/asan/oc_sample.o build/asan/oc_sim_source.o build/asan/oc_spawn.o build/asan/oc_store.o build/asan/oc_store_format.o build/asan/oc_vl6180x.o build/asan/version.o build/asan/oc_app.o build/asan/oc_app_text.o build/asan/oc_disp.o build/asan/oc_input.o build/asan/oc_ui_list.o  -o build/asan/test_distance
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./build/asan/test_distance
+== test_init_validates_before_hardware
+== test_setup_fresh_device
+== test_setup_not_fresh
+== test_setup_wrong_model_id
+== test_setup_bus_errors_pass_through
+== test_setup_writes_and_verifies_ranging_config
+== test_setup_readback_mismatch_is_eproto
+== test_setup_fresh_flag_must_clear
+== test_fresh_out_of_reset_reads_flag
+== test_range_error_names
+== test_offset_factory_writes_nothing
+== test_offset_set_written_and_verified
+== test_offset_set_then_factory_without_reset
+== test_offset_suggest
+== test_range_transactions
+== test_range_uses_configured_address
+== test_range_waits_for_new_sample
+== test_no_duplicate_samples
+== test_stale_result_is_not_returned
+== test_range_error_code_is_reported
+== test_range_timeout_never_completes
+== test_range_timeout_device_never_ready
+== test_timeout_terminates_with_frozen_clock
+== test_range_bus_errors_pass_through_each_step
+== test_range_clock_failure_stops_before_bus
+== test_status_mapping
+== test_distance_init_validation
+== test_distance_ok_sample
+== test_distance_range_error
+== test_distance_failures_map_and_zero_value
+== test_distance_seq_counts_attempts
+== test_distance_unplug_and_replug_recovers
+== test_distance_origin_fixed_at_init
+== test_distance_clock_failure_is_not_fabricated
+== test_distance_samples_survive_the_wire
+== test_distance_silent_reset_detected
+== test_distance_fresh_check_precedes_range
+== test_distance_system_error_forces_setup
+== test_distance_stats_count_outcomes
+== test_health_range_error_codes
+== test_health_statuses
+== test_health_ignores_low_bits
+== test_health_rejects_invalid
+== test_health_names
+== test_health_end_to_end
+test_distance: all passed
+exit=0

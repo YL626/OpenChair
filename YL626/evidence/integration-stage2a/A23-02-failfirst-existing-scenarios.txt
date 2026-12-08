@@ -1,0 +1,9 @@
+# A3 fail-first for the two assertions added to existing scenarios: src/oc_role_supervisor.c temporarily at HEAD 9f3ba69 (hub changes of A2 present)
+== e_reconcile_dropped_store_fail
+FAIL tests/test_supervisor.c:1780: flog_has(&r, "ev=DEGRADED comp=hub", "reason=store_fail")
+FAIL tests/test_supervisor.c:1783: flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1")
+test_supervisor: 2 check(s) failed; artifacts kept in /tmp/oc-sup-6VIkbB
+== e_capture_open_failure_reports_failed
+FAIL tests/test_supervisor.c:1325: flog_has(&r, "ev=SUPERVISOR_STOP ", "degraded=1")
+FAIL tests/test_supervisor.c:1326: flog_has(&r, "ev=STORAGE_FINAL", "storage=failed status=failed")
+test_supervisor: 2 check(s) failed; artifacts kept in /tmp/oc-sup-UAmEif

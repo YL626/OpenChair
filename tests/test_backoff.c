@@ -1,9 +1,13 @@
 /* Unit tests for oc_backoff and oc_sim_source (pure, SIMULATED data only). */
+#include <errno.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
 #include "oc_backoff.h"
 #include "oc_sample.h"
+#include "oc_distance.h"
+#include "oc_light.h"
 #include "oc_sim_source.h"
 
 static int failures;
@@ -70,6 +74,26 @@ static void test_sim_deterministic_and_ranges(void)
     }
 }
 
+/* Stage 2B generator: a working sensor's reading without a usable measurement,
+ * classified as healthy by the readers' classifiers (never FAULT). */
+static void test_sim_invalid_reading(void)
+{
+    struct oc_sim_reading r;
+    CHECK(oc_sim_invalid_reading(OC_SOURCE_DISTANCE, &r) == 0);
+    CHECK(r.status == OC_ST_RANGE_ERR && r.value == 0 && r.aux == OC_SIM_NO_TARGET_AUX);
+    struct oc_sample s = {.t_mono_ns = 1, .seq = 0, .source = OC_SOURCE_DISTANCE, .origin = OC_ORIGIN_SIMULATED,
+                          .status = r.status, .value = r.value, .aux = r.aux};
+    uint8_t h = 0;
+    CHECK(oc_sample_validate(&s) == 0 && oc_distance_health(&s, &h) == 0 && h == OC_DIST_HEALTH_NO_RANGE);
+    CHECK(oc_sim_invalid_reading(OC_SOURCE_LIGHT, &r) == 0);
+    CHECK(r.status == OC_ST_SATURATED && r.value == 0 && r.aux == 0);
+    s.source = OC_SOURCE_LIGHT;
+    s.status = r.status;
+    s.aux = r.aux;
+    CHECK(oc_light_health(&s, &h) == 0 && h == OC_LIGHT_HEALTH_SATURATED);
+    CHECK(oc_sim_invalid_reading(9, &r) == -EINVAL && oc_sim_invalid_reading(OC_SOURCE_LIGHT, nullptr) == -EINVAL);
+}
+
 static void test_sim_fault_every(void)
 {
     unsigned timeouts = 0;
@@ -99,6 +123,47 @@ static void test_sim_bad_source_leaves_output(void)
     CHECK(r.status == 99 && r.value == 77 && r.aux == 5);
 }
 
+/* S6.2 generators. The timing is the arbitrary S5 TEST timing (SYNTHETIC);
+ * these checks pin the waveform, not any controller. One cycle: 3 s dark,
+ * flashes at 0-200 and 500-700 ms, a 1.2 s group gap, then 1900-2100,
+ * 2400-2600, 2900-3100 ms (relative to the end of the dark lead). */
+static void test_sim_flash_pattern(void)
+{
+    const uint64_t ms = 1000000ull, lead = OC_SIM_FLASH_CYCLE_GAP_NS;
+    const uint64_t lit[][2] = {{0, 200}, {500, 700}, {1900, 2100}, {2400, 2600}, {2900, 3100}};
+    const uint64_t cycle = lead + 3100 * ms;
+    unsigned lit_n = 0, dark_n = 0;
+    for (uint64_t c = 0; c < 3; c++) {
+        for (uint64_t t = 0; t < cycle; t += 10 * ms) {
+            struct oc_sim_reading r;
+            CHECK(oc_sim_flash_reading(c * cycle + t, &r) == 0);
+            CHECK(r.status == OC_ST_OK && r.aux == 0);
+            bool want = false;
+            for (size_t k = 0; k < 5; k++)
+                if (t >= lead + lit[k][0] * ms && t < lead + lit[k][1] * ms)
+                    want = true;
+            CHECK(r.value == OC_SIM_FLASH_DARK + (want ? OC_SIM_FLASH_AMP : 0));
+            if (want)
+                lit_n++;
+            else
+                dark_n++;
+        }
+    }
+    CHECK(lit_n == 3 * 5 * 20);   /* five 200 ms flashes per cycle at 10 ms steps */
+    CHECK(dark_n > 0);
+    CHECK(oc_sim_flash_reading(0, nullptr) == -EINVAL);
+}
+
+static void test_sim_moving(void)
+{
+    struct oc_sim_reading r;
+    for (uint32_t seq = 0; seq < 10; seq++) {
+        CHECK(oc_sim_moving_reading(seq, &r) == 0);
+        CHECK(r.status == OC_ST_OK && r.value == (seq % 2u ? 60 : 40));
+    }
+    CHECK(oc_sim_moving_reading(0, nullptr) == -EINVAL);
+}
+
 int main(void)
 {
     test_backoff_ladder();
@@ -106,7 +171,10 @@ int main(void)
     test_sim_valid_samples();
     test_sim_deterministic_and_ranges();
     test_sim_fault_every();
+    test_sim_invalid_reading();
     test_sim_bad_source_leaves_output();
+    test_sim_flash_pattern();
+    test_sim_moving();
     if (failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

@@ -1,0 +1,23 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_multiproc_live.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_distance.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o -o build/plain/test_multiproc_live
+timeout 300 ./build/plain/test_multiproc_live
+== L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+openchair: reader light: HELLO rejected permanently (BAD_ORIGIN)
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-2MjaRr
+PASS L1 LIVE hub rejects a SIMULATED reader (BAD_ORIGIN)
+== L2 LIVE reader with a missing I2C device refuses to run
+openchair: reader light: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+openchair: reader distance: cannot open the LIVE input /nonexistent/i2c-99: No such file or directory
+PASS L2 LIVE reader with a missing I2C device refuses to run
+== L3 LIVE reader on a file that is not an I2C adapter refuses to run
+openchair: reader light: cannot open the LIVE input /dev/null: Inappropriate ioctl for device
+PASS L3 LIVE reader on a file that is not an I2C adapter refuses to run
+== L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+PASS L4 LIVE hub: orderly shutdown, origin=LIVE in every report
+== L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+  L5 light: next_seq 22 -> 65, hub accepted 30 -> 60, reconn=1 lost=11
+PASS L5 fake-LIVE readers: accepted, reconnect keeps adapter and seq, failures stay honest
+== L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+[capture dir /tmp/oc-s3c-cap-qQobFH]
+  L6 CAPRESULT verdict=PASS flags=- origin=LIVE window_ms=2000 have_seq=1 first_store_seq=0 last_store_seq=404 appended=405 store_failed=0 store_errno=0 tick_fail=0 sync_fail=0 sync_rc=0 close_rc=0 reopen_rc=0 reopen_done=1 status_valid=1 store=OK buffered=0 written=0 durable=405 uncertain=0 durable_seq=404 finish_ms=1
+PASS L6 LIVE-labelled hub capture of fake-LIVE readers: PASS, origin=LIVE
+test_multiproc_live: 6/6 scenarios passed, 0 failed check(s) [SIMULATED]

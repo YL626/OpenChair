@@ -1,0 +1,269 @@
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g -DOPENCHAIR_BIN='"./build/plain/openchair"' tests/test_smoke.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o -o build/plain/test_smoke
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_faults.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o -Wl,--wrap=write,--wrap=pwrite,--wrap=writev,--wrap=pwritev,--wrap=fsync,--wrap=fdatasync -o build/plain/test_store_faults
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_store_kill.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_store_kill
+== test_crc32_known_answers
+== test_open_fresh_dir
+== test_roundtrip_both_streams
+== test_force_sync_vs_buffered
+== test_batching_policy
+== test_truncation_sweep_tail
+== test_truncation_sweep_head
+== test_truncation_then_append
+  mismatch: stream 0 seq 5
+== test_corrupt_payload_marker
+== test_corrupt_every_byte_of_record
+== test_corrupt_first_and_last_record
+== test_prefix_trailing_garbage
+== test_prefix_replayed_frame
+== test_prefix_missing_middle_record
+== test_prefix_append_after_recovery
+== test_multiseg_roundtrip
+== test_multiseg_torn_newest
+== test_multiseg_damaged_sealed
+== test_multiseg_bad_newest_header
+== test_multiseg_missing_middle
+== test_invalid_open
+== test_invalid_append
+== test_invalid_other_calls
+== test_trace_ring_rotation
+== test_evidence_cap
+test_store: all tests passed
+== test_fault_sync_eio_batched
+== test_fault_sync_eio_force_sync
+== test_fault_write_enospc
+== test_fault_short_write_and_eintr
+== test_fault_dir_fsync
+== test_fault_real_efbig
+== test_fault_real_eacces
+== test_fault_sync_at_recovery
+== test_fault_sync_at_seal
+== test_no_fd_leak
+test_store_faults: all tests passed
+kill-test seed 0x0C5701E5
+== test_kill_force_sync
+== test_kill_batched
+== test_kill_repeated_same_store
+test_store_kill: all tests passed
+memcheck-store: valgrind errors: 0, test failures: 0; logs in build/valgrind-store-*.log
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_pulse.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_pulse
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_flash.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_flash
+== test_cfg
+== test_invalid_input
+== test_clean_square
+== test_noise_spikes_jitter
+== test_spikes_without_median_are_pulses
+== test_ambient_ramp
+== test_ambient_step_stuck_high
+== test_led_on_too_long
+== test_low_contrast_and_constant
+== test_status_breaks
+== test_optical_saturation
+== test_optical_saturation_full
+== test_seq_gap_and_duplicate
+== test_seq_wrap
+== test_timestamp_breaks
+== test_no_edge_across_break_median_off
+== test_non_ok_run_is_not_dark
+== test_reset_on_identity_change
+== test_reset_restarts_seq_tracking
+== test_first_flash_after_long_dark
+== test_quality_view
+== test_stats
+== test_determinism
+== test_drift_alone_never_opens_gate
+== test_extreme_ramp_no_false_pulse
+== test_outlier_at_edge_conservative_bounds
+== test_ambient_flash_like_step_is_a_pulse
+test_pulse: all passed
+== test_config
+== test_invalid_push
+== test_clean_candidate_and_frozen
+== test_pattern_shapes
+== test_limits_exceeded
+== test_phase_offsets
+== test_partial_first_cycle_never_counts
+== test_noise_jitter_ambient
+== test_uncertainty_boundaries
+== test_conflict
+== test_missing_samples
+== test_invalid_statuses
+== test_identity
+== test_initial_binding_is_not_a_change
+== test_undersampling_runtime
+== test_aliasing_limitation_pinned
+== test_timeouts
+== test_tick_never_establishes_darkness
+== test_new_attempt_after_verdict
+== test_provenance
+== test_quality_low_contrast
+== test_precedence
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_flash) = 872
+== test_begin_excludes_pre_attempt_measurements
+== test_quality_snapshot_age
+test_flash: all passed
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_fusion.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_fusion
+valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./build/plain/test_fusion
+== test_cfg
+== test_input_validation
+== test_accept_distance_ahead
+== test_accept_distance_after
+== test_anchor_after_request
+== test_no_retroactive_optical
+== test_arming_requires_optical
+== test_position_rejections
+== test_slow_drift
+== test_distance_discontinuity
+== test_coverage_spacing_boundary
+== test_out_of_domain
+== test_out_of_domain_restart_paths
+== test_future_timestamps
+== test_stale_backlog
+== test_distance_silence
+== test_optical_silence
+== test_late_bad_sample_in_closing
+== test_source_events
+== test_identity_during_arming
+== test_identity_during_capture
+== test_provenance
+== test_optical_rejection_passthrough
+== test_closing_faults
+== test_closing_bounded
+== test_readiness_bits
+== test_cancel_and_begin
+== test_frozen_result_live_status
+== test_determinism
+== test_memory_bounded
+  sizeof(struct oc_fusion) = 2112
+test_fusion: all passed [SYNTHETIC]
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_ctrl.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_ctrl
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_diag.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_diag
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_diag_fmt.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_diag_fmt
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_diag_store.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_diag_store
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_dsess.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_dsess
+== test_registry_contents
+== test_registry_shark
+== test_registry_synthetic
+== test_find
+== test_check_rejects
+== test_lookup
+== test_digest
+== test_names
+test_ctrl: all passed [SYNTHETIC fixtures]
+== test_diagnosed_requires_everything
+== test_synthetic_definition_never_diagnoses
+== test_unknown_keeps_outcome
+== test_profile_binding
+== test_cancel_and_rejections
+== test_identity_preserved
+== test_invalid_inputs
+== test_manual
+== test_revision_identity
+== test_determinism_and_names
+test_diag: all passed [SYNTHETIC fixtures]
+== test_round_trip
+== test_golden_bytes
+== test_provenance
+== test_encode_rejects
+== test_decode_rejects
+test_diag_fmt: all passed [SYNTHETIC]
+== test_append_and_history
+== test_bounded_newest_first
+== test_foreign_and_invalid_records
+== test_revision_safety
+== test_torn_tail_never_fabricates
+== test_storage_failure_reported
+test_diag_store: all tests passed
+== test_init_rules
+== test_lifecycle_cancel_timeout_repeat
+== test_accepted_capture_and_repeat
+== test_manual_through_session
+test_dsess: all passed [SYNTHETIC]
+== test_init_bounds
+== test_text_clip
+== test_line_and_clear
+== test_wrap
+== test_change_driven_flush
+== test_failure_latch
+== test_text_backend
+test_disp: all passed [host-only, memory backend]
+== test_cfg
+== test_clean_press
+== test_bounce
+== test_hold
+== test_held_at_start
+== test_time_regression
+== test_overflow
+== test_fault
+== test_three_button
+== test_deterministic
+== test_inject
+test_input: all passed [SIMULATED levels]
+== test_init
+== test_wrap_four_button
+== test_back_item_three_button
+== test_scroll_render
+== test_registry_list
+test_ui_list: all passed [host-only]
+== test_init
+== test_navigation_modes
+== test_controller_list_filter
+== test_shark_unavailable_and_manual_proposed
+== test_manual_documented_unsaved
+== test_auto_cancel_retry_four
+== test_auto_cancel_three
+== test_begin_failed_and_not_active_before_ack
+== test_ack_timeout_and_late_ack
+== test_cancel_stale_ack
+== test_stale_results_never_current
+== test_queued_enter_across_transitions
+== test_overflow_discards_batch
+== test_ui_failure_cancels_capture
+== test_history_ring
+== test_guidance_text
+== test_guidance_on_ready_screen
+== test_grid_sizes
+test_app: all passed [SIMULATED, test fixtures]
+== test_init_checks
+== test_keys_and_three_button
+== test_output_backpressure
+== test_consumer_gone_during_capture
+== test_input_eof_during_capture
+== test_cancel_identity
+== test_begin_failure
+== test_results_exactly_once
+== test_stale_input_discarded
+== test_stale_input_bounded
+== test_stale_input_then_eof
+test_hub_ui: all passed [SIMULATED, host-only]
+== test_layout_validation
+== test_render_and_dirty_rows
+== test_stride_and_offset_bounds
+== test_fb_failures
+== test_gpio_parse
+== test_gpio_press_bounce_hold
+== test_gpio_held_at_start
+== test_gpio_timestamps_and_errors
+== test_hub_ui_pitft_init_checks
+== test_hub_ui_pitft_navigation
+== test_hub_ui_pitft_failures
+test_pitft: all passed (host-only; no PiTFT/GPIO hardware)
+gcc -std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g tests/test_lathist.c build/plain/crc32.o build/plain/oc_ads1115.o build/plain/oc_backoff.o build/plain/oc_capture.o build/plain/oc_capture_fmt.o build/plain/oc_clock.o build/plain/oc_ctl_chan.o build/plain/oc_ctl_msg.o build/plain/oc_ctrl.o build/plain/oc_diag.o build/plain/oc_diag_fmt.o build/plain/oc_diag_store.o build/plain/oc_distance.o build/plain/oc_dsess.o build/plain/oc_fallback_log.o build/plain/oc_fd_sys.o build/plain/oc_flash.o build/plain/oc_fusion.o build/plain/oc_hub.o build/plain/oc_hub_seq.o build/plain/oc_hub_ui.o build/plain/oc_i2c_linux.o build/plain/oc_ipc.o build/plain/oc_ipc_msg.o build/plain/oc_lathist.o build/plain/oc_light.o build/plain/oc_position.o build/plain/oc_pulse.o build/plain/oc_reader_backend.o build/plain/oc_recovery.o build/plain/oc_role.o build/plain/oc_role_ctl.o build/plain/oc_role_hub.o build/plain/oc_role_reader.o build/plain/oc_role_supervisor.o build/plain/oc_runlog.o build/plain/oc_sample.o build/plain/oc_sim_source.o build/plain/oc_spawn.o build/plain/oc_store.o build/plain/oc_store_format.o build/plain/oc_vl6180x.o build/plain/version.o build/plain/oc_app.o build/plain/oc_app_text.o build/plain/oc_disp.o build/plain/oc_fbdev.o build/plain/oc_gpio_btn.o build/plain/oc_input.o build/plain/oc_ui_list.o  -o build/plain/test_lathist
+valgrind -q --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite,possible ./build/plain/test_lathist
+== test_layout
+== test_quantile_bound_against_exact
+== test_small_exact_cases
+== test_neg_over_empty_args
+== test_sparse_chunks
+test_lathist: all tests passed
+valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite,possible \
+	--trace-children=yes --log-file=build/valgrind-%p.log ./build/plain/test_smoke
+smoke tests passed
+memcheck: no errors; logs in build/valgrind-*.log
+
+real	0m45.301s
+user	0m39.218s
+sys	0m4.306s
+EXIT=0

@@ -1,0 +1,2 @@
+{"type": "LAUNCH", "incarnation": 1, "pid": 547020, "mono_ns": 115417160930112, "args": ["/home/rauld/projects/OpenChair/build/plain/oc_baseline", "--duration-ms", "25000", "--stat-ms", "1000", "--fault", "light:hang:10598"]}
+{"type": "EXIT", "incarnation": 1, "pid": 547020, "mono_ns": 115442174099392, "returncode": 0}

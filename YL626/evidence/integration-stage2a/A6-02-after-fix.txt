@@ -1,0 +1,70 @@
+# A6 after fix (tests/mp_harness.h close_range before execv)
+$ timeout 300 ./build/plain/test_multiproc 103</etc/hostname
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-cW4C2U
+  T1 elapsed=1601 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=62452 light=62445 distance=62459 (harness=62444)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=201 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=925 sent=247 bp_drop=58 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 58
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 201 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 62445, inst 7; reader attempted 945->1005 unsent_disc 620->640; hub last_seq 944->1004 lost 58->78 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=184 frozen; light accepted 327 -> 428; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=428 attempted=1126 (bp_drop=58 unsent_disc=640) | hub accepted=428 lost=78 unobs=620
+  T9 latency light: intervals=20 n=428 last: p50_us=47 p99_us=58 max_us=58
+  T9 latency distance: intervals=15 n=184 last: p50_us=39 p99_us=48 max_us=48
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 349 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+exit=0
+
+$ timeout 300 ./build/plain/test_multiproc   (no extra descriptor)
+== T1 light reader with no hub: bounded backoff, no busy loop
+[S3C SIMULATED -- no hardware, no LIVE samples] scale=1 valgrind=0 dir=/tmp/oc-s3c-Lb7Wnu
+  T1 elapsed=1601 ms connect_attempts=5 attempted=302 unsent_disc=302
+  T1 reader cpu=0 ticks (limit 80)
+PASS T1 light reader with no hub: bounded backoff, no busy loop
+== T2 hub + both handshakes, distinct pids, test-config authorization
+  T2 pids hub=62489 light=62482 distance=62497 (harness=62481)
+PASS T2 hub + both handshakes, distinct pids, test-config authorization
+== T3 two separately counted SIMULATED streams
+  T3 light accepted=201 lost=0 unobs=620 | distance accepted=100 (st_other=10) lost=0
+  T3 fd counts hub=7 light=5 distance=5
+PASS T3 two separately counted SIMULATED streams
+== T4 backpressure: nonblocking send, schedule kept, drops counted
+  T4 while hub stopped: attempted=925 sent=248 bp_drop=57 overruns=0
+  T4 after SIGCONT: hub light lost 0 -> 57
+PASS T4 backpressure: nonblocking send, schedule kept, drops counted
+== T5 same-process reconnect keeps instance and sequence
+  T5 reconnect took 200 ms (stable connection => 100 ms first delay)
+  T5 reconnect: same pid 62482, inst 7; reader attempted 945->986 unsent_disc 620->641; hub last_seq 944->985 lost 57->78 gen=1 resets=0
+PASS T5 same-process reconnect keeps instance and sequence
+== T6 SIGKILL distance reader: hub and light continue, degraded reported
+  T6 distance: state=DISCONNECTED accepted=175 frozen; light accepted 308 -> 408; hub degraded=1
+PASS T6 SIGKILL distance reader: hub and light continue, degraded reported
+== T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+  T9 light: reader sent=408 attempted=1106 (bp_drop=57 unsent_disc=641) | hub accepted=408 lost=78 unobs=620
+  T9 latency light: intervals=19 n=408 last: p50_us=39 p99_us=80 max_us=80
+  T9 latency distance: intervals=14 n=175 last: p50_us=39 p99_us=44 max_us=44
+PASS T9 clean shutdown: exact accounting, socket removed, nothing orphaned
+== T11 shutdown while a reader is in reconnect backoff
+  T11 exited 219 us after SIGTERM (pending backoff delay was 2000 ms)
+PASS T11 shutdown while a reader is in reconnect backoff
+test_multiproc: 8/8 scenarios passed, 0 failed check(s) [SIMULATED]
+exit=0

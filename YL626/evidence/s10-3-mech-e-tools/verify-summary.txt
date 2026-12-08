@@ -1,0 +1,21 @@
+test-lathist exit=0 secs=1
+test-evaltools exit=0 secs=0
+test-hub exit=0 secs=0
+test-roles exit=0 secs=1
+test-multiproc exit=0 secs=8
+test-stress exit=0 secs=15
+test-live exit=0 secs=7
+test-m3a exit=0 secs=25
+test-fusion-mp exit=0 secs=110
+test-ui-mp exit=0 secs=25
+test-ctl-child exit=0 secs=6
+test-supervisor exit=0 secs=155
+asan-lathist exit=0 secs=3
+asan-roles exit=0 secs=1
+asan-multiproc exit=0 secs=10
+asan-ctl-child exit=0 secs=6
+asan-fusion-mp exit=0 secs=109
+asan-supervisor exit=0 secs=248
+memcheck-lathist exit=0 secs=0
+memcheck-multiproc exit=0 secs=12
+DONE

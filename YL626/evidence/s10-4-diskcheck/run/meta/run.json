@@ -1,0 +1,75 @@
+{
+ "boot_id": "75081217-505a-4026-b724-e29e2cbd22eb",
+ "build_problems": [],
+ "buildinfo": {
+  "binary": "/home/rauld/projects/OpenChair/build/release/plain/openchair",
+  "binary_bytes": "776264",
+  "binary_sha256": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb",
+  "built_utc": "2026-12-03T04:10:37Z",
+  "cflags": "-std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g",
+  "commit": "679fd6353fcb1a4b890d3b9cfe379691aa80b96d",
+  "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "describe": "679fd63",
+  "dirty": "0",
+  "format": "openchair-buildinfo-1",
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "machine": "x86_64"
+ },
+ "collector_same_filesystem": true,
+ "disk": {
+  "free_at_start": 1017511919616,
+  "needed_at_start": 1077097267
+ },
+ "env_source": "/home/rauld/oc-diskcheck/check.env",
+ "env_source_sha256": "f616e2699abf2f40f54be5c73a3145526711290101f6ef56b3c19c9ed444b416",
+ "exe": "/home/rauld/projects/OpenChair/build/release/plain/openchair",
+ "exe_sha256": "15639aa76f6423102ccef9273210de584097ce19fa2c2562ed885f142a111dcb",
+ "expected_bytes_per_hour": 8388608,
+ "expected_rate_measured": false,
+ "format": "ocsoak-run-1",
+ "graded": false,
+ "hb_log_ms": 60000,
+ "headless_approved": false,
+ "host": {
+  "kernel": "6.18.33.2-microsoft-standard-WSL2",
+  "machine": "x86_64",
+  "model": null,
+  "net": [
+   "docker0",
+   "eth0",
+   "lo"
+  ],
+  "net_up": [
+   "eth0"
+  ],
+  "node": "YLSTATION",
+  "os_release": "Ubuntu 26.04.1 LTS",
+  "pidfd": true,
+  "python": "3.14.4"
+ },
+ "input": "sim",
+ "launcher": "/home/rauld/projects/OpenChair/deploy/openchair-run.sh",
+ "launcher_sha256": "734944b59f3f8833890739a68b7cec471ec90cf1e1bb83820ed53dcda5141fe1",
+ "lock": "/home/rauld/oc-diskcheck/instance.lock",
+ "max_postpone_s": 7200.0,
+ "min_duration_s": 720.0,
+ "mode": "rehearsal",
+ "monitor_interval_s": 10.0,
+ "origin": "SIMULATED",
+ "planned_duration_s": 720.0,
+ "reserve_bytes": 1073741824,
+ "run_id": "44cc5d48c62e41ebb4ad78049924ff65",
+ "schedule": [
+  [
+   "f1",
+   "light",
+   "crash",
+   120.0
+  ]
+ ],
+ "settle_s": 120.0,
+ "start_mono_ns": 113418632674135,
+ "start_wall": 1796271042.875475,
+ "store_dir": "/home/rauld/oc-diskcheck/store",
+ "ui": null
+}

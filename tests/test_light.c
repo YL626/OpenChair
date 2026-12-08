@@ -509,6 +509,60 @@ static void test_light_digital_clipping(void)
     }
 }
 
+/* Stage 2B: hardware health of adapter-produced samples. Saturation (digital
+ * clipping) is a working ADC with an invalid measurement, not a FAULT; bus and
+ * conversion failures are FAULT; anything the adapter cannot produce is
+ * rejected and leaves the output untouched. */
+static void test_light_health(void)
+{
+    static const struct { int16_t raw; int err; uint8_t st, health; } t[] = {
+        {1234, 0, OC_ST_OK, OC_LIGHT_HEALTH_MEASURED},
+        {INT16_MAX, 0, OC_ST_SATURATED, OC_LIGHT_HEALTH_SATURATED},
+        {INT16_MIN, 0, OC_ST_SATURATED, OC_LIGHT_HEALTH_SATURATED},
+        {5, ENXIO, OC_ST_NACK, OC_LIGHT_HEALTH_FAULT},
+        {5, ETIMEDOUT, OC_ST_TIMEOUT, OC_LIGHT_HEALTH_FAULT},
+        {5, EIO, OC_ST_IO_ERR, OC_LIGHT_HEALTH_FAULT},
+    };
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
+        struct rig r; struct oc_light l; light_rig(&r, &l);
+        fake_push(&r.f, t[i].raw);
+        if (t[i].err != 0) {
+            r.f.fail_call = 2;
+            r.f.fail_errno = t[i].err;
+        }
+        struct oc_sample s;
+        CHECK(oc_light_sample(&l, &s, nullptr) == 0);
+        CHECK(s.status == t[i].st);
+        uint8_t h = 0;
+        CHECK(oc_light_health(&s, &h) == 0 && h == t[i].health);
+    }
+    CHECK(strcmp(oc_light_health_name(OC_LIGHT_HEALTH_SATURATED), "SATURATED") == 0);
+    CHECK(strcmp(oc_light_health_name(OC_LIGHT_HEALTH_FAULT), "FAULT") == 0);
+    CHECK(strcmp(oc_light_health_name(OC_LIGHT_HEALTH_MEASURED), "MEASURED") == 0);
+    CHECK(strcmp(oc_light_health_name(0), "?") == 0);
+
+    /* inputs the adapter never produces: -EINVAL, output untouched */
+    struct rig r; struct oc_light l; light_rig(&r, &l);
+    fake_push(&r.f, 10);
+    struct oc_sample ok;
+    CHECK(oc_light_sample(&l, &ok, nullptr) == 0 && ok.status == OC_ST_OK);
+    uint8_t h = 0xEE;
+    struct oc_sample b = ok;
+    b.source = OC_SOURCE_DISTANCE;
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    b = ok; b.status = OC_ST_RANGE_ERR; b.value = 0;
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    b = ok; b.status = OC_ST_STALE; b.value = 0;
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    b = ok; b.status = OC_ST_SATURATED; b.value = 32767;   /* a non-OK sample always has value 0 */
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    b = ok; b.status = 0;
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    b = ok; b.origin = 0;                                  /* fails oc_sample_validate */
+    CHECK(oc_light_health(&b, &h) == -EINVAL && h == 0xEE);
+    CHECK(oc_light_health(nullptr, &h) == -EINVAL && oc_light_health(&ok, nullptr) == -EINVAL);
+}
+
 static void test_light_origin_comes_from_bus(void)
 {
     static const uint8_t origins[] = {OC_ORIGIN_SIMULATED, OC_ORIGIN_LIVE,
@@ -627,6 +681,7 @@ int main(void)
     RUN(test_light_seq_counts_attempts);
     RUN(test_light_seq_wraps);
     RUN(test_light_digital_clipping);
+    RUN(test_light_health);
     RUN(test_light_origin_comes_from_bus);
     RUN(test_light_origin_fixed_at_init);
     RUN(test_light_clock_failure_keeps_attempt_errno);
