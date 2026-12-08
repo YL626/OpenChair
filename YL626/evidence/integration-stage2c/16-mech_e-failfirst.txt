@@ -1,0 +1,4 @@
+FAIL: test_replacement_must_still_become_ready (tests.test_mech_e.AsyncOrdering.test_replacement_must_still_become_ready)
+FAIL: test_valid_before_ready_is_legitimate (tests.test_mech_e.AsyncOrdering.test_valid_before_ready_is_legitimate)
+Ran 71 tests in 0.041s
+FAILED (failures=2)

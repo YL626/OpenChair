@@ -3069,3 +3069,28 @@ See the `README.md` index there. It records exact commands and exit statuses, in
 - `pitft_probe buttons` debounce, bounce and long-hold output not yet supplied raw.
 - No rehearsal of the runner on the Pi: pidfd injection, monitor and disk guard have not run there.
 - UI service latency on the Pi (`UISTAT svc_hist`) is not yet measured.
+
+### 39.7 Release, runner smoke and evaluator hotfix (2026-12-07)
+
+- **Application release.** Merge `dbec8f546b90c47b5dce30cc88bc59e1a8d39d79` (PR #61). Built on the Pi in a clean worktree, BUILDINFO `dirty=0`.
+- **Release smoke on the Pi, reported by Alan.**
+  - `activate_rc=0 unblank_rc=0` after a cold boot.
+  - Physical UI started.
+  - History readback after reboot: 2 valid records, 0 invalid.
+  - `service=ok`, both sensors valid.
+  - After a hub SIGKILL, service and both valid readings came back in about 3.904 s; the replacement hub started the UI with no `UI_FAIL`.
+  - `exit=0`, `STORE_CLOSE rc=0 inst=4` matches `STORAGE_FINAL status=closed final_heartbeat=1 inst=4`.
+- **12-minute LIVE runner smoke** (`/home/openchair/ocs-runs/s1` on the Pi).
+  - Original verdict: REHEARSAL-FAIL. Course requirements PASS; every check passed except `all_planned_faults`.
+  - That failure was f1 (light crash), INCONSISTENT with reason `order_valid_before_ready`. f2, f3 and f4 were RECOVERED.
+  - Measured growth: 670,815.6 bytes/h, LIVE.
+- **Evaluator hotfix** (`tools/eval/mech_e.py`, tooling only; the release binary and runner are unchanged).
+  - The cause was in the evaluator. `CHILD_READY` (the replacement's own READY heartbeat) and `SENSOR_VALID` (the hub's identity-checked event for that instance's first OK sample) travel on independent control channels, so their order is not guaranteed.
+  - Change 1: the ready-before-valid order rule is removed.
+  - Change 2: the replacement must now always reach `CHILD_READY` to count as recovered.
+  - Unchanged: detection before the replacement's spawn and every stage after it, current-instance identity, degradation, valid-measurement recovery and service recovery.
+  - Fail-first and post-fix logs: `YL626/evidence/integration-stage2c/16-18`. The original `derived/` of s1 is preserved on the Pi as `derived.orig-REHEARSAL-FAIL` before re-evaluation.
+- **`memcheck-supervisor` on `dbec8f5`, run alone.**
+  - 0 Valgrind errors reported in every child log.
+  - The suite **exited 2 (FAILED)** on two checks in `e_replacement_startup_failures`. Under Valgrind the fake child missed the unscaled 500 ms grace, so the supervisor killed it as NO_HEARTBEAT instead of NOT_READY. This is a timing artifact; it is not counted as a pass.
+- **Graded-run reproducibility.** The application is `dbec8f5`; the verdict tooling is the hotfix merge on `main` (recorded in the PR and in the verdict output's checkout).

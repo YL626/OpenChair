@@ -167,11 +167,22 @@ def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int |
                     stages["service"] = sv
     for name, e in stages.items():
         t[f"{name}_ms"] = (e.mono_ns - t0) / 1e6
+    # Causal order only: detection, then the replacement's spawn, then each of its stages.
+    # CHILD_READY (the replacement's own READY heartbeat) and SENSOR_VALID (the hub's
+    # identity-checked event for that instance's first OK sample) travel on independent
+    # control channels, so their relative order is NOT a protocol guarantee (2026-12-07
+    # Pi runner smoke f1). Both remain required for recovery (see below).
     order = ["detect", "spawn", "ready", "valid"]
     present = [s for s in order if s in stages]
     for a, b in zip(present, present[1:]):
+        if (a, b) == ("ready", "valid"):
+            continue
         if stages[b].mono_ns < stages[a].mono_ns:
             t["reasons"].append(f"order_{b}_before_{a}")
+    if "spawn" in stages:
+        for x in ("ready", "valid"):
+            if x in stages and stages[x].mono_ns < stages["spawn"].mono_ns:
+                t["reasons"].append(f"order_{x}_before_spawn")
     if "first_sample" in stages and "spawn" in stages and stages["first_sample"].mono_ns < stages["spawn"].mono_ns:
         t["reasons"].append("order_first_sample_before_spawn")
     need_valid = (comp in expect_valid) if comp in READERS else any(r in expect_valid for r in READERS)
@@ -180,10 +191,12 @@ def analyze_trial(inj: dict, events: list[oclog.FlogEvent], window_end_ns: int |
         t["status"] = "INCONSISTENT"
     elif "detect" not in stages:
         t["status"] = "NOT_DETECTED"
-    elif (need_valid and "valid" not in stages) or (require_service and "service" not in stages):
+    elif (need_valid and "valid" not in stages) or (require_service and "service" not in stages) \
+            or "ready" not in stages:
+        # the replacement's process readiness is always required, whatever the order
         t["status"] = "NOT_RECOVERED"
         t["last_stage"] = present[-1]
-        t["missing"] = [x for x, on in (("valid", need_valid), ("service", require_service))
+        t["missing"] = [x for x, on in (("ready", True), ("valid", need_valid), ("service", require_service))
                         if on and x not in stages]
     else:
         t["status"] = "RECOVERED"

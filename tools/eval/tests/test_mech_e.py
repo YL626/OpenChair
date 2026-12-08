@@ -173,6 +173,71 @@ class Trials(unittest.TestCase):
         self.assertEqual(res["trials"][0]["new_inst"], 4)            # not the later instance 7
 
 
+class AsyncOrdering(unittest.TestCase):
+    """2026-12-07 Pi runner smoke f1 (light crash): SENSOR_VALID of the replacement was logged
+    before its CHILD_READY. CHILD_READY comes from the reader's own first READY heartbeat
+    (control channel, every heartbeat_ms); SENSOR_VALID from the hub's event when that
+    instance's first OK sample arrives (hub control channel, identity-checked by the
+    supervisor). Independent channels: their relative order is not a protocol guarantee."""
+
+    def replacement(self, log, t, valid_first):
+        log.add(t + 0.3, "CONTROL_EOF", "light", 1, 101)
+        log.add(t + 0.5, "RECOVERY_STATE", "light", 1, 101, "from=READY to=BACKOFF reason=CRASH")
+        log.add(t + 1000, "SPAWN", "light", 4, 104, "role=x exec=ok")
+        if valid_first:
+            log.add(t + 1100, "PIPELINE_UP", "light", 4, 104)
+            log.add(t + 1101, "SENSOR_VALID", "light", 4, 104)
+            log.add(t + 1900, "CHILD_READY", "light", 4, 104)
+        else:
+            log.add(t + 1001, "CHILD_READY", "light", 4, 104)
+            log.add(t + 1100, "PIPELINE_UP", "light", 4, 104)
+            log.add(t + 1101, "SENSOR_VALID", "light", 4, 104)
+        log.add(t + 2000, "SYSTEM_STATE", "supervisor", "-", 1, "service=ok")
+
+    def test_valid_before_ready_is_legitimate(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        self.replacement(log, 5000, valid_first=True)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None, require_service=True)
+        self.assertEqual(t["status"], "RECOVERED", t["reasons"])
+        self.assertAlmostEqual(t["valid_ms"], 1101.0, places=3)
+        self.assertAlmostEqual(t["ready_ms"], 1900.0, places=3)
+        self.assertAlmostEqual(t["service_ms"], 2000.0, places=3)   # service still after readiness
+
+    def test_replacement_must_still_become_ready(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CONTROL_EOF", "light", 1, 101)
+        log.add(6000, "SPAWN", "light", 4, 104, "role=x exec=ok")
+        log.add(6100, "PIPELINE_UP", "light", 4, 104)
+        log.add(6101, "SENSOR_VALID", "light", 4, 104)      # valid data, but process never READY
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual(t["status"], "NOT_RECOVERED")
+        self.assertIn("ready", t["missing"])
+
+    def test_valid_from_another_instance_never_counts(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CONTROL_EOF", "light", 1, 101)
+        log.add(6000, "SPAWN", "light", 4, 104, "role=x exec=ok")
+        log.add(6050, "SENSOR_VALID", "light", 1, 101)      # the old instance's identity
+        log.add(6100, "CHILD_READY", "light", 4, 104)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual(t["status"], "NOT_RECOVERED")
+        self.assertIn("valid", t["missing"])
+
+    def test_valid_logged_before_the_replacement_spawn_never_counts(self):
+        log = Log()
+        reader_start(log, 0, "light", 1, 101)
+        log.add(5000.3, "CONTROL_EOF", "light", 1, 101)
+        log.add(5500, "SENSOR_VALID", "light", 4, 104)      # instance 4 before it exists
+        log.add(6000, "SPAWN", "light", 4, 104, "role=x exec=ok")
+        log.add(6100, "CHILD_READY", "light", 4, 104)
+        t = mech_e.analyze_trial(inj(5000), log.events(), None)
+        self.assertEqual(t["status"], "NOT_RECOVERED")
+        self.assertIn("valid", t["missing"])
+
+
 class Loss(unittest.TestCase):
     def test_classes_kept_apart(self):
         lines = [
