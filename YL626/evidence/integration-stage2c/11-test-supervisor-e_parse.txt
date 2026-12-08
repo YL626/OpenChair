@@ -1,0 +1,3 @@
+== e_parse
+test_supervisor: all passed [SIMULATED; LIVE wiring only, no hardware]
+EXIT=0
