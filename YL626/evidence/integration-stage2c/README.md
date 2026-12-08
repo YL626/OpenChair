@@ -21,7 +21,10 @@ Base commit: `base-commit.txt` (`435622c`). Stage 2C changes were uncommitted at
 | 12 | `make test-soaktools` (102 tests, includes `test_stage2c.py`) | EXIT=0 | final |
 | 13 | `-std=c23 -Wall -Wextra -Werror -pedantic -O2`, all 51 sources + probe + test | 0 failures | final |
 | 14 | ASan `test_supervisor` alone, `timeout 900` | EXIT=0, all passed, 322 s (longer than the 300 s guard: Makefile now `ASAN_SUP_TIMEOUT := 900` for this step) | final |
-| 15 | `make memcheck-supervisor` alone | see file (when complete) | final |
+| 15 | `make memcheck-supervisor` alone | **EXIT=2**. 0 Valgrind errors in every child log. 2 functional checks failed (`test_supervisor.c:1017/1022`, `e_replacement_startup_failures` `light_starting`): under Valgrind the fake child missed the unscaled 500 ms grace, so the supervisor killed it as NO_HEARTBEAT instead of NOT_READY. Timing artifact; recovery code unchanged in Stage 2C | final (`dbec8f5`) |
+| 16 | `test-evaltools` with the new `AsyncOrdering` tests, BEFORE the mech_e fix | 2 failures (fail-first): valid-before-ready rejected; a never-READY replacement counted as RECOVERED | hotfix |
+| 17 | `test-evaltools` after the fix | EXIT=0 (71 tests) | hotfix |
+| 18 | `make test-soaktools` after the fix | EXIT=0 (102 tests) | hotfix |
 
 Launcher-lock flake: `test_second_launch_refused_while_first_runs` failed once in four runs with
 `FileNotFoundError: /proc/PID/fd/3`. The test lists `/proc/PID/fd` and then calls readlink on each entry, and an fd closed in
