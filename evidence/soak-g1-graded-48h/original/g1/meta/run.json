@@ -1,0 +1,97 @@
+{
+ "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+ "build_problems": [],
+ "buildinfo": {
+  "binary": "/home/openchair/oc-rel/build/release/plain/openchair",
+  "binary_bytes": "845496",
+  "binary_sha256": "542f02cc350b96f3dedb9d8d5216714a548c24ee97b77526d7388cbf06a7b25f",
+  "built_utc": "2026-12-08T00:20:46Z",
+  "cflags": "-std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g",
+  "commit": "dbec8f546b90c47b5dce30cc88bc59e1a8d39d79",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "describe": "dbec8f5",
+  "dirty": "0",
+  "format": "openchair-buildinfo-1",
+  "kernel": "6.18.50+rpt-rpi-v8",
+  "machine": "aarch64"
+ },
+ "collector_same_filesystem": true,
+ "disk": {
+  "free_at_start": 25566248960,
+  "needed_at_start": 1887436800
+ },
+ "env_source": "/home/openchair/ocg/graded.env",
+ "env_source_sha256": "7e172d4bba8af08d6a6cd8dc824696b38313b56b34005514ce82ab0dfebc99fa",
+ "exe": "/home/openchair/oc-rel/build/release/plain/openchair",
+ "exe_sha256": "542f02cc350b96f3dedb9d8d5216714a548c24ee97b77526d7388cbf06a7b25f",
+ "expected_bytes_per_hour": 8388608.0,
+ "expected_rate_basis": "upper-bound",
+ "expected_rate_measured": false,
+ "format": "ocsoak-run-1",
+ "graded": true,
+ "hb_log_ms": 60000,
+ "headless_approved": false,
+ "host": {
+  "kernel": "6.18.50+rpt-rpi-v8",
+  "machine": "aarch64",
+  "model": "Raspberry Pi 3 Model B Plus Rev 1.4",
+  "net": [
+   "eth0",
+   "lo",
+   "wlan0"
+  ],
+  "net_up": [
+   "wlan0"
+  ],
+  "node": "openchair-pi",
+  "os_release": "Debian GNU/Linux 13 (trixie)",
+  "pidfd": true,
+  "python": "3.13.5"
+ },
+ "input": "live",
+ "launcher": "/home/openchair/oc-rel/deploy/openchair-run.sh",
+ "launcher_sha256": "d9282db7eaabc5b05331538e868889d626505848cc280f7ef689433f7d30ce50",
+ "lock": "/home/openchair/ocg/openchair.lock",
+ "max_postpone_s": 7200.0,
+ "min_duration_s": 172800.0,
+ "mode": "graded",
+ "monitor_interval_s": 10.0,
+ "origin": "LIVE",
+ "planned_duration_s": 174600.0,
+ "reserve_bytes": 1073741824,
+ "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+ "schedule": [
+  [
+   "f1",
+   "light",
+   "crash",
+   28800.0
+  ],
+  [
+   "f2",
+   "distance",
+   "crash",
+   72000.0
+  ],
+  [
+   "f3",
+   "light",
+   "hang",
+   115200.0
+  ],
+  [
+   "f4",
+   "hub",
+   "crash",
+   144000.0
+  ]
+ ],
+ "settle_s": 120.0,
+ "start_mono_ns": 2950963140426,
+ "start_wall": 1796692360.438185,
+ "store_dir": "/home/openchair/ocg/store",
+ "ui": "pitft",
+ "ui_fb": "/dev/fb1",
+ "ui_gpio": "/dev/gpiochip0:UP=17,DOWN=22,ENTER=23,BACK=27:active-low:pull-up",
+ "workload": "fixed-target"
+}

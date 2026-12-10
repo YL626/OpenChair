@@ -1,234 +1,248 @@
-# OpenChair Evaluation Report (M5, DRAFT)
+# OpenChair Evaluation Report (M5)
 
-**Status: draft written during the graded 48-hour soak (2026-12-09).** Sections 1–5 and 7 use evidence that already exists. Section 6 and every `⟨PENDING: …⟩` field wait for the finished soak and the remaining Pi experiments listed in section 8. Nothing in this draft claims the soak passed.
+**Status (2026-12-09).** Final report. The graded 48-hour LIVE soak is complete and verified (§2). The rows marked **MISSING** in §8 are required measurements that do not exist. They are not passes.
 
-**Evidence labels.** Every result carries exactly one label:
+**Evidence labels.** Each result carries one label.
 
 | Label | Meaning |
 |---|---|
-| **LIVE** | Real ALS-PT19/ADS1115 and VL6180X on the Raspberry Pi; raw files are in the repository |
-| **LIVE-REPORTED** | Run on the Pi by a partner and reported in a session transcript or in IMPLEMENTATION_NOTES; the raw files are still on the Pi and must be imported (section 8, step 2) before this label can become LIVE |
-| **PI-SIM** | The real binary on the Pi with SIMULATED reader input (pending) |
+| **LIVE** | Real ALS-PT19/ADS1115 and VL6180X on the Raspberry Pi, with raw files in this repository |
+| **LIVE-REPORTED** | Run on the Pi and reported in a transcript or in IMPLEMENTATION_NOTES; the raw files are still on the Pi |
 | **SIMULATED** | Host (x86_64 WSL2) processes with simulated readers |
-| **SYNTHETIC** | Generated signals fed directly to the analysis code; no process or sensor involved |
+| **SYNTHETIC** | Generated signals fed directly to the analysis code |
 
-Host results never count as Pi or hardware evidence. "Notes §N" refers to `docs/IMPLEMENTATION_NOTES.md`.
+Host results never count as Pi evidence. "Notes §N" means `docs/IMPLEMENTATION_NOTES.md`. "Soak" means the graded run in `evidence/soak-g1-graded-48h/` (abbreviated `g1/` below).
 
-## 1. Experimental setup
+## 1. Setup
 
-| Item | Value | Source |
+| Item | Value |
+|---|---|
+| Device | Raspberry Pi 3 Model B Plus Rev 1.4, Debian 13 (trixie), Linux 6.18.50+rpt-rpi-v8, aarch64, GCC 14.2.0 (`g1/meta/run.json`) |
+| Sensors | ALS-PT19 → ADS1115 A0 (I2C `0x48`), period 20 ms (50 samples/s). VL6180X (I2C `0x29`), period 150 ms (6.67 samples/s). Both on `/dev/i2c-1` |
+| UI | PiTFT 2.2" `/dev/fb1` (`ili9341drmfb`, 320×240), buttons on `gpiochip0` lines 17/22/23/27 |
+| Graded application | `dbec8f546b90c47b5dce30cc88bc59e1a8d39d79` (PR #61). Built with `make release`: `-std=c23 -Wall -Wextra -Werror -pedantic -O0 -g`, `dirty=0`, binary SHA-256 `542f02cc…a7b25f`. The binary was unchanged at the end of the soak |
+| Verdict tooling | `cf7fa301f6d99c08e9f29b04ea6979391a98411b` (PR #63, evaluator hotfix, tools only; §6.6) |
+| Soak workload | `fixed-target`: a static target in front of the VL6180X, steady room light, no LED, no added CPU load. Heartbeat summaries and child statistics every 60 s. External `/proc` monitor every 10 s |
+
+## 2. 48-hour unattended soak (course §3.4): LIVE
+
+**Method.** `tools/soak/ocsoak.py` launched the frozen release on the Pi, sampled `/proc` for every process every 10 s, delivered four scheduled faults through a pidfd, and stopped the run with SIGTERM after 48.5 h. Integrity: `sha256sum -c SHA256SUMS` returns 10/10 OK, and the transfer archive hash matches. `soak_verdict.py` at `cf7fa30`, rerun on a copy with `derived/` removed, reproduced `VERDICT`, `summary.json` and `summary.txt` **byte-for-byte** (`analysis/soakcheck-rerun.txt`).
+
+**Verdict: PASS.** The evaluator keeps course requirements and our own acceptance criteria apart.
+
+| Course requirement (§3.4, §12) | Result | Measured evidence |
 |---|---|---|
-| Computer | Raspberry Pi 3 Model B+ | `evidence/m3/pi-2026-12-03/README.md` |
-| OS | Debian 13.7 (Trixie), Linux 6.18.50+rpt-rpi-v8, aarch64, GCC 14.2.0, glibc 2.41 | Notes §38.12 (LIVE-REPORTED); kernel/arch also in `evidence/m3/.../meta.txt` |
-| Optical sensor | ALS-PT19 → ADS1115 A0, I2C `0x48`, `/dev/i2c-1`; ±4.096 V, 128 SPS (unverified starting defaults); light reader period 20 ms (50 samples/s) | `docs/light_probe.md`, `src/oc_role.c` |
-| Positioning sensor | VL6180X, I2C `0x29`, same bus; LIVE period 150 ms (about 6.7 samples/s); one range takes p50 15.7 ms, p99 15.8 ms | `evidence/m3/pi-2026-12-03` step 3r |
-| Display and input | PiTFT 2.2" (#2315) as `/dev/fb1` (`ili9341drmfb`, 320×240, RGB565, stride 640) via `dtoverlay=pitft22,rotate=90,drm`; buttons on `gpiochip0` lines 17/22/23/27 = UP/DOWN/ENTER/BACK, active-low with pull-up | Notes §39.2 (LIVE-REPORTED) |
-| Graded application build | Merge `dbec8f546b90c47b5dce30cc88bc59e1a8d39d79` (PR #61), `make release`, `-std=c23 -Wall -Wextra -Werror -pedantic -O0 -g` (the tested plain flags), `BUILDINFO dirty=0` | Notes §39.7 (LIVE-REPORTED) |
-| Evaluator revision | `cf7fa301f6d99c08e9f29b04ea6979391a98411b` (PR #63, `tools/eval/mech_e.py` only; the release binary and the soak runner are unchanged) | Notes §39.7 |
-| Soak configuration | `OC_INPUT=live`, `OC_UI=pitft`, `OC_HB_LOG_MS=60000`, `OC_CHILD_STAT_MS=60000`, workload `fixed-target` (a static target in front of the VL6180X, steady room light, no LED), `--expected-bytes-per-hour 8388608 --expected-rate-basis upper-bound` | Stage 2C session transcript `e948409e` |
-| Host (SIMULATED/SYNTHETIC rows) | WSL2 Ubuntu x86_64, GCC 15.2.0, `-O0 -g` | README |
+| ≥ 48 continuous hours | PASS | `STARTUP_COMPLETE` 2026-12-07 18:12:40.972 MST to `SUPERVISOR_STOPPING` 2026-12-09 18:42:41.141 MST = **174,600.2 s (48 h 30 min)**. One boot ID, one log session, 0 log-sequence gaps over 8,902 lines |
+| Timestamped startup | PASS | `fallback.log` seq 1 `SUPERVISOR_START` and seq 32 `STARTUP_COMPLETE … sensors_valid=1` (wall and monotonic time) |
+| Hourly heartbeat with liveness, RSS and cumulative counts | PASS | `HB_SUMMARY`: hub 2,908, light 2,909, distance 2,908 (every 60 s). Max gap: 60.1 s light, 120.0 s hub and distance (§2.3). Each summary carries state, `rss_kib` and the cumulative counters |
+| Injected fault: detection, degradation, recovery in the log | PASS | 4 of 4 faults RECOVERED (§5) |
+| Orderly end | PASS | `SUPERVISOR_STOP exit=0 shutdown=clean exited=3 killed=0 failed=0`, `LOG_CLOSE lost_lines=0`, runner `SUPERVISOR_EXIT returncode=0` |
 
-## 2. Mechanism E: multiprocess isolation and supervision
+| Project acceptance (ours; beyond the course) | Result |
+|---|---|
+| Graded configuration: LIVE input, physical PiTFT, binary unchanged, not headless | PASS |
+| Physical UI restarted with the hub | PASS: 2 `UI_START mode=pitft` for 2 hub instances, `activate_rc=0 unblank_rc=0`, 0 `UI_FAIL`. Software evidence only; no photo was taken after the restart |
+| Storage finalization | PASS: `STORE_CLOSE rc=0 inst=7` matches `STORAGE_FINAL status=closed final_heartbeat=1`. **The store held 0 records throughout** (§6.2) |
+| Every planned fault delivered and recovered (valid measurement + full service) | PASS (4/4) |
+| No unexplained restarts; restart budget never exhausted | PASS: 4 restarts = 4 injections |
+| Monitor coverage, runner continuity, disk guard | PASS: 17,354 samples, max gap 10.2 s. 0 runner errors, 0 operator actions |
+| Heartbeat regularity (performance, not a gate) | **WARN**: two summary gaps of 120 s (§2.3) |
 
-**Method.** Four processes from one executable: a supervisor, a light reader, a distance reader, and the hub. Readers send 28-byte `oc_sample` datagrams to the hub over `AF_UNIX SOCK_SEQPACKET`. Each child has a control socket on fd 3 to the supervisor, with 1 Hz heartbeats.
+### 2.1 Resource footprint (whole soak, per process instance, `/proc` every 10 s)
 
-- **Detection.** A crash is detected through `waitpid` and control-socket EOF. A hang is detected after 3 missed heartbeats.
-- **Recovery.** Backoff from 1 s to 30 s; a child stays down after 5 failures in 10 minutes.
-- **Faults.** Injected through a pidfd (`tools/eval/ocinject.py`): `SIGKILL` for crashes, `SIGSTOP` for hangs.
-- **Timing.** Every stage is measured on `CLOCK_MONOTONIC` from the injection: detect → spawn → ready → first sample → valid measurement (`SENSOR_VALID`) → full service (`SYSTEM_STATE service=ok`).
-- **Policy backoff.** It is included in every recovery time and never subtracted.
-- **Latency.** Sample-to-hub latency is `hub_rx_ns − t_mono_ns`, collected in the hub's bounded histogram (`oc_lathist`, nearest-rank percentiles that are never below the exact value). It excludes the sensor's own conversion time.
+CPU % is the change in `utime+stime` per 10 s interval, as a share of one core. The 10-min range is the spread of 10-minute means. Plots: `analysis/cpu.svg` and `analysis/rss.svg`, with one series per instance and the faults marked.
 
-### 2.1 Comparison experiment: processes vs. threads (SIMULATED, host)
+| Process (instance, pid) | Lifetime | CPU mean | CPU 10-min range | CPU 10 s max | RSS KiB min/max | RSS growth | fds | threads |
+|---|---|---|---|---|---|---|---|---|
+| supervisor (938) | 0–48.5 h | 0.048 % | 0.043–0.053 | 0.30 | 1788 / 1788 | 0 | 10 | 1 |
+| hub (3, 941) | 0–40.0 h | 0.922 % | 0.910–0.936 | 1.10 | 1836 / 1836 | 0 | 16 | 1 |
+| hub (7, 3410) | 40.0–48.5 h | 0.922 % | 0.916–0.929 | 1.09 | 1836 / 1836 | 0 | 16 | 1 |
+| light (1, 946) | 0–8.0 h | 1.163 % | 1.154–1.167 | 1.29 | 1728 / 1728 | 0 | 8 | 1 |
+| light (4, 1475) | 8.0–32.0 h | 1.153 % | 1.138–1.168 | 1.29 | 1716 / 1716 | 0 | 8 | 1 |
+| light (6, 2872) | 32.0–48.5 h | 1.173 % | 1.165–1.177 | 1.29 | 1724 / 1724 | 0 | 8 | 1 |
+| distance (2, 947) | 0–20.0 h | 0.390 % | 0.383–0.401 | 0.50 | 1716 / 1716 | 0 | 8 | 1 |
+| distance (5, 2257) | 20.0–48.5 h | 0.398 % | 0.393–0.403 | 0.60 | 1728 / 1728 | 0 | 8 | 1 |
 
-The threaded baseline (`bench/baseline/oc_baseline`, experiment only) is a single process that reuses the same reader backend, the same `oc_recovery` policy and the same report formats. Trials alternate MP and BL with a seeded fault phase, 5 isolated trials per kind plus one repeated run per kind (`tools/eval/BASELINE.md`, `YL626/evidence/s10-5-baseline/`).
+- **Steady state.** The four live processes together use about **2.5 % of one core**. No instance's RSS or descriptor count changed across 48.5 h (min = max), and each replacement started with the same fd count as the process it replaced.
+- **Against DESIGN §6.** Every value is within target: readers ≤ 3 % and hub ≤ 10 % CPU; readers ≤ 8 MiB and hub ≤ 32 MiB RSS; growth ≤ 1 MiB/24 h.
+- **Limits.** These figures are idle CPU only. The 10 s sampling cannot resolve short spikes, and RSS counts shared pages in every process.
 
-| Measure | Multiprocess (MP) | Threaded (BL) |
+### 2.2 Disk growth and logs
+
+The run directory grew from 14,388 to **24,613,864 bytes**: **507,205 bytes/h** (about 0.48 MiB/h, 11.6 MiB/day). The planning bound was 8 MiB/h. Free space at the end was 25.54 GB, and the disk guard never triggered. `fallback.log` reached 2.46 MB with 0 rotations, 0 suppressed lines and 0 lost lines.
+
+### 2.3 Anomalies, all explained from the raw files
+
+- **Two 120 s `HB_SUMMARY` gaps (the WARN).** Distance f2 was killed at mono 74951.93 s, 0.16 s before the 60 s summary tick (≈74952.09). Its replacement spawned at 74952.98. The hub f4 kill (146952.55) and its replacement (146953.58) straddle the tick at ≈146953.16 in the same way. `hb_summary()` skips a child that is not running (`src/oc_role_supervisor.c:1721–1735`), so one summary line was not written. The 1 Hz control heartbeats continued (`hb_gaps=0`). Both gaps are well inside the hourly requirement.
+- **`stale_events=3`.** These are `STALE_INSTANCE_EVENT SOURCE_DOWN` messages from the hub about the instance that had just been killed (f1, f2, f3). They were ignored by design.
+- **19 light-reader period overruns** (instance 4: 8, instance 6: 11; 0 for distance) out of 8.72 M light samples. These are scheduling overruns, not losses. The latency maxima in §3 are of the same order.
+- **`degraded=1` in `SUPERVISOR_STOP`.** This records that degradation happened at some point in the run. Every component's final policy state was READY.
+
+## 3. Latency (sample-to-hub, `hub_rx − reader t_mono`)
+
+Each value is the upper bound of an `oc_lathist` bucket, so it is never below the exact value. The figures cover all 5,819 one-minute intervals of the soak (`analysis/mech_e.txt`), with 0 incomplete intervals and 0 negative samples.
+
+| Condition | Source | n | p50 | p95 | p99 | max | Label |
+|---|---|---|---|---|---|---|---|
+| Idle CPU, 48.5 h | light | 8,726,682 | 71 µs | 79 µs | 119 µs | 35.2 ms | LIVE |
+| Idle CPU, 48.5 h | distance | 1,163,585 | 71 µs | 87 µs | 127 µs | 2.7 ms | LIVE |
+| Idle, 1 h rehearsal | both | — | — | — | 71 µs | — | SIMULATED (Notes §31) |
+| **Loaded CPU** | both | — | — | — | — | — | **MISSING on the Pi** (§8) |
+
+The idle LIVE p99 meets the DESIGN target of ≤ 5 ms with a wide margin. The single 35 ms light maximum is not attributed to a cause; the logs do not identify one. Latency excludes the sensors' own conversion time. **The course requires idle and loaded distributions. The loaded half does not exist on the Pi.**
+
+## 4. Domain metric: sustained LIVE sample rate with drop accounting
+
+**Why this metric.** A capture window is accepted only when every sample in it reached the hub, because the hub rejects any window that spans a `seq` gap. Diagnostic accuracy on a real controller cannot be measured, because no controller timing profile is verified (§7).
+
+**Method.** For each reader instance, `mech_e.py` compares the reader's own counters (last `STAT`/`SUMMARY`) with the hub's `SRC` lines, which give delivered samples and sequence gaps.
+
+| Source | Delivered to the hub | Achieved rate | Hub `seq` lost | Invalid (non-OK / hw_fault / st_other) | Dropped: disconnected / send fail / backpressure | Overruns |
+|---|---|---|---|---|---|---|
+| light (inst 1, 4, 6) | 8,726,563 | 49.98 /s (nominal 50) | **0** | 0 / 0 / 0 | 76 / 1 / 0 | 19 |
+| distance (inst 2, 5) | 1,163,585 | 6.664 /s (nominal 6.667) | **0** | 0 / 0 / 0 | 11 / 0 / 0 | 0 |
+
+- **Losses.** The 88 dropped samples all occurred during the f4 hub outage. Readers count samples they could not send while no hub was listening (`unsent_disc`). 76 light samples are about 1.5 s at 50/s, which matches the measured hub outage (detect to `PIPELINE_UP` ≈ 1.54 s). This match is an inference from timing. The two reader crashes also lose the samples the dead process had not yet taken.
+- **Gap-free delivery.** No `SRC` line in the run reports a sequence gap, duplicate, regression or backwards timestamp.
+- **Accounting resolution.** Reader counters are reported every 60 s. For a killed instance, its last `STAT` is up to 60 s older than the hub's count, so per-instance "unaccounted" values run from −2,844 to +2,986 and total −2,101 (the hub counted more than the readers had reported). Exact zero loss across abrupt kills is therefore **not** claimed. What is claimed is zero sequence gaps at the hub, plus the explicitly counted losses above.
+- **Against DESIGN §6** (0 unexplained in 1 h idle): met. The loaded target (≤ 0.1 % loss, all accounted) is MISSING.
+
+**Secondary, SYNTHETIC (unchanged; `bench/accuracy/ACCURACY.md`).** The production `oc_dsess` pipeline was fed generated count-coded LED and distance streams. Seeds 370–371: 274/274 correct, 0 incorrect acceptances, 0 unsafe outputs. Review battery (seeds 100–159): 8,218/8,220 correct, 2 false rejections at band edges, **0 unsafe outputs in 10,320**. This is not real-world or controller accuracy. The DESIGN target (≥ 200 physical captures under ≥ 3 conditions) was not evaluated.
+
+## 5. Fault injection
+
+### 5.1 The four soak faults (LIVE, pidfd-targeted at the current instance)
+
+Every time is in ms from the moment of injection, on `CLOCK_MONOTONIC`, and includes the policy backoff of 1,000 ms.
+
+- **Detect:** crash: `CHILD_EXIT`/`CONTROL_EOF`; hang: `RECOVERY_STATE reason=HANG`.
+- **Replace:** `SPAWN` of the new instance.
+- **Ready:** `CHILD_READY`.
+- **Valid:** the hub's `SENSOR_VALID` for the replacement (for f4, the slower of the two readers).
+- **Service:** the first `SYSTEM_STATE service=ok`.
+
+| Fault (planned h) | Injection | Detect | Replace | Ready | Valid | Service | Degraded visible | Other effects |
+|---|---|---|---|---|---|---|---|---|
+| f1 light crash (8) | SIGKILL pid 946 | 1.0 | 1,038 | 1,068 | 1,101 | 3,054 | yes | distance and hub uninterrupted |
+| f2 distance crash (20) | SIGKILL pid 947 | 0.9 | 1,050 | 1,081 | 1,251 | 3,067 | yes | light and hub uninterrupted |
+| f3 light hang (32) | SIGSTOP pid 1475 | 2,410 | 4,006 | 4,427 | 4,311 | 5,811 | yes | killed by policy (`CHILD_KILLED reason=HANG`) |
+| f4 hub crash (40) | SIGKILL pid 941 | 1.6 | 1,036 | 1,286 | 1,669 | 2,460 | yes | readers kept their pid/instance and were reauthorized; `STORE_RECOVER`; PiTFT `UI_START` again |
+
+- **Against DESIGN §6.** Crash detection p99 ≤ 100 ms: met (max 1.6 ms). First valid sample p95 ≤ 5 s: met (max 1.67 s for crashes, 4.31 s for the hang). Hang detected within 3.5 s: met (2.41 s).
+- **Trial count.** There is **one trial per kind**; the DESIGN calls for ≥ 30. So these are point measurements, not distributions.
+- **Ordering.** In f3, `SENSOR_VALID` was logged before `CHILD_READY`. That is the asynchronous ordering described in §6.6.
+
+**Log excerpt, f1** (`g1/app-log/fallback.log`, seq 1475–1499, abbreviated):
+
+```
+mono=31753.947 ev=CONTROL_EOF   comp=light inst=1 pid=946 rc=2
+mono=31753.957 ev=CHILD_EXIT    comp=light inst=1 pid=946 status=signal:9 ready=1
+mono=31753.964 ev=DEGRADED      comp=light inst=1 reason=child_exit restart=policy
+mono=31753.978 ev=SYSTEM_STATE  light=BACKOFF valid_l=0 valid_d=1 service=partial
+mono=31754.965 ev=RESTART_AUTHORIZE comp=light inst=4 old_instance=1
+mono=31754.984 ev=SPAWN         comp=light inst=4 pid=1475
+mono=31755.047 ev=SENSOR_VALID  comp=light inst=4 sensor recovery: OK sample accepted by the hub
+mono=31757.000 ev=SYSTEM_STATE  hub=READY light=READY distance=READY valid_l=1 valid_d=1 service=ok
+```
+
+The injection itself is at `injections.jsonl` `mono_ns=31753946256125`.
+
+### 5.2 Coverage of the DESIGN failure table
+
+| Failure mode | Injection | Result | Label |
+|---|---|---|---|
+| Reader crash | SIGKILL | Detected, degraded, recovered (f1, f2; 1 h rehearsal; smoke `s1`) | LIVE (soak) + SIMULATED |
+| Reader hang | SIGSTOP | Detected in 2.41 s, killed, recovered (f3) | LIVE + SIMULATED |
+| Hub crash, including UI and store | SIGKILL | Recovered in 2.46 s; store reopened; UI restarted (f4) | LIVE + SIMULATED |
+| Hub hang; supervisor death | SIGSTOP; kill the supervisor | Killed and restarted; children exit on control EOF | SIMULATED (`make test-supervisor`) |
+| ADS1115 / VL6180X failure | Fake I2C bus: NACK, timeout, `EIO`, silent reset | non-OK samples, `SENSOR_FAIL`, `service=partial`, manual entry stays available | SIMULATED; **no physical disconnect on the Pi** |
+| IPC malformed / protocol | Invalid datagrams and control messages | Dropped and counted; `PROTOCOL_VIOLATION` | SIMULATED |
+| Unrecognized flash pattern; invalid positioning | Generated patterns, movement | UNKNOWN/RETRY/MANUAL; capture rejected with `POSITION` | SYNTHETIC / SIMULATED |
+| Storage write failure; corruption | `EIO`/`ENOSPC`/`EFBIG`; truncation and bit flips | `STORE_FAIL`, sensing continues; torn tail truncated, damaged segment reported | SIMULATED / SYNTHETIC |
+| Display failure | Nonexistent framebuffer | `UI_FAIL`, headless operation continues | SIMULATED |
+| Shared I2C bus hang; power loss | none | **not tested** | — |
+
+13 of 16 rows have been exercised, mostly on the host. On the Pi, only the crash, hang and hub rows have run. The ≥ 3 repeats per row the DESIGN calls for are met only by the host suites.
+
+## 6. Mechanism comparisons
+
+### 6.1 Mechanism E: processes vs. one threaded process (SIMULATED, host; `tools/eval/BASELINE.md`)
+
+**Method.** Same reader backend, same recovery policy, same report formats. Trials alternated between the two designs with a seeded fault phase: 5 isolated trials per kind, plus one repeated run.
+
+| Measure | Multiprocess | Threaded baseline |
 |---|---|---|
-| Process-fatal light fault | light valid again after 1.03 s; distance and hub never interrupted | everything died; after an external restart light was valid in 1.02 s, distance had a 1.05 s outage, hub state and session were lost |
-| Hang (cooperative stall) | detected in 2.1–2.9 s | detected in 2.2–3.0 s (same heartbeat rule); one thread abandoned per hang |
-| Repeated crashes (backoff 1, 2, 4 s) | distance unaffected | distance interrupted every time (2.05 s, 4.05 s outages) |
+| Process-fatal light fault | light valid again in 1.03 s; distance and hub never interrupted | everything died; after an external restart, light valid in 1.02 s, distance had a 1.05 s outage, hub state lost |
+| Cooperative hang | detected in 2.1–2.9 s | detected in 2.2–3.0 s; one thread abandoned per hang |
+| Repeated crashes (backoff 1, 2, 4 s) | distance unaffected | distance interrupted every time |
 | Sample-to-hub p99 / max | 59–63 µs / 0.4 ms | 43–47 µs / about 2 ms |
-| CPU, steady state, all processes | 0.41 % ± 0.074 | 0.33 % ± 0.019 |
-| Summed RSS / private memory | 9.3 MiB / 488 KiB | 2.4 MiB / 528 KiB |
-| Descriptors | 32 | 3 |
+| CPU, all processes | 0.41 % ± 0.074 | 0.33 % ± 0.019, **difference not resolved** (the earlier "22 %" claim is withdrawn, Notes §34) |
+| Private memory / descriptors | 488 KiB / 32 | 528 KiB / 3 |
 
-**Conclusion (host only).** Process isolation contains process-fatal faults: the other sensor and the hub keep running, and no external restarter is needed. Hang detection is equivalent when the threaded design has a watchdog. Isolation costs more descriptors and a higher (still sub-0.1 ms) p99 latency. **The CPU difference is not resolved** at 100 Hz tick resolution; an earlier "about 22 % more CPU" claim was withdrawn after review (Notes §34). Summed RSS counts shared pages once per process, so private memory is the fair comparison.
+**Conclusion.** Process isolation contains process-fatal faults without an external restarter. The soak confirms this on LIVE hardware: during f1–f3 the other reader's samples kept arriving with zero sequence gaps, and during f4 both readers survived the hub's death. Isolation costs descriptors and some latency headroom. **The comparison itself exists only on the host, at idle, with 5 trials. The Pi idle/loaded comparison is MISSING.**
 
-**Limitations.** Host x86_64, idle CPU only, few trials, a cooperative stall instead of a real uninterruptible I2C hang, a Python restarter for the baseline, and no hub-fault comparison. **Pending:** the same comparison on the Pi, idle and loaded (section 8, step 4): `⟨PENDING: PI-SIM baseline-compare idle and loaded tables⟩`.
+### 6.2 Mechanism D: `oc_store` batching, fsync and crash consistency (owner Kacper)
 
-### 2.2 Recovery and latency results so far
+**Design.** Append-only CRC-32-framed segments. Results, faults and heartbeats are force-synced. Other records sync in batches of 32 records or every 500 ms. A failed sync puts the store in FAILED for good. Recovery truncates only a torn tail.
 
-| Run | Label | Result |
-|---|---|---|
-| 1 h rehearsal, host (Notes §31) | SIMULATED | Reader crash: detected in 0.2–0.3 ms, valid in 1.03–1.06 s. Light hang: detected in 2.6 s, valid in 3.6 s. Hub crash: detected in 1.1 ms, valid in 1.5 s, with store recovery. p99 latency 71 µs. RSS 2.3–2.5 MiB per process. Mean CPU ≤ 0.18 % per process. Supervisor fds constant at 10 |
-| Release smoke on the Pi, `dbec8f5` (Notes §39.7) | LIVE-REPORTED | Hub `SIGKILL`: service and both valid readings back in about 3.904 s; the replacement hub restarted the PiTFT UI with no `UI_FAIL`; clean exit 0 |
-| 12-min LIVE runner smoke `s1` (Notes §39.7; timings from transcript `e948409e`) | LIVE-REPORTED | f2 distance crash, f3 light hang and f4 hub crash RECOVERED. f1 light crash: detected in 0.93 ms, valid in 1182.5 ms, service in 2130.1 ms, but rated INCONSISTENT by the evaluator (section 5.1) |
-| M3 unsupervised kill on the Pi (`evidence/m3/.../06b`) | LIVE | `kill -9` of the distance reader: the light reader stored all 1500 samples; the capture correctly FAILED with `SOURCE_LOST,SOURCE_STALLED` |
-| Graded soak, 4 isolated faults | LIVE | `⟨PENDING: per-fault detect / valid / service times⟩` |
-| Pi latency, idle and loaded | PI-SIM | `⟨PENDING: p50/p95/p99/max per source, idle vs. 4 busy loops⟩` |
-| Soak latency, LIVE idle | LIVE | `⟨PENDING: p50/p95/p99/max per source over 48 h⟩` |
+**Existing results.** Host, SYNTHETIC records (`docs/oc_store_tests.md`):
+- **Truncation and bit flips.** Truncation at every byte offset of the last two records and the header, and a single bit flip at every byte of a record: every corrupt record was rejected.
+- **Injected I/O failures.** `EIO`/`ENOSPC`/short write/directory-fsync failures, plus real `EFBIG`/`EACCES`: the store went to FAILED and never gave a durable acknowledgement afterwards.
+- **SIGKILL mid-write.** 38 kills per run, 20/20 runs: every acknowledged record was present and byte-exact.
+- **Forced-sync append latency.** Median 1.057 ms on ext4 vs. 2 µs on tmpfs (SIMULATED).
+- **Pi.** After a hub SIGKILL on the Pi, recovery kept 883 records with 0 torn (LIVE, `evidence/m3/…/06b0`).
 
-DESIGN §6 targets, kept as written: p99 ≤ 5 ms idle and ≤ 20 ms loaded; crash detection p99 ≤ 100 ms; first valid sample p95 ≤ 5 s; hang detected within 3.5 s; 30 or more trials per kind; descriptor set {0,1,2,3} after exec and no growth over 100 restarts. **None is met yet on the Pi**: trial counts are below 30, and no Pi distribution exists. The 100-restart descriptor campaign was not run. The host suites check the post-exec descriptor set (`make test-spawn`, `test-supervisor`).
+**What the soak adds.** Only clean open, recover and close on the Pi, through a hub crash: `STORE_RECOVER torn_bytes=0` and `STORE_CLOSE rc=0`. The store held **0 records** because the fixed-target workload stores nothing. SIGKILL tests do not exercise fsync: completed writes survive in the page cache.
 
-## 3. Mechanism D: custom storage (`oc_store`, owner Kacper)
+**MISSING (required by course §3.2 D).**
+- (a) Per-record vs. batched vs. no-fsync append latency, throughput and syncs per record on the Pi's SD card.
+- (b) Recovery after real mid-write power cuts (≥ 3, each reported).
 
-**Design** (DESIGN.md §4, `docs/oc_store.md`). Append-only segment files with CRC-32 frames (36 bytes of framing plus the payload), contiguous record seqs and sealed-segment footers. Results, faults and heartbeats force a sync; other records sync after 32 records or 500 ms. A failed sync puts the store in FAILED and the descriptor is never retried. Recovery truncates only the newest segment's torn tail, keeps a damaged sealed segment and reports it, and never fabricates a record.
+### 6.3 Memory-checker records on the final code (host)
 
-**Existing results** (`docs/oc_store_tests.md`; host only, SYNTHETIC records):
+- **`make memcheck`:** EXIT=0.
+- **ASan `test_supervisor` alone:** EXIT=0 (`YL626/evidence/integration-stage2c/06`, `14`). The full `make asan` hit the 300 s suite timeout while a Valgrind campaign ran concurrently (record 05, EXIT=2). It was not rerun as a whole.
+- **`make memcheck-supervisor`** (record 15):
+  - **Exit status.** The run **exited 2 and is not a pass**.
+  - **Functional failures.** Two checks in `e_replacement_startup_failures` failed (`test_supervisor.c:1017`, `:1022`): `CHILD_KILLED`/`RECOVERY_STATE` with the expected reason was not seen.
+  - **Valgrind errors.** Because the test failed, `make` stopped before its own scan of the per-process Valgrind logs. Those 392 logs survive from the same session (`/tmp/oc-sup-fPrEDh`, 2026-12-07 17:02–17:19) and are archived as record `15b`.
+    - 319 report `ERROR SUMMARY: 0 errors`.
+    - 0 report any errors.
+    - 73 have no summary line. Valgrind writes no summary for a process killed with SIGKILL, which these tests do routinely; this is an inference.
+  - **Explanation (inferred, not measured).** The fake child missed an unscaled 500 ms grace under Valgrind, so it was killed as NO_HEARTBEAT instead of NOT_READY. A rerun with that grace scaled has not been done.
 
-| Test group | Result |
-|---|---|
-| Truncation at every byte offset of the last two records and of the header; one bit flipped at every byte of a record | Every corrupt record rejected; valid prefix kept |
-| Injected `EIO`/`ENOSPC`/short write/`EINTR`/directory-fsync failure (`-Wl,--wrap`), real `EFBIG` and `EACCES` | FAILED state; no durable acknowledgement after a failed sync; descriptor count unchanged |
-| `SIGKILL` at random points (20 force-sync, 10 batched, 8 repeated rounds per run) | Every acknowledged record present and byte-exact; 20/20 repeated runs passed (tmpfs); also passes on btrfs with real `fdatasync` (about 33 s vs. 3 s) |
-| Hub `SIGKILL` mid-capture on the Pi (`evidence/m3/.../06b0`) | LIVE: next open recovered 883 records with `torn=0 damaged=0` |
-| Forced-sync append, `make bench-hist` (`YL626/evidence/s9-2-hub/bench-hist.txt`) | SIMULATED host: median 1.057 ms on ext4 (WSL2) vs. 2 µs on tmpfs; 290,000-record history scan in about 0.6 s |
+### 6.4 Evaluator hotfix and the original rehearsal verdict
 
-**What the kill tests prove and do not prove.** `SIGKILL` ends the process, not the kernel: every completed `write()` still reaches the file through the page cache. These tests would pass with no fsync at all. They show recovery is consistent after process death. They **do not** show power-loss durability, that the SD card honours flush, or that sector writes are not reordered.
-
-**Pending, required (Kacper; section 8, step 5):**
-- (a) **Batching and fsync discipline on the Pi's SD card.** Compare per-record, batched (32 records / 500 ms) and no fsync: append latency distribution, throughput, syncs per record and CPU. `⟨PENDING⟩`
-- (b) **Recovery after a real mid-write power cut.** At least 3 cuts on a disposable or backed-up card, each reported individually: records acknowledged before the cut against records recovered, torn and damaged counts, and any corrupt record accepted. `⟨PENDING⟩`
-
-DESIGN §6 targets, kept as written:
-- `append` p99 ≤ 1 ms; ≥ 10× fewer syncs than per-record; recovery ≤ 5 s.
-- (a)+(b) ≥ 1,000 trials: 0 corrupt records accepted, all durable records recovered, no durable ack after a failed sync.
-- (c) ≥ 3 cuts, each reported individually; supports but never proves crash consistency.
-
-**Achieved so far.** 38 kill trials per run (20 + 10 + 8), repeated over 20 runs on tmpfs; every acknowledged record was recovered. Separately, the truncation and bit-flip sweeps cover every byte offset of the tested records, and the per-offset trial count is not tabulated. All of this is host-only, so (a)+(b) is not yet shown against the 1,000-trial target on the Pi. (c): 0 power cuts.
-
-## 4. Domain metric: sustained LIVE sample delivery with drop accounting
-
-**Why this metric.** It is the metric the product can honestly be measured on today. A diagnosis is only trustworthy if every sample in a capture window reached the hub: the hub rejects any capture that spans a `seq` gap. Real diagnostic accuracy cannot be measured. No controller timing profile is verified, so automatic LIVE diagnosis is disabled (section 7).
-
-**Method.** For each reader instance, compare the reader's own counters (`STAT`/`SUMMARY`: sent, backpressure drops, drops while disconnected) with the hub's `SRC` lines (delivered, sequence gaps). `tools/eval/mech_e.py` does this over the soak's raw stdout. Each loss class is reported separately. The last report interval of a killed process (at most 60 s in the soak) is lost, so `unaccounted` is an estimate at that resolution.
-
-| Run | Label | Result |
-|---|---|---|
-| M3 two-sensor capture, card at 60 mm (`evidence/m3/.../06a2`) | LIVE | light 1500 OK, distance 200 OK, 0 non-OK; 1700 records stored and read back twice |
-| Two preliminary supervised runs (transcript `e948409e`) | LIVE-REPORTED | 6,789 samples, 0 sequence losses |
-| 1 h rehearsal (Notes §31) | SIMULATED | 0.10 % unaccounted (263 samples), attributed to the abrupt kills and the shutdown: zero loss is **not** claimed |
-| Graded soak, 48 h | LIVE | `⟨PENDING: per source: expected at 50/s and 6.7/s, sent, delivered, hub_seq_lost, drop_disconnected, backpressure, unaccounted, overruns; achieved rate per hour⟩` |
-
-DESIGN §6 target, kept as written: 0 unexplained in 1 h idle; ≤ 0.1% loaded, all accounted.
-
-**Why this qualifies.** The course lists "sustained sample rate with drop accounting" as an acceptable domain metric. The DESIGN §6 domain target (≥ 200 captures, ≥ 3 brightness/ambient/distance conditions: ≥ 95% correct, wrong-code ≤ 1%; UNKNOWN on bad input counts as correct rejection) could not be evaluated physically. Section 4.1 reports it on SYNTHETIC input only.
-
-### 4.1 Secondary: decoder accuracy and safety (SYNTHETIC)
-
-The production `oc_dsess` pipeline, fed by `bench/accuracy` with generated count-coded LED and distance streams. The ground truth is fixed by the documented contracts, never by the decoder (`bench/accuracy/ACCURACY.md`).
-
-| Seeds | Scored trials | Correct | Incorrect acceptance | False rejection | Unsafe outputs |
-|---|---|---|---|---|---|
-| 370, 371 | 274 | 274 | 0 / 170 | 0 / 104 | 0 / 344 |
-| 100–159 (review battery) | 8220 | 8218 | 0 / 5100 | 2 / 3120 | 0 / 10320 |
-
-- **Band edges.** The effective acceptance window is narrower than the nominal bands. For on-time, 160–340 ms is accepted against a band of 100–400 ms. The effective minimum flash gap is about 220 ms against 150 ms nominal, which caused the 2 false rejections. No edge trial produced a wrong pattern.
-- **Speed.** An accept takes 18.7–20.3 s (p50). Some rejections take the full 60 s capture.
-- **Scope.** These are constructed software scenarios with a synthetic profile. They are **not** real-world or controller-specific diagnostic accuracy. The DESIGN target (≥ 200 captures under ≥ 3 physical conditions, ≥ 95 % correct) was **not** evaluated physically.
-
-### 4.2 Sensor cooperation evidence
-
-| Behaviour | Label | Evidence |
-|---|---|---|
-| Placement verdicts from real VL6180X data | LIVE | STABLE 192–196/200 at 30/60/100 mm; OUT_OF_RANGE at 150 mm; a moving target gave MOVING 41, STABLE 47, NO_TARGET 8 (`evidence/m3/.../03r`, `04a`); hand-held, not a calibration |
-| No target is healthy hardware, not a fault | LIVE data, host replay | 3,639 samples classified, 0 FAULT, 320 NO_RANGE (`kacperm37/evidence/distance-health-2026-12-06`) |
-| A capture is rejected on movement, a lost distance stream or a seq gap | SIMULATED / SYNTHETIC | `make test-fusion-mp`, `test-fusion`; accuracy harness positioning families |
-| PiTFT Status follows target removal within seconds | LIVE-REPORTED | Notes §39.2, UI checklist 9/9 |
-
-## 5. Fault-injection results
-
-DESIGN §6 target: one run per failure-table row, ≥ 3 repeats, all rows exercised, 100% detected. **Achieved:** 13 of 16 rows have been exercised on SIMULATED or SYNTHETIC input (host suites, which repeat their scenarios). The shared-bus hang, power loss and clock rows are not. On the Pi, only the crash, hang and hub rows have been exercised (1–2 LIVE-REPORTED trials each, all detected), so the ≥ 3 LIVE repeats target is not met. Coverage is required per failure mode. The injection method may differ from a physical unplug, and the method is stated per row. Rows follow DESIGN §3 (as-built tags).
-
-| Failure mode | Injection | Expected | Observed | Evidence | Outstanding |
-|---|---|---|---|---|---|
-| ADS1115 / ALS-PT19 failure | Fake I2C bus: NACK, timeout, `EIO` | non-OK samples, `SENSOR_FAIL`, `service=partial`; manual entry stays available | as expected (SIMULATED) | `make test-live`, `test-supervisor` | Physical disconnect on the Pi; a safe procedure is to be decided (no powered rewiring) |
-| VL6180X failure | Simulated chip: NACK, silent reset, chip fault | setup re-runs; `SENSOR_FAIL`; no validated capture | as expected (SIMULATED) | `make test-distance`, `test-live` | Same as above; the FAULT classifier has never seen real faults |
-| Shared I2C bus hang | none | both readers fail, degraded | **not tested** | — | Documented as untested |
-| Reader crash | `SIGKILL` via pidfd | `CHILD_EXIT`, `DEGRADED`, restart after backoff, `SENSOR_VALID`, `RECOVERED` | host: recovered every time; Pi: f2 recovered, f1 recovered but mis-rated (5.1) | `s10-4-rehearsal`; Notes §39.7 (LIVE-REPORTED) | Soak faults at 8 h and 20 h `⟨PENDING⟩` |
-| Reader hang | `SIGSTOP` | `NO_HEARTBEAT` after about 3 s, kill, restart | host 2.6 s; Pi f3 recovered | as above | Soak fault at 32 h `⟨PENDING⟩` |
-| Hub crash (incl. UI) | `SIGKILL` | readers reconnect, `STORE_RECOVER`, UI restarts | Pi: about 3.9 s, UI restored, no `UI_FAIL` | Notes §39.7 (LIVE-REPORTED) | Soak fault at 40 h `⟨PENDING⟩` |
-| Hub hang | `SIGSTOP` (host) | killed after missed heartbeats, restarted | as expected (SIMULATED) | `make test-supervisor` | Not run on the Pi |
-| Supervisor death | test kills the supervisor | children exit on control EOF and parent-death signal | as expected (SIMULATED) | `make test-supervisor` (S4.6) | By decision nothing restarts it during the soak (Notes §39.4) |
-| IPC malformed / protocol | invalid datagrams and control messages | drop and count; `PROTOCOL_VIOLATION` after repeats | as expected (SIMULATED) | `make test-ipc`, `test-ctl`, `test-supervisor` | — |
-| Flash decode unrecognized | generated patterns | UNKNOWN / RETRY / MANUAL ENTRY, never an invented code | 0 unsafe in 10,320 trials | section 4.1 | No LED or controller input |
-| Positioning invalid | simulated movement, lost distance stream | capture rejected with `POSITION` | as expected (SIMULATED) | `make test-fusion-mp` | — |
-| Storage write failure | real `EFBIG` (`RLIMIT_FSIZE`), injected `EIO`/`ENOSPC` | `STORE_FAIL`; sensing and UI continue; result shown unsaved | as expected (SIMULATED) | `make test-store`, `test-ui-mp`, `test-fusion-mp` | Never `ENOSPC` on the Pi card |
-| Storage corruption | truncation and bit flips | torn tail truncated; damaged segment kept and reported | as expected (SYNTHETIC) | `make test-store` | — |
-| Display / buttons failure | nonexistent fb device | `UI_FAIL`; headless; sensing and storage continue | as expected (SIMULATED) | `YL626/evidence/integration-stage2c/08-*` | Not on the Pi |
-| Power loss | none yet | recovery at next boot | **not tested** | — | Kacper power-cut experiment (section 3) |
-| Clock | none | durations use monotonic time only | design property; no wall-clock trust flag exists | `src/oc_fallback_log.c` | — |
-
-### 5.1 The f1 evaluator defect (12-minute LIVE smoke)
-
-- **What happened.** In smoke run `s1` (the `dbec8f5` release, LIVE), the light-crash fault f1 was rejected as INCONSISTENT with reason `order_valid_before_ready`. The run verdict was REHEARSAL-FAIL.
-- **Cause.** The cause was the evaluator, not the application. `CHILD_READY` (the replacement's first heartbeat) and `SENSOR_VALID` (the hub's report of its first OK sample) travel on independent control channels, so either can be logged first. The ordering rule was an evaluator assumption written in S10.3.
-- **Fix (PR #63, tools only).** The order rule was removed, and a replacement must now always reach `CHILD_READY` to count as recovered (before the fix, a never-ready replacement could pass). There are 4 new fail-first tests; afterwards 71 evaluator and 102 soak-tool tests pass (`YL626/evidence/integration-stage2c/16–18`).
-- **Preserved.** The original REHEARSAL-FAIL verdict is kept on the Pi as `derived.orig-REHEARSAL-FAIL`.
-- **Not yet in the repository.** The raw f1 event lines and the re-evaluated verdict.
-- **Related record.** `make memcheck-supervisor` on `dbec8f5` reported 0 Valgrind errors, but the suite **exited 2** on two timing checks: an unscaled 500 ms grace under Valgrind. It is not counted as a pass.
-
-## 6. 48-hour soak (graded run `/home/openchair/ocg-runs/g1`)
-
-To be filled only from the finished run's raw evidence and the verdict produced by evaluator `cf7fa30`.
-
-| Field | Value |
-|---|---|
-| Start (`STARTUP_COMPLETE`, wall and mono) / end (`SUPERVISOR_STOPPING`) | `⟨PENDING⟩` |
-| Continuous runtime (requirement ≥ 48 h; plan 48 h 30 min) | `⟨PENDING⟩` |
-| Verdict and every check (`derived/VERDICT`, `summary.txt`) | `⟨PENDING⟩` |
-| Build identity: `BUILDINFO` commit, `dirty`, binary SHA-256, unchanged at end | `⟨PENDING⟩` |
-| Run evidence: `SHA256SUMS` verified on the Pi and after the copy; archive SHA-256 | `⟨PENDING⟩` |
-| Heartbeats: `HB_SUMMARY` count per component, maximum gap | `⟨PENDING⟩` |
-| CPU % per process over time (plot), steady-state mean and max | `⟨PENDING⟩` |
-| RSS per process over time (plot), growth per 24 h; supervisor fds | `⟨PENDING⟩` |
-| Event counts and sample accounting (section 4) | `⟨PENDING⟩` |
-| Disk growth: measured bytes/h (`DISK` records) vs. the 8 MiB/h upper bound | `⟨PENDING⟩` |
-| Faults: 8 h light `SIGKILL`, 20 h distance `SIGKILL`, 32 h light `SIGSTOP`, 40 h hub `SIGKILL`; delivered, detect / valid / service ms, `DEGRADED` seen, `STORE_RECOVER` (hub) | `⟨PENDING⟩` |
-| Log excerpts for one fault: detection, degradation, recovery | `⟨PENDING⟩` |
-| Log continuity (contiguous seq, no discontinuity), `UI_START` per hub instance, `UI_FAIL` count | `⟨PENDING⟩` |
-| Orderly end: `SUPERVISOR_STOP exit=0 shutdown=clean`, `STORAGE_FINAL` matching `STORE_CLOSE rc=0 inst=N` | `⟨PENDING⟩` |
-| Unexplained restarts, runner errors, operator actions | `⟨PENDING⟩` |
+- **What happened.** The 12-minute LIVE smoke `s1` (release `dbec8f5`) received **REHEARSAL-FAIL**. Course checks passed, but f1 (light crash) was rated INCONSISTENT with `order_valid_before_ready`. The application had recovered: detect 0.93 ms, valid 1,182.5 ms, service 2,130.1 ms.
+- **Cause.** The fault was in the evaluator. `CHILD_READY` (the replacement's first heartbeat, on the supervisor's control channel) and `SENSOR_VALID` (the hub's report on its own channel) are not ordered relative to each other.
+- **Fix (PR #63, `cf7fa30`).** The ordering rule was removed, and a replacement must now reach `CHILD_READY` to count as recovered, which is stricter than before. Fail-first tests and post-fix runs: records 16–18.
+- **Preserved.** The original verdict stays on the Pi as `derived.orig-REHEARSAL-FAIL`. It is a recorded failure of the rehearsal tooling and is **not** rewritten as a pass.
+- **Graded soak.** The soak was judged only by `cf7fa30`. In the soak, f3 shows the same ordering (valid at 4,311 ms, ready at 4,427 ms).
 
 ## 7. Limitations
 
-- **Automatic diagnosis.** Automatic LIVE diagnosis is **disabled**. The only controller table (Dynamic Controls SHARK) is PROPOSED, with no verified timing profile. Manual lookup shows no meaning for an unapproved table. No wheelchair, LED emulator or real flash pattern has been captured or decoded.
-- **Hardware validation.**
-  - The distance runs were hand-held, with the ruler measured from the breadboard, so they are not a calibration.
-  - Optical gain, rate and shroud geometry are unmeasured.
-  - No sensor has been physically disconnected on the Pi.
-  - The shared-bus hang and power loss are untested.
-  - Several Pi results are LIVE-REPORTED until their raw files are imported.
-- **Experiments.**
-  - The Mechanism E comparison exists only on the host, idle, with 5 trials per kind.
-  - The CPU difference is unresolved.
-  - No loaded measurement exists yet.
-  - Recovery trial counts are far below the DESIGN target of 30.
-  - Latency excludes sensor conversion.
-  - Sample accounting across abrupt kills is inexact.
-- **Design targets not met as designed.**
-  - The LIVE distance rate (about 6.7/s) is below the M2 target of 10–20/s.
-  - The replay input backend was never built.
-  - The storage evidence cap refuses new records at 64 MiB rather than "keep everything".
-- **Deferred or unsuccessful checks.**
-  - `memcheck-supervisor` exited 2 on timing checks (0 memory errors).
-  - The ASan supervisor suite needed a 900 s timeout.
-  - The mutation campaign, an extra F4a Valgrind run, an independent review and the systemd installation were deferred.
-  - The 1 h LIVE rehearsal was replaced by a 12-minute smoke (an approved deviation, Notes §39.4).
+- **Diagnosis.** Automatic LIVE diagnosis is disabled. The SHARK table is PROPOSED with no timing profile. No wheelchair, LED emulator or real flash pattern has been captured, so accuracy is SYNTHETIC only.
+- **Soak scope.** The soak ran one static workload at idle CPU: no LED, no captures, no stored records, no loaded period. It shows that the system survives and recovers. It does not show diagnostic behaviour or storage durability. There was one trial per fault kind. The 8 h soak and the 1 h LIVE rehearsal were not run; the rehearsal removal was approved (Notes §39.4), and **no approval covers the 8 h run**.
+- **Hardware.**
+  - No physical sensor disconnect has been done; a safe procedure is undecided.
+  - Shared-bus hang and power loss are untested.
+  - The distance runs were hand-held, not a calibration.
+  - Optical gain, rate and shroud are not finalized.
+  - The LIVE distance rate (6.67/s) is below the M2 target of 10–20/s.
+- **Measurement.** Latency excludes sensor conversion. The 10 s `/proc` sampling hides spikes. Sample accounting across kills is accurate only to the 60 s reporting interval. The Mechanism E comparison is host-only.
+- **Process.** These checks were deferred, not passed: the mutation campaign, the extra F4a Valgrind run, the independent Stage 2C review and the systemd install. Several Pi results (Stage 2C UI checklist, smoke `s1`, release smoke) are still LIVE-REPORTED.
 - **Power.** Mains supply only; no battery has been chosen or measured.
 
-**Conclusion.** `⟨PENDING: written after the soak verdict and the section 8 experiments; no success claim before then⟩`
+## 8. Course §9 checklist and missing measurements
 
-## 8. Remaining measurements (summary)
+| §9 requirement | Status |
+|---|---|
+| Latency distributions, idle **and loaded** | Idle: LIVE (§3). **Loaded: MISSING** (needs a Pi run with CPU load: `tools/eval/mech_e.py --window`) |
+| CPU and RSS per process, steady state and whole soak, plotted | Done, LIVE (§2.1, plots) |
+| One domain metric | Done: sustained rate with drop accounting, LIVE (§4) |
+| Fault injection per failure-table row with log excerpts | Partial: LIVE crash/hang/hub with excerpts; other rows SIMULATED; 3 rows untested (§5.2) |
+| Mechanism E comparison | Host only (§6.1). **Pi idle/loaded: MISSING** |
+| Mechanism D comparison (batching/fsync, power-cut recovery) | **MISSING on the Pi** (§6.2, owner Kacper) |
+| Honest limitations, closing DESIGN §5 constraints | §7 |
 
-| Step | Owner | Satisfies |
-|---|---|---|
-| 1. Preserve and verdict the soak; extract latency, accounting and resources | Alan | course §3.4; this report §6, §2.2, §4 |
-| 2. Import the LIVE-REPORTED raw evidence (Stage 2C, smoke `s1` with steps A/B, release smoke) | Alan | turns LIVE-REPORTED into LIVE |
-| 3. Pi Mechanism E tools run, idle vs. loaded (PI-SIM) | Alan | latency under load, §2.2 |
-| 4. Pi baseline comparison, idle and loaded (PI-SIM) | Alan | mechanism comparison, §2.1 |
-| 5. Pi storage fsync-policy comparison and power cuts | Kacper | Mechanism D, §3 |
-| 6. RSS/CPU plots from the soak | either | §6 |
-
-**Rubric coverage.** The idle/loaded latency distributions on the Pi (steps 3 and 1), CPU/RSS per process over the soak (steps 1 and 6), the mechanism comparisons on the Pi (steps 4 and 5) and the soak itself all depend on this table. Everything else in this report is filled from existing evidence.
+**Conclusion.** On LIVE hardware, the frozen build ran 48.5 h unattended. CPU was flat at about 2.5 % of one core, with zero RSS or descriptor growth in any process. It detected all four injected faults (crashes in ≤ 1.6 ms, the hang in 2.4 s) and restored full service in 2.5–5.8 s each time, with no sequence gaps at the hub. Mechanism E is demonstrated on LIVE hardware; its comparison experiment is host-only. Mechanism D's required Pi experiments, and every loaded-CPU measurement, are still missing.

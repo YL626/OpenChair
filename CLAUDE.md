@@ -894,10 +894,11 @@ labels every result SYNTHETIC / SIMULATED / LIVE-REPORTED / LIVE.
   deployed release during the soak. After the freeze, change application
   code only for a confirmed defect, with both partners' approval, and never
   describe a later build as the soaked build.
-- The graded 48 h LIVE soak runs on the Pi (/home/openchair/ocg-runs/g1,
-  workload fixed-target, physical PiTFT UI, faults at 8/20/32/40 h). Do not
-  touch the Pi, the target or the run while it is in progress; evaluate it
-  only from a copy, with the `cf7fa30` tools, and keep raw files unedited.
+- The graded 48 h LIVE soak (run g1, 2026-12-07 to 2026-12-09, 48 h 30 min,
+  fixed-target, physical PiTFT UI, faults at 8/20/32/40 h) is COMPLETE:
+  verdict PASS with `cf7fa30`, reproduced byte-for-byte. Raw evidence lives
+  unedited in evidence/soak-g1-graded-48h/original/ and must never be
+  edited; analysis lives in its analysis/ and in EVALUATION.md section 2.
 - As built and verified on the Pi (some still LIVE-REPORTED until the raw
   files are imported): both LIVE sensors, supervised operation and recovery,
   oc_store persistence and history readback, the physical PiTFT UI.

@@ -1,0 +1,702 @@
+{
+ "verdict": "PASS",
+ "graded": true,
+ "course_requirements": "PASS",
+ "project_acceptance": "PASS",
+ "evidence_class": "LIVE",
+ "facts": {
+  "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+  "mode": "graded",
+  "input": "live",
+  "graded": true,
+  "flog": {
+   "events": 8902,
+   "duplicates": 8902,
+   "malformed": 0,
+   "no_mono": 0,
+   "sessions": [
+    "de840f36012a8f30"
+   ],
+   "seq_gaps": [],
+   "missing_prefix": [],
+   "conflicts": []
+  },
+  "evidence_bytes_per_hour": 507205.2,
+  "evidence_bytes_total": 24613864,
+  "ui_fail_lines": 0
+ },
+ "checks": [
+  {
+   "id": "evidence_integrity",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "sha256sums": {
+     "files": 10
+    },
+    "absent": [],
+    "foreign_run_id": [],
+    "monitor_unparseable": 0
+   }
+  },
+  {
+   "id": "timestamped_startup",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "supervisor_start": "OCFL1 seq=1 mono=2951.015630801 wall=1796692360.490 sess=de840f36012a8f30",
+    "startup_complete": "OCFL1 seq=32 mono=2951.497083241 wall=1796692360.972 sess=de840f36012a8f30"
+   }
+  },
+  {
+   "id": "continuous_duration",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "boot_ids": [
+     "971d92d1-1905-4b78-9a82-177d7033fe7d"
+    ],
+    "sessions": [
+     "de840f36012a8f30"
+    ],
+    "discontinuities": [],
+    "seq_gaps": [],
+    "missing_prefix": [],
+    "conflicts": [],
+    "malformed": 0,
+    "duration_s": 174600.169,
+    "required_s": 172800.0,
+    "runner_stop_vs_flog_s": 0.01
+   }
+  },
+  {
+   "id": "hourly_heartbeats",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "hub": {
+     "n": 2908,
+     "lead_s": 59.6,
+     "tail_s": 58.0,
+     "max_gap_s": 120.0,
+     "gaps_over": [],
+     "ok": true
+    },
+    "light": {
+     "n": 2909,
+     "lead_s": 59.6,
+     "tail_s": 58.0,
+     "max_gap_s": 60.1,
+     "gaps_over": [],
+     "ok": true
+    },
+    "distance": {
+     "n": 2908,
+     "lead_s": 59.6,
+     "tail_s": 58.0,
+     "max_gap_s": 120.0,
+     "gaps_over": [],
+     "ok": true
+    }
+   }
+  },
+  {
+   "id": "process_liveness",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "hb_without_fields": [],
+    "states": [
+     "DEGRADED",
+     "READY"
+    ]
+   }
+  },
+  {
+   "id": "resident_memory",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "children_from_hb_summary": "rss_kib in every HB_SUMMARY",
+    "supervisor_from_monitor": {
+     "n": 17354,
+     "lead_s": 0.2,
+     "tail_s": 9.1
+    }
+   }
+  },
+  {
+   "id": "cumulative_counts",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "regressions": [],
+    "supervisor_counters": "id_rejects=0 rx_bad=0 hb_gaps=0 ack_unmatched=0 stale_events=3 reconciled=0"
+   }
+  },
+  {
+   "id": "injected_fault_recovered",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "recovered_with_degradation_and_restoration": [
+     "f1",
+     "f2",
+     "f3",
+     "f4"
+    ]
+   }
+  },
+  {
+   "id": "orderly_end",
+   "class": "course",
+   "status": "PASS",
+   "detail": {
+    "stopping": "reason=SIGTERM",
+    "stop": "exit=0 shutdown=clean exited=3 killed=0 kill_pending=0 failed=0 degraded=1 startup_complete=1 hub=exit:0 light=exit:0 distance=exit:0 kill_pending=0 restarts_hub=1 restarts_light=2 restarts_distance=1 hub_policy=READY light_policy=READY distance_policy=READY storage=unknown",
+    "forced": false,
+    "exit": {
+     "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+     "gen": 0,
+     "mono_ns": 177551875670578,
+     "returncode": 0,
+     "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+     "source": "waitpid",
+     "type": "SUPERVISOR_EXIT",
+     "wall": 1796866961.3507144
+    },
+    "last_event": "LOG_CLOSE"
+   }
+  },
+  {
+   "id": "graded_configuration",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "mode": "graded",
+    "input": "live",
+    "startup_origin": "LIVE",
+    "workload": "fixed-target",
+    "build_problems": [],
+    "binary_unchanged": true,
+    "ui": "pitft",
+    "headless_approved": false
+   }
+  },
+  {
+   "id": "physical_ui",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "ui": "pitft",
+    "ui_starts": 2,
+    "hub_instances": 2,
+    "other_modes": [],
+    "ui_fail": []
+   }
+  },
+  {
+   "id": "storage_finalization",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "storage_final": "storage=unknown status=closed final_heartbeat=1",
+    "store_fail_events": [],
+    "store_close": {
+     "rc": "0",
+     "diag_saved": "0",
+     "diag_unsaved": "0",
+     "diag_quota": "0",
+     "inst": "7"
+    },
+    "store_close_lines": 1,
+    "store_close_final_inst": "7",
+    "diag_quota": 0,
+    "store_configured": true,
+    "note": "exit status 0 is not storage finalization; summary and direct close evidence (from the same hub instance) are both required",
+    "reason": "confirmed: final heartbeat and STORE_CLOSE rc=0"
+   }
+  },
+  {
+   "id": "all_planned_faults",
+   "class": "project",
+   "status": "PASS",
+   "detail": [
+    {
+     "id": "f1",
+     "comp": "light",
+     "kind": "crash",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "recovery_required": "valid+service",
+     "recovery_level": "valid+service",
+     "degraded_visible": true,
+     "restored": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 0.998803,
+     "valid_ms": 1101.012889,
+     "service_ms": 3054.033662,
+     "missing": null
+    },
+    {
+     "id": "f2",
+     "comp": "distance",
+     "kind": "crash",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "recovery_required": "valid+service",
+     "recovery_level": "valid+service",
+     "degraded_visible": true,
+     "restored": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 0.905358,
+     "valid_ms": 1250.550728,
+     "service_ms": 3066.77307,
+     "missing": null
+    },
+    {
+     "id": "f3",
+     "comp": "light",
+     "kind": "hang",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "recovery_required": "valid+service",
+     "recovery_level": "valid+service",
+     "degraded_visible": true,
+     "restored": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 2409.660493,
+     "valid_ms": 4310.8594,
+     "service_ms": 5810.704683,
+     "missing": null
+    },
+    {
+     "id": "f4",
+     "comp": "hub",
+     "kind": "crash",
+     "attempts": 1,
+     "injections": 1,
+     "postponed": false,
+     "skipped": false,
+     "outcome": "RECOVERED",
+     "recovery_required": "valid+service",
+     "recovery_level": "valid+service",
+     "degraded_visible": true,
+     "restored": true,
+     "store_recovered": true,
+     "trial_status": "RECOVERED",
+     "reasons": [],
+     "detect_ms": 1.584941,
+     "valid_ms": 1668.809547,
+     "service_ms": 2460.149214,
+     "missing": null
+    }
+   ]
+  },
+  {
+   "id": "no_unexplained_restarts",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "unexpected_spawns": [],
+    "restart_exhausted": []
+   }
+  },
+  {
+   "id": "monitor_coverage",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "n": 17354,
+    "lead_s": 0.2,
+    "tail_s": 9.1,
+    "max_gap_s": 10.2,
+    "gaps_over": [],
+    "ok": true,
+    "generations": 1
+   }
+  },
+  {
+   "id": "runner_continuity_and_disk",
+   "class": "project",
+   "status": "PASS",
+   "detail": {
+    "resumes": [],
+    "disk_guard": [],
+    "collect_errors": [],
+    "operator_stops": [],
+    "runner_errors": [],
+    "runner_error_count": 0,
+    "disk_records": [
+     {
+      "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+      "decision": "ok",
+      "free": 25542569984,
+      "gen": 0,
+      "mono_ns": 176145876324793,
+      "rate_bph": 510732.5,
+      "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+      "type": "DISK",
+      "used": 24406896,
+      "wall": 1796865555.3513675
+     },
+     {
+      "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+      "decision": "ok",
+      "free": 25542524928,
+      "gen": 0,
+      "mono_ns": 176446621818154,
+      "rate_bph": 510736.6,
+      "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+      "type": "DISK",
+      "used": 24449632,
+      "wall": 1796865856.096861
+     },
+     {
+      "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+      "decision": "ok",
+      "free": 25542479872,
+      "gen": 0,
+      "mono_ns": 176747332391980,
+      "rate_bph": 509870.4,
+      "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+      "type": "DISK",
+      "used": 24491503,
+      "wall": 1796866156.8074346
+     },
+     {
+      "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+      "decision": "ok",
+      "free": 25542438912,
+      "gen": 0,
+      "mono_ns": 177048097360580,
+      "rate_bph": 509881.4,
+      "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+      "type": "DISK",
+      "used": 24534257,
+      "wall": 1796866457.5724032
+     },
+     {
+      "boot_id": "971d92d1-1905-4b78-9a82-177d7033fe7d",
+      "decision": "ok",
+      "free": 25542393856,
+      "gen": 0,
+      "mono_ns": 177348881638511,
+      "rate_bph": 509859.8,
+      "run_id": "4a7bd3678a8c4c8bb3c1ac07f74b78df",
+      "type": "DISK",
+      "used": 24577043,
+      "wall": 1796866758.356681
+     }
+    ]
+   }
+  },
+  {
+   "id": "resources",
+   "class": "performance",
+   "status": "PASS",
+   "detail": {
+    "warnings": [],
+    "summary": {
+     "processes": [
+      {
+       "pid": 938,
+       "starttime": 295099,
+       "role": "supervisor",
+       "inst": null,
+       "samples": 17354,
+       "first_mono_ns": 2951710011356,
+       "last_mono_ns": 177542598400578,
+       "cpu_pct": 0.048318672743066116,
+       "rss_kib": {
+        "first": 1788,
+        "last": 1788,
+        "min": 1788,
+        "max": 1788
+       },
+       "fds": {
+        "first": 10,
+        "last": 10,
+        "min": 10,
+        "max": 10
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 941,
+       "starttime": 295102,
+       "role": "hub",
+       "inst": 3,
+       "samples": 14313,
+       "first_mono_ns": 2951710011356,
+       "last_mono_ns": 146946649355377,
+       "cpu_pct": 0.9220532374599244,
+       "rss_kib": {
+        "first": 1836,
+        "last": 1836,
+        "min": 1836,
+        "max": 1836
+       },
+       "fds": {
+        "first": 16,
+        "last": 16,
+        "min": 16,
+        "max": 16
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 946,
+       "starttime": 295128,
+       "role": "light",
+       "inst": 1,
+       "samples": 2863,
+       "first_mono_ns": 2951710011356,
+       "last_mono_ns": 31748847927464,
+       "cpu_pct": 1.1633447774426513,
+       "rss_kib": {
+        "first": 1728,
+        "last": 1728,
+        "min": 1728,
+        "max": 1728
+       },
+       "fds": {
+        "first": 8,
+        "last": 8,
+        "min": 8,
+        "max": 8
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 947,
+       "starttime": 295130,
+       "role": "distance",
+       "inst": 2,
+       "samples": 7157,
+       "first_mono_ns": 2951710011356,
+       "last_mono_ns": 74951636896599,
+       "cpu_pct": 0.3899309515237051,
+       "rss_kib": {
+        "first": 1716,
+        "last": 1716,
+        "min": 1716,
+        "max": 1716
+       },
+       "fds": {
+        "first": 8,
+        "last": 8,
+        "min": 8,
+        "max": 8
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 1475,
+       "starttime": 3175498,
+       "role": "light",
+       "inst": 4,
+       "samples": 8588,
+       "first_mono_ns": 31758969327704,
+       "last_mono_ns": 118150898824893,
+       "cpu_pct": 1.1530243690556898,
+       "rss_kib": {
+        "first": 1716,
+        "last": 1716,
+        "min": 1716,
+        "max": 1716
+       },
+       "fds": {
+        "first": 8,
+        "last": 8,
+        "min": 8,
+        "max": 8
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 2257,
+       "starttime": 7495298,
+       "role": "distance",
+       "inst": 5,
+       "samples": 10197,
+       "first_mono_ns": 74961754620757,
+       "last_mono_ns": 177542598400578,
+       "cpu_pct": 0.39790080190419763,
+       "rss_kib": {
+        "first": 1728,
+        "last": 1728,
+        "min": 1728,
+        "max": 1728
+       },
+       "fds": {
+        "first": 8,
+        "last": 8,
+        "min": 8,
+        "max": 8
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 2872,
+       "starttime": 11815559,
+       "role": "light",
+       "inst": 6,
+       "samples": 5903,
+       "first_mono_ns": 118161008487750,
+       "last_mono_ns": 177542598400578,
+       "cpu_pct": 1.1732255755070287,
+       "rss_kib": {
+        "first": 1724,
+        "last": 1724,
+        "min": 1724,
+        "max": 1724
+       },
+       "fds": {
+        "first": 8,
+        "last": 8,
+        "min": 8,
+        "max": 8
+       },
+       "threads_max": 1
+      },
+      {
+       "pid": 3410,
+       "starttime": 14695358,
+       "role": "hub",
+       "inst": 7,
+       "samples": 3041,
+       "first_mono_ns": 146956763327031,
+       "last_mono_ns": 177542598400578,
+       "cpu_pct": 0.9219627298778146,
+       "rss_kib": {
+        "first": 1836,
+        "last": 1836,
+        "min": 1836,
+        "max": 1836
+       },
+       "fds": {
+        "first": 16,
+        "last": 16,
+        "min": 16,
+        "max": 16
+       },
+       "threads_max": 1
+      }
+     ],
+     "roles": {
+      "supervisor": {
+       "processes": 1,
+       "instances": [
+        null
+       ],
+       "rss_kib_max": 1788,
+       "cpu_pct_max": 0.048318672743066116,
+       "fds_max_by_process": [
+        10
+       ],
+       "fds_constant_across_processes": true
+      },
+      "hub": {
+       "processes": 2,
+       "instances": [
+        3,
+        7
+       ],
+       "rss_kib_max": 1836,
+       "cpu_pct_max": 0.9220532374599244,
+       "fds_max_by_process": [
+        16,
+        16
+       ],
+       "fds_constant_across_processes": true
+      },
+      "light": {
+       "processes": 3,
+       "instances": [
+        1,
+        4,
+        6
+       ],
+       "rss_kib_max": 1728,
+       "cpu_pct_max": 1.1732255755070287,
+       "fds_max_by_process": [
+        8,
+        8,
+        8
+       ],
+       "fds_constant_across_processes": true
+      },
+      "distance": {
+       "processes": 2,
+       "instances": [
+        2,
+        5
+       ],
+       "rss_kib_max": 1728,
+       "cpu_pct_max": 0.39790080190419763,
+       "fds_max_by_process": [
+        8,
+        8
+       ],
+       "fds_constant_across_processes": true
+      }
+     },
+     "supervisor": {
+      "window": "steady",
+      "samples": 17354,
+      "fds": {
+       "first": 10,
+       "last": 10,
+       "min": 10,
+       "max": 10
+      },
+      "fd_growth": 0,
+      "rss_kib": {
+       "first": 1788,
+       "last": 1788,
+       "max": 1788
+      },
+      "rss_growth_kib": 0,
+      "cpu_pct": 0.048318672743066116
+     }
+    }
+   }
+  },
+  {
+   "id": "heartbeat_regularity",
+   "class": "performance",
+   "status": "WARN",
+   "detail": {
+    "gaps_over_2x_interval": {
+     "hub": [
+      [
+       143941.7,
+       120.0
+      ]
+     ],
+     "light": [],
+     "distance": [
+      [
+       71940.6,
+       120.0
+      ]
+     ]
+    },
+    "interval_ms": 60000
+   }
+  }
+ ]
+}
