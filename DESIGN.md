@@ -1,94 +1,147 @@
-# OpenChair Design Document (M2)
+# OpenChair Design Document (as built, M5)
 
-**Agreed by Alan and Kacper:** Mechanism **E** (multi-process isolation and supervision), Mechanism **D** (custom crash-consistent storage), the four-process architecture (supervisor, light reader, distance reader, hub), and the section 7 ownership. This is agreement on architecture and responsibilities, not a completed review of every low-level interface. **[TARGET]** = goal, not a result; **[MEASURE]** = needs hardware data; **[REVIEW]** = detail awaiting technical review. Nothing here is measured on hardware. Alan has hardware now; both partners Monday–Wednesday. Low-level detail is in [`docs/IMPLEMENTATION_NOTES.md`](docs/IMPLEMENTATION_NOTES.md) ("Notes"); this document stands alone.
+**Agreed by Alan and Kacper:** Mechanism **E** (multi-process isolation and supervision), Mechanism **D** (custom crash-consistent storage), the four-process architecture and the section 7 ownership. This version describes the system **as it ended**. The M2 version is in git (`f3565b1`), and section 10 lists what it got wrong.
+
+**Labels used here:**
+- **[TARGET]** a goal, not a result;
+- **[MEASURE]** still needs hardware data.
+
+Measured outcomes are in `EVALUATION.md`, and low-level detail is in [`docs/IMPLEMENTATION_NOTES.md`](docs/IMPLEMENTATION_NOTES.md) ("Notes"). The graded build is `dbec8f5` (PR #61).
 
 ## 1. Architecture
 
-An ALS-PT19 via an ADS1115 (I2C `0x48`, A0) captures the controller's diagnostic LED; a VL6180X (I2C `0x29`) validates placement; our pipeline decodes the pattern and the PiTFT shows it. Navigation uses logical UP / DOWN / ENTER, plus an optional fourth BACK (the PiTFT #2315's four on-board switches, unverified); every list also offers a selectable "< Back" item when only three buttons are present, so three-button operation stays fully supported **[REVIEW: Kacper, optional BACK; S8, IMPLEMENTATION_NOTES §20]**. A capture is accepted only while the distance stream shows the reader in range and stable. One executable, `openchair`, runs as four processes chosen by role **[REVIEW]**; the UI is a hub module, so a UI fault is a hub fault. Since S9.2 the hub runs it with `--ui cli|cli3` (keys on stdin; the screen as `SCREEN` lines on stderr, a descriptor separate from the report channel, so a stalled or vanished display can neither delay nor fail a CRITICAL report). Since S10.1 (#42) the supervisor forwards `--store-dir` and `--ui` to every hub instance, so both survive hub recovery; under the supervisor the UI uses dedicated endpoints the hub opens itself (`--ui-in`/`--ui-out`, FIFOs for now), never the supervisor's inherited stdio, and a replacement hub discards input queued while no hub ran (Notes §24). The physical PiTFT/button backends are not implemented, so the device is integrated host-side only.
+An ALS-PT19 through an ADS1115 (I2C `0x48`, A0) watches the controller's diagnostic LED. A VL6180X (I2C `0x29`) on the same bus validates placement. The PiTFT 2.2" (SPI, `/dev/fb1`) and four GPIO buttons are the interface. One C23 executable, `openchair`, runs as four processes chosen by `--role`. The UI is a hub module, so a UI fault is a hub fault, and a display or button error only makes the hub run headless.
 
 ```
-  ADS1115 (I2C)               VL6180X (I2C)             PiTFT + buttons (SPI/GPIO)
-       |                           |                            |
-  +----+-----+              +------+-----+                      |
-  |  light   |              |  distance  |                      |
-  +----+-----+              +------+-----+                      |
-       | (A) oc_sample 28 B        | (B) oc_sample 28 B         |
-       | 64-250/s [MEASURE]        | 10-20/s [TARGET]           |
-       |     AF_UNIX SOCK_SEQPACKET|                            |
-       v                           v                            |
-  +------------------------------------------+                  |
-  | hub: fusion, validation, decode, lookup, |<-----------------+
-  | UI; links oc_store                       |  (C) human rate
-  +--------------------+---------------------+
-                       | (D) evidence <1 record/s; capture mode <=150 samples/s
-                       v
-               SD card: evidence + trace streams
-  supervisor: fork/exec, waitpid, restart policy, fallback log
-   (E) control socket (fd 3) to each child: 1 Hz heartbeat + events [TARGET]
+  ADS1115 + ALS-PT19 (I2C 0x48)   VL6180X (I2C 0x29)      PiTFT fb1 (SPI) + 4 buttons (GPIO uAPI)
+           |                              |                          |
+     +-----+------+                +------+-------+                  |
+     | light      |                | distance     |                  |
+     | reader     |                | reader       |                  |
+     +-----+------+                +------+-------+                  |
+           | (A) oc_sample 28 B           | (B) oc_sample 28 B        |
+           | 50/s (20 ms)                 | ~6.7/s LIVE (150 ms)      |
+           |   AF_UNIX SOCK_SEQPACKET, non-blocking, drop and count   |
+           v                              v                          |
+     +---------------------------------------------------+           |
+     | hub: validation, seq accounting, optical analysis |<----------+
+     | (pulse/flash), position gate, fusion, lookup,     |  (C) button edges,
+     | diagnostic session, UI (oc_app), links oc_store   |  30 ms debounce; dirty-row redraw
+     +-------------------------+-------------------------+
+                               | (D) evidence: results forced-sync, < 1 record/s
+                               v
+                   SD card: oc_store evidence + trace streams
+  supervisor: fork/exec (oc_spawn), waitpid, oc_recovery policy, fallback.log
+   (E) control socket on fd 3 to each child: 1 Hz heartbeat + events;
+       HB_SUMMARY with RSS and counters to fallback.log every 60 s
 ```
 
-**Interface [REVIEW].** `oc_sample` carries raw counts: `t_mono_ns` (`CLOCK_MONOTONIC` when the I2C read returns; system-wide, so comparable across processes), per-source `seq`, `source`, `origin` (LIVE, SIMULATED, REPLAYED), `status`, `value`, `aux`. A failed read carries a status and `value = 0`; nothing is fabricated. It is a fixed 24-byte little-endian record in a versioned envelope; receivers reject and count malformed messages (Notes §1).
+**Samples.** An `oc_sample` is a fixed 24-byte little-endian record in a versioned envelope (28 B on the wire). It carries:
+- `t_mono_ns` (`CLOCK_MONOTONIC` when the I2C read returns);
+- per-source `seq`, `source` and `origin` (LIVE, SIMULATED or REPLAYED);
+- `status`, `value` and `aux`.
 
-**Session and restart.** The supervisor draws a random `session_id` and numbers each spawn with an `instance`; a sample is identified by `(session_id, source, instance, seq)`. A new `instance` means the reader restarted: the hub resets that source's filter state and abandons any in-progress capture. A `seq` gap means counted drops, and a capture spanning one is rejected (Notes §2).
+A failed read carries a non-OK status and `value = 0`; nothing is fabricated. Malformed datagrams are rejected and counted (Notes §1).
 
-**IPC.** The hub listens on a `SOCK_SEQPACKET` socket; readers connect with a handshake, send without blocking (dropping and counting rather than stalling their I2C loop), and reconnect with backoff if the hub restarts (Notes §3). Everything is `CLOEXEC`, and each child starts with only its control socket as fd 3 (Notes §4).
+**Sessions and IPC.** The supervisor draws a `session_id` and numbers every spawn with an `instance`, so a sample is identified by `(session, source, instance, seq)`. The hub authorizes only the current instance of each reader (AUTHORIZE over the control channel). A new instance resets that source's state and abandons any capture in progress. A `seq` gap is a counted drop, and a capture that spans one is rejected. Readers never block their I2C loop: a full socket buffer drops and counts the sample. If the hub restarts, readers reconnect with backoff (Notes §2–3). Every descriptor is `CLOEXEC`, and each child starts with only fds 0–2 plus its control socket on fd 3 (`close_range`; Notes §4).
 
-**Inputs and pipeline.** Readers have `live_i2c`, `sim` and `replay` backends behind one interface; the hub distinguishes them only through `origin`. The pipeline (stages in `CLAUDE.md`) yields exactly one of: a verified code, UNKNOWN, RETRY or MANUAL ENTRY. Optical rate, gain, shroud and rejection thresholds await hardware validation **[MEASURE]**. The S5 optical stage (host-tested on synthetic input only) supports **count-coded flash groups** only (other protocols cannot always be identified from intensity, so a profile requires documentation that the controller is count-coded), with a caller-supplied timing profile and no built-in controller timing; it outputs a candidate count pattern after two consecutive identical complete cycles, or an explicit rejection (any gap, non-OK sample or stream change in an attempt, conflicting cycles, ambiguous timing, timeout) **[REVIEW]** (Notes §11-12).
+**Inputs.** Readers have a `live` backend (`/dev/i2c-*`) and a `sim` backend behind one interface. The hub sees the difference only through `origin`, and every diagnostic module is shared. A hub and its readers must use the same origin, or the hub refuses them. No replay backend exists.
+
+**Optical pipeline and fusion** (S5–S6, host-tested on SYNTHETIC input):
+1. Baseline estimation, filtering, an adaptive threshold with hysteresis, edges and pulse durations (`oc_pulse`).
+2. Flash-group and cycle segmentation, then agreement of two consecutive identical cycles (`oc_flash`).
+3. Every attempt runs under the position gate (`oc_position`, Kacper): in range, stable, a fresh OK distance stream.
+
+Any gap, non-OK sample, stream or instance change, movement, ambiguous timing or timeout rejects the attempt with a named reason. Only count-coded controllers are supported. Timing comes from a per-controller profile, and no timing is built in.
+
+**Diagnostic result.** A result is exactly one of: DIAGNOSED (only from a DOCUMENTED table with a verified timing profile), UNKNOWN_PATTERN, REJECTED with a reason (RETRY), or MANUAL ENTRY. It is stored in `oc_store` with origin and session, and every result is shown with a saved/unsaved flag. Synthetic definitions are refused for LIVE or REPLAYED input. **The only real table (SHARK) is PROPOSED with timing NONE, so automatic LIVE diagnosis is disabled** (`docs/controllers/shark.md`).
+
+**User interface.**
+- The main menu offers Diagnose, Manual lookup, History, Status and Controller. Every list also has a "Back" item.
+- `--ui pitft` uses UP/DOWN/ENTER/BACK on GPIO 17/22/23/27 (active-low, pull-up, verified on our Pi). `pitft3` drops BACK.
+- `oc_fbdev` validates the framebuffer layout, re-applies the mode and unblanks on open.
+- `--ui cli|cli3` is a text fallback over FIFOs, used for host tests.
+- A replacement hub discards button input queued while no hub ran.
 
 ## 2. OS mechanism mapping
 
-**E: multi-process architecture with a supervisor.** Implemented in C by the supervisor, readers, hub, and the IPC and control channels. *Why:* a caregiver away from a bench cannot have a hung ADC read or crashed reader freeze the screen or remove manual entry; the device must degrade honestly and recover. The supervisor detects **crashes** at once via `waitpid`/EOF, and **hangs** only via missed heartbeats (3 missed at 1 Hz **[TARGET]**). It logs PID, status and time, marks the system degraded, restarts (backoff 1 s to 30 s; after 5 failures in 10 minutes the child stays down; values approved as provisional by Kacper in the PR #50 review, to be measured on the Pi **[MEASURE]**) and logs recovery. A process stuck in an uninterruptible I2C call cannot be killed until it returns; the system stays degraded and says so. *Comparison:* a single-process baseline (readers as threads), built only for the experiment. Crash: `SIGKILL` one reader vs. the whole baseline; measure detection latency, whether hub and UI keep running, and time to first valid sample. Hang: `SIGSTOP` a reader vs. an injected stall in a baseline thread; measure heartbeat detection latency and other components' responsiveness. Report RSS and CPU for both.
+**E: multi-process architecture with a supervisor** (Alan): `oc_role_supervisor`, `oc_spawn`, `oc_recovery`, `oc_ctl_*`, `oc_ipc*`, `oc_fallback_log`, hub loop.
 
-**D: custom crash-consistent storage** (`oc_store`, a C library in the hub). *Why:* the device runs unattended on an SD card and may lose power; fault history and results must survive, and logs must not fill the card. *Comparison:* per-record fsync vs. batched vs. none (throughput, latency, CPU, records recovered after interrupted writes).
+*Why:* a caregiver away from a bench cannot have a hung ADC read or a crashed reader freeze the screen or remove manual entry. The device must degrade honestly and recover.
 
-## 3. Failure-mode table
+As built:
+- **Crash detection:** immediate, through `waitpid` and control EOF.
+- **Hang detection:** 3 missed 1 Hz heartbeats.
+- **Startup timing:** grace 5 s, readiness 10 s.
+- **Restart:** backoff 1 s doubling to 30 s; STABLE after 60 s. After 5 failures in 10 minutes the child stays down (`RESTART_EXHAUSTED`). Kill wait 1 s.
+- **Hub recovery:** a hub restart re-authorizes the surviving readers, and the store is reopened only after the old hub is reaped.
+- **Status:** `SYSTEM_STATE service=ok|partial` reports process, pipeline, reader-hardware and storage health. Valid measurement (`valid_l/valid_d`) is reported separately.
+- **Shutdown:** SIGTERM shuts down in order, readers before the hub, with SIGKILL escalation.
+- **Policy values:** approved as provisional in the PR #50 review **[MEASURE]**.
+- **Limit:** a process stuck in an uninterruptible I2C call cannot be killed until it returns, and the system stays degraded meanwhile.
 
-Every row is exercised by fault injection; rows describe design, not observed behavior. "Fallback" is the supervisor's log (section 4).
+*Comparison:* a single-process threaded baseline (`bench/baseline/`, experiment only) with the same backend, policy module and report formats. Faults are a reader `SIGKILL` against a process-fatal fault in a worker thread, and a reader `SIGSTOP` against a stalled worker. It measures detection, recovery, continuity of the other sensor, latency, CPU, RSS/PSS and descriptors (`tools/eval/BASELINE.md`).
+
+**D: custom crash-consistent storage** (Kacper): `oc_store` (`docs/oc_store.md`), linked into the hub.
+
+*Why:* the device runs unattended on an SD card and may lose power. Fault history and results must survive, and logs must not fill the card.
+
+*Comparison:* per-record fsync vs. batched vs. no fsync (throughput, latency, CPU), and records recovered after interrupted writes and real power cuts.
+
+## 3. Failure-mode table (as built)
+
+"Fallback" is the supervisor's `fallback.log`. Tags are the real event names.
 
 | Component | Failure | Detection | Response | Log |
 |---|---|---|---|---|
-| ADS1115 / ALS-PT19 | NACK, timeout, saturated/stuck | Reader status; non-OK or stale `seq` | Optical failed; auto-diagnosis suspended; manual entry stays | `OPTICAL_FAIL` |
-| VL6180X | NACK, timeout, range error | Same, distance stream | Positioning unavailable; no result called validated; retry | `DISTANCE_FAIL` |
-| Shared I2C bus | Hang, contention | Both readers failing | Both failed; backoff retry; degraded | Correlated `*_FAIL` |
-| Light/distance reader | Crash, `kill -9`, hang | `waitpid`/EOF; missed heartbeats | Degrade; restart; stop at bound | `CHILD_DEATH`, `RESTART n`, `RECOVERED` (store, else fallback) |
-| Hub (incl. UI) | Crash, hang | Supervisor | Restart; readers reconnect; store recovery | `STORE_RECOVER`; fallback |
-| Supervisor | Crash | OS restarter, e.g. systemd **[REVIEW]**: deferral agreed (PR #50); decide before the 48 h soak | Children exit on control EOF | Next start marks unclean run |
-| IPC channel | Peer closes, malformed message | `recv`, length/enum checks | Drop and count; close after repeats | `IPC_ERR` |
-| Flash decode | Unrecognized/inconsistent | Rejection rules | UNKNOWN / RETRY / MANUAL ENTRY | `CAPTURE_REJECTED reason` |
-| Positioning | Out of range/unstable | Distance gate | Reject; ask to reposition | `CAPTURE_REJECTED POSITION` |
-| Storage write | `ENOSPC`, `EIO`, read-only, failed sync | Syscall returns | Store FAILED; sensing and UI continue; results shown unsaved | `STORE_FAIL` (fallback) |
-| Storage corruption | Torn tail, damaged segment | CRC, record seq, footer | Truncate torn tail; quarantine damaged segment | `STORE_RECOVER` counts |
-| Display/buttons | SPI/GPIO error | Error returns | Cancel any capture in progress, then run headless; keep logging (S9.1 `oc_app`) | `UI_FAIL` |
-| Power | Brownout, loss | Undervoltage flags **[MEASURE]**; recovery scan | Recover at next boot | Unclean-run marker |
-| Clock | Wall time unsynced | Startup flag | Monotonic only; wall time untrusted | `WALLCLOCK untrusted` |
+| ADS1115 / ALS-PT19 | NACK, timeout, I/O error | Non-OK sample status; `oc_light_health` | Light unhealthy, `service=partial`; no automatic capture; manual entry stays. Saturation is healthy hardware, not a fault | `SENSOR_FAIL`, `DEGRADED`; `SENSOR_OK` on return |
+| VL6180X | NACK, timeout, chip fault, silent reset | Same; `oc_distance_health` (NO_RANGE with no target is healthy) | Setup re-runs; no capture is validated without a fresh OK distance | Same |
+| Shared I2C bus | Hang, contention | Both readers failing | Both degraded; each reader retries | Correlated `SENSOR_FAIL` |
+| Light/distance reader | Crash, `kill -9`, hang | `waitpid`/EOF; missed heartbeats | Degrade, restart after backoff, stop at the budget | `CHILD_EXIT`/`CHILD_KILLED`, `RECOVERY_STATE`, `DEGRADED`, `SPAWN`, `SENSOR_VALID`, `RECOVERED`, `RESTART_EXHAUSTED` |
+| Hub (incl. UI) | Crash, hang | Supervisor, as above | Restart; readers re-authorized; store recovered; UI restarts | as above + `STORE_RECOVER`, `UI_START` |
+| Supervisor | Crash | Children see control EOF and the parent-death signal | Children exit. No outer restarter during the soak (decided, Notes §39.4); a systemd unit exists for ordinary use (untested) | Next start's `SUPERVISOR_START` |
+| IPC / control channel | Peer closes, malformed message | `recv`, length, enum and version checks | Drop and count; a sustained violation counts as a failure | `PROTOCOL_VIOLATION`, `CONTROL_PROTOCOL_ERROR` |
+| Flash decode | Unrecognized or inconsistent | Rejection rules | UNKNOWN / RETRY / MANUAL ENTRY | `DIAGRESULT`/`FUSRESULT ... reason=` |
+| Positioning | Out of range, unstable, stale | `oc_position` gate | Reject; ask to reposition | `reason=POSITION` |
+| Storage write | `ENOSPC`, `EIO`, `EFBIG`, failed sync | Syscall returns | Store FAILED; sensing and UI continue; results shown unsaved | `STORE_FAIL` |
+| Storage capacity | Evidence cap reached | `-EDQUOT` from append | Record refused; store stays OK; result shown unsaved | `STORE_CAPACITY`; `diag_quota=` in `STORE_CLOSE` |
+| Storage corruption | Torn tail, damaged segment | CRC, seq, footer | Truncate the torn tail; keep the damaged segment and report it | `STORE_RECOVER` counts |
+| Display/buttons | fbdev or GPIO error | Error returns | Cancel any capture, then run headless; sensing and logging continue | `UI_FAIL` |
+| Power | Brownout, loss | Recovery scan at the next open **[MEASURE]** | Recover at the next boot | `STORE_RECOVER` |
+| Clock | Wall time unsynced | — | Durations use monotonic time only; wall time is recorded, not trusted | `mono=`, `wall=` per log line |
 
 ## 4. Storage and data
 
-**Streams.** *Evidence:* startup/shutdown, 60 s heartbeats (per-process RSS, liveness, cumulative counts, session input mode), sensor failures, process events, injected faults and detection, diagnostic attempts and results, recovery. Expected well under 2 MiB per 48 h **[MEASURE]**. *As built (S4.2, corrected in S10.4):* the fallback log rotates within 4 x 4 MiB and discards its oldest file; it does not keep everything up to a cap. A 48 h soak keeps everything because the soak runner hard-links every log inode into the run's evidence before rotation can discard it, and the verdict requires contiguous sequence numbers (a missed file is INCOMPLETE, never silently passed). The run's disk use is projected from a measured rehearsal rate and guarded (`tools/soak/README.md`). *Trace:* `oc_sample` batches around each diagnostic attempt and for live-capture mode; 32 MiB ring, oldest first. Soak logging is the evidence stream; there is no continuous raw sampling. Raw files are copied off with a checksum and never edited.
+- **Evidence stream (`oc_store`).** Diagnostic results (forced sync), and capture-mode traces in the trace ring (16 × 2 MiB, oldest first).
+  - Evidence is never deleted. Past 16 × 4 MiB an append is refused with `-EDQUOT`, and the store stays healthy.
+  - Rate: well under 1 record/s in normal use.
+- **Fallback log.** A plain-text log independent of `oc_store`, holding:
+  - supervisor events, relayed reader events and `STORE_FAIL`;
+  - 60 s `HB_SUMMARY` heartbeats (liveness, RSS, counters).
 
-**Fallback log.** The supervisor keeps a plain-text `fallback.log`, independent of `oc_store` code, for whenever the hub or store is unavailable: supervisor events, reader events relayed over the control channel, and `STORE_FAIL`. It is appended, synced per line, rate-limited and size-bounded; if it fails, stderr (Notes §8).
-
-**Provenance.** Each record carries `kind` (SENSOR, DERIVED, SYSTEM), `origin`, `session_id`, `instance` and emitter. Samples keep their origin. A DERIVED result is LIVE only if every contributing sample is LIVE, else it takes the non-LIVE value or MIXED. SYSTEM events are not sensor measurements, so their origin is NONE; startup and every heartbeat record the session input mode, so a simulated session cannot read as live. Injected faults record `injected=true` and the method.
-
-**Interface and durability [REVIEW].** The hub uses `open` (runs recovery), `append`, `tick`, `sync`, `status`, `read` and `close` (Notes §6). Data is *buffered* (process memory; lost if the process dies), *written* (`write()` returned; lost on power loss), *durable* (a sync succeeded) or *uncertain* (a sync failed). `append` only buffers; results, faults and heartbeats force a sync, and other records are batched (sync after 32 records or 500 ms **[MEASURE]**). The hub must check every return, never treat `append` as durable, and keep sensing if the store fails. `oc_store` must never report durable early, bound its memory, and report errno and state precisely. **Kacper owns the implementation, file layout, recovery algorithm and tests**, subject to this interface.
-
-**Failure semantics.** A failed `fsync`/`fdatasync` does not prove records were lost. The store marks every record not yet confirmed durable as **uncertain**, enters FAILED, stops acknowledging records as durable, and never retries that descriptor and assumes success. Recovery on the next `open` (the hub retries with backoff) determines which uncertain records are valid; nothing is resubmitted silently. Other components are unaffected.
-
-**Framing and recovery.** Append-only segment files hold a header, CRC32-protected records with a contiguous record seq, and a footer once sealed; a new segment's header and directory entry are synced before use (layout in Notes §5). Recovery scans segments in order. Only the newest segment may have a torn tail, which is truncated at its first invalid record. A sealed older segment that fails validation was damaged, not torn: it is kept unmodified, marked damaged, and scanning continues (Notes §7). Recovery never fabricates records. *Guarantee:* every record durable before the failure is present and intact; later records may be lost whole or partly and are never accepted corrupt. This assumes the SD card honors flush and the filesystem (assumed ext4) behaves as documented; CRC32 detects random damage and is not a security check. Power-loss experiments probe the assumption but cannot prove it in general.
-
-**M3 live-capture mode (REQUIRED).** A bounded mode (target 60 s, maximum 10 min) in which the hub persists every sample from **both** readers, including non-OK statuses, with timestamp, `seq`, `instance` and origin, through the real hub and `oc_store` path into the trace stream, then verifies them by read-back. It is separate from 48 h soak logging; SIMULATED or REPLAYED data cannot satisfy it. *Acceptance, per source, on live hardware:* stored count = received count; all `seq` gaps accounted for; timestamps non-decreasing; origin LIVE; data reads back after `kill -9` of the hub and restart, with `STORE_RECOVER` reported (Notes §9). This is a criterion, not a result.
+  Each line is synced, and routine and critical lines are rate-limited separately. It rotates within 4 × 4 MiB, discarding the oldest. During the soak the runner hard-links every log inode into the run directory, and a missed file shows up as a sequence gap.
+- **Measured LIVE growth.** About 671 kB/h, in the 12-minute smoke (LIVE-REPORTED).
+- **Provenance.** Every record carries kind, origin, session, instance and emitter. A derived result is LIVE only if all of its inputs are, and SYSTEM records carry origin NONE.
+- **Durability states.** Records are *buffered*, *written*, *durable* or *uncertain*. Results, faults and heartbeats force a sync. Other records sync after 32 records or 500 ms **[MEASURE]**. `write()` returning is never treated as durable. A failed sync puts the store in FAILED and the descriptor is never retried: the hub reopens with backoff and recovery decides what survived.
+- **Framing and recovery.**
+  - Segment files have a CRC'd header, CRC-32 records with contiguous seqs, and a footer when sealed.
+  - A new segment's header and directory entry are synced before use.
+  - Only the newest segment can have a torn tail, which is truncated. A damaged sealed segment is kept byte-identical and reported.
+  - *Guarantee:* every record durable before a failure is present and intact. Later records are lost whole and never accepted corrupt.
+  - This assumes the SD card honours flush and ext4 behaves as documented. Power-cut experiments probe that assumption and cannot prove it.
 
 ## 5. Constraints and substitutions
 
 | Ideal | Actual | Cost |
 |---|---|---|
-| Several real supported controllers | Families undecided; early work uses sim/replay and any available LED | No accuracy or compatibility claim until verified documentation and real captures exist |
-| Live hardware throughout | Software-first on WSL2 with SIMULATED/REPLAYED inputs through the same interfaces | Proves logic only; never M2/M3 or soak evidence |
-| Both partners on hardware | Alan now; both Monday–Wednesday | Distance-reader live bring-up waits for Kacper's access |
-| Final battery; low-noise optical front end | Regulated 5 V / 2.5 A supply; ALS-PT19 → ADS1115 (PiTFT owns SPI) | No battery-life claim; optical rate and noise **[MEASURE]** |
-| Pi OS; sensor driver | Pi OS Lite 64-bit preferred, unverified; userspace `/dev/i2c-*` | Native vs. cross-compile undecided; no `make deploy`; neither mechanism is a driver |
+| Several validated controllers | One documented candidate (SHARK), PROPOSED, no timing | Automatic LIVE diagnosis disabled; no accuracy claim beyond SYNTHETIC tests |
+| Real captures and replay | SYNTHETIC/SIMULATED inputs through the same modules; no replay backend | Decoder evidence is software-only |
+| Calibrated optical front end | ALS-PT19 → ADS1115 at default gain and rate, no shroud | Optical noise, rate and contrast **[MEASURE]** |
+| Higher distance rate | 150 ms LIVE period, 15.7 ms per range | ~6.7 samples/s, below the M2 target |
+| Battery | Regulated 5 V / 2.5 A mains supply | No portability or battery-life claim |
+| Kernel driver | Userspace `/dev/i2c-1`, fbdev, GPIO uAPI | Neither mechanism is a driver |
 
-## 6. Evaluation plan
+## 6. Evaluation plan (verbatim from M2 `f3565b1`; results in EVALUATION.md)
 
 All numbers are **[TARGET]**s, revised after first measurements; report distributions (p50/p95/p99/max).
 
@@ -106,6 +159,11 @@ All numbers are **[TARGET]**s, revised after first measurements; report distribu
 | Fault injection | One run per failure-table row, ≥ 3 repeats | All rows exercised, 100% detected |
 | Soak | 1 h, 8 h, then ≥ 48 h on live hardware | 0 missed hourly heartbeats, injected fault detected and recovered, orderly end, evidence under cap |
 
+**Deviations from this plan:**
+- The domain metric reported is LIVE sample delivery with drop accounting, because physical diagnostic accuracy cannot be measured without a validated controller. The generated-pattern accuracy is reported as SYNTHETIC.
+- The only approved revision is that a graded soak needs one fixed-target workload (Notes §38).
+- Soak ladder: the pre-soak 1 h LIVE rehearsal was removed (an approved deviation, Notes §39.4), and a 12-minute LIVE runner smoke ran instead. The 8 h run was **not run, and no approval covers dropping it**.
+
 ## 7. Ownership map (agreed first authorship)
 
 Ownership means first authorship and demo-day answerability, not exclusivity; each partner must answer across the boundary.
@@ -113,11 +171,39 @@ Ownership means first authorship and demo-day answerability, not exclusivity; ea
 | Area | First author |
 |---|---|
 | ALS-PT19/ADS1115 light reader; sensor fusion; optical decoding and controller lookup; Mechanism E (supervisor, IPC and control channels, restart policy, fallback log, hub process loop) | Alan |
-| VL6180X distance reader; Mechanism D (`oc_store` implementation, layout, recovery, associated tests) | Kacper |
+| VL6180X distance reader and `oc_position`; Mechanism D (`oc_store` implementation, layout, recovery, associated tests) | Kacper |
 | Hardware integration; UI; evaluation; design review; final integration; the `oc_sample` and storage-interface contracts (each partner reviews the side they consume) | Shared |
 
 ## 8. AI-use plan
 
-- **Development:** Claude Code in each partner's own clone and session, per the `CLAUDE.md` workflow, with fresh-context and partner review. Each partner copies out their own raw transcripts at every milestone.
-- **Not in the product:** no hosted model, LLM API, cloud inference or pretrained model at runtime. Detection, fusion, decoding and diagnosis are our code; diagnostic codes come only from verified documentation.
-- **Network independence.** A text search cannot prove it, so we layer checks, none sufficient alone: (1) a source tripwire for network headers, `AF_INET`/`AF_INET6`, resolver calls, HTTP libraries and model files (a hit fails review; a clean result proves nothing); (2) `readelf -d`/`ldd` showing only libc (and libm); (3) test and soak runs under `strace -f -e trace=network` and `ss`, expecting only `AF_UNIX`; (4) a full diagnosis and a soak segment with all network interfaces down; (5) partner review of dependency changes. Pi services such as SSH are outside the claim.
+- **Development:** Claude Code in each partner's own clone and session, per the `CLAUDE.md` workflow, with fresh-context and partner review. Each partner copies out their own raw transcripts at every milestone (`YL626/transcripts/`, `kacperm37/transcripts/`).
+- **Not in the product:** no hosted model, LLM API, cloud inference or pretrained model at runtime. Detection, fusion, decoding and diagnosis are our C code; diagnostic codes come only from cited documentation.
+- **Network independence.** The product source has no network client, and the only sockets are `AF_UNIX`. The Python tools under `tools/` and `bench/` only measure and never take part in a decision. The checks:
+  1. a source tripwire review;
+  2. `readelf -d`/`ldd` showing libc only;
+  3. `ss -tunap` during a LIVE run (`docs/stage2c_pi.md` step 12);
+  4. a network-down segment **[MEASURE]**.
+
+## 9. As-built limitations
+
+- Automatic LIVE diagnosis is disabled.
+- Optical calibration, the shared-bus hang, power loss and a physical sensor disconnect are untested on the Pi.
+- The restart-policy values are provisional.
+- The systemd unit has not been installed or tested.
+- The release build uses `-O0 -g` (a strict `-O2 -Werror` compile of all sources passes, but is not deployed).
+
+Details are in EVALUATION.md §7.
+
+## 10. Changelog: what the M2 version got wrong
+
+1. **Failure-table log tags.** `OPTICAL_FAIL`, `DISTANCE_FAIL`, `CHILD_DEATH`, `IPC_ERR`, `CAPTURE_REJECTED` and `WALLCLOCK untrusted` were never implemented. The real tags are in section 3. There is no wall-clock trust flag; monotonic time alone is used for durations.
+2. **Replay backend.** It was promised and never built. REPLAYED exists only as an origin label.
+3. **Rates.** The light rate is 50/s, not "64–250/s". The LIVE distance rate is about 6.7/s, below the 10–20/s target, because each range takes about 16 ms and the reader period was set to 150 ms.
+4. **Evidence retention.** "Cap 64 MiB, nothing deleted before the cap" became: `-EDQUOT` refusal at the cap with the store staying healthy, a rotating fallback log, and soak evidence preserved by the runner's hard links.
+5. **Supervisor restarter.** "systemd, [REVIEW]" became: no outer restarter during the graded soak. A systemd unit exists, untested.
+6. **Hardware health vs. validity.** M2 treated range errors as sensor failure. NO_RANGE (no target) and optical saturation are healthy hardware, so `service=ok|partial` and `valid_*` are now reported separately.
+7. **UI.** Three buttons became four: BACK is a real button on GPIO 27, and a Back item remains for `pitft3`. A display or button failure cancels any capture before the hub goes headless.
+8. **Diagnosis.** M2 assumed a verified controller would exist. None does, so LIVE automatic diagnosis is disabled and only manual lookup and SYNTHETIC tests exercise the decoder.
+9. **Evaluation plan.** The 1 h and 8 h LIVE soaks were not run (section 6). M2's "Nothing here is measured on hardware" and the shared hardware-access schedule no longer apply.
+10. **Storage volume.** M2 estimated evidence at "well under 2 MiB per 48 h". The LIVE smoke measured about 671 kB/h, roughly 32 MB per 48 h (LIVE-REPORTED).
+11. **Where heartbeats live.** M2 put the 60 s heartbeats and soak logging in the `oc_store` evidence stream. As built, they are in `fallback.log`, preserved by the soak runner's hard links. `oc_store` holds results and traces.
