@@ -1,0 +1,231 @@
+diff --git a/docs/IMPLEMENTATION_NOTES.md b/docs/IMPLEMENTATION_NOTES.md
+index 4547f0a..630916c 100644
+--- a/docs/IMPLEMENTATION_NOTES.md
++++ b/docs/IMPLEMENTATION_NOTES.md
+@@ -12,12 +12,12 @@ Raw counts only; derived values are never sent. A sample is 24 bytes, little-end
+ | 8 | 4 | `seq` | Per source and instance, from 0, +1 per sample attempt |
+ | 12 | 1 | `source` | 1 LIGHT, 2 DISTANCE |
+ | 13 | 1 | `origin` | 1 LIVE, 2 SIMULATED, 3 REPLAYED |
+-| 14 | 1 | `status` | 1 OK, 2 SATURATED, 3 NACK, 4 TIMEOUT, 5 RANGE_ERR, 6 STALE, 7 IO_ERR (**pending: awaiting Kacper's approval**) |
++| 14 | 1 | `status` | 1 OK, 2 SATURATED, 3 NACK, 4 TIMEOUT, 5 RANGE_ERR, 6 STALE, 7 IO_ERR (approved by Kacper as a shared status in the PR #52 review, 2026-12-07 UTC) |
+ | 15 | 1 | reserved | Must be 0 |
+ | 16 | 4 | `value` | i32: signed ADC counts, or millimetres. 0 when `status` is not OK |
+ | 20 | 4 | `aux` | u32: ADS1115 config word, or raw VL6180X status code **[MEASURE]** |
+ 
+-Every IPC message has a 4-byte envelope: version u8, type u8, payload length u16. Types: HELLO, HELLO_ACK, HELLO_REJECT, SAMPLE, BYE. A SAMPLE message is 28 bytes. **Status 7, IO_ERR (S2, issue #14; shared change awaiting Kacper's approval).** A read failed for a reason that is neither a NACK nor a timeout (EIO, EBUSY, arbitration loss, config readback mismatch). Values 1-6 are unchanged. `OC_PROTO_VERSION` stays 1 during this development phase, so a decoder built without IO_ERR support rejects status 7 as malformed (`-EBADMSG`) and is incompatible with this sender; all builds must be updated together. A version bump is a team decision to revisit before any release or soak. As with every non-OK status, `value` must be 0.
++Every IPC message has a 4-byte envelope: version u8, type u8, payload length u16. Types: HELLO, HELLO_ACK, HELLO_REJECT, SAMPLE, BYE. A SAMPLE message is 28 bytes. **Status 7, IO_ERR (S2, issue #14; shared change, approved by Kacper in the PR #52 review; his VL6180X driver also uses it).** A read failed for a reason that is neither a NACK nor a timeout (EIO, EBUSY, arbitration loss, config readback mismatch). Values 1-6 are unchanged. `OC_PROTO_VERSION` stays 1 during this development phase, so a decoder built without IO_ERR support rejects status 7 as malformed (`-EBADMSG`) and is incompatible with this sender; all builds must be updated together. A version bump is a team decision to revisit before any release or soak. As with every non-OK status, `value` must be 0.
+ 
+ The receiver rejects and counts unknown enum values, a nonzero reserved byte, a wrong length, and an unsupported version (closing the connection on the last).
+ 
+@@ -1125,7 +1125,7 @@ Completed on the final code:
+ - partner review of every [REVIEW] item, in particular the control-channel byte layouts and the S4.5D hub heartbeat bits;
+ - the supervisor's own restarter.
+ 
+-## 9n. VL6180X reader completed; `oc_position` placement gate (Kacper; awaiting Alan's review)
++## 9n. VL6180X reader completed; `oc_position` placement gate (Kacper; revised interface approved by Alan 2026-12-03)
+ 
+ Details are in `docs/vl6180x.md`. In summary:
+ 
+@@ -1136,12 +1136,12 @@ Details are in `docs/vl6180x.md`. In summary:
+ - **Adapter counters.** `oc_distance_get_stats` exposes them.
+ - **No change to Alan-owned files.**
+ 
+-**`oc_position` [REVIEW: Alan].** A pure verdict over distance samples:
++**`oc_position` (revised interface at #32 head `2eff020` approved by Alan, 2026-12-03).** A pure verdict over distance samples:
+ - verdicts: UNAVAILABLE, FAULT, NO_TARGET, SETTLING, OUT_OF_RANGE, MOVING, STABLE;
+ - the window is emptied by non-OK samples, seq breaks and backwards time;
+ - the verdict's origin is LIVE only if the whole window is LIVE.
+ 
+-It is the distance-side half of "a capture is accepted only while the distance stream shows the reader in range and stable" (DESIGN.md §1). It is **not called by the hub**: using it in fusion, and choosing which verdicts reject a capture, is Alan's decision (DESIGN.md §7). Thresholds are **[MEASURE]**.
++It is the distance-side half of "a capture is accepted only while the distance stream shows the reader in range and stable" (DESIGN.md §1). When this section was written it was not called by the hub. *Correction (Stage 2A, section 37):* since S6 (sections 14-15) the hub's `oc_fusion` pushes every domain-checked distance sample into `oc_position` and rejects a capture unless the verdict is STABLE; this runs only with SIMULATED input (the fusion-test path and UI-started test captures with the synthetic definition), because no verified controller profile exists; no LIVE automatic diagnosis uses it. Its thresholds are unchanged and stay **[MEASURE]**; changing them needs Alan's and Kacper's agreement. Kacper's review of the fusion use is part of the consolidated PR.
+ 
+ **Host-tested only.** The original single-shot driver ran LIVE in the 2026-10-30 M3 demo (seen in a video; raw logs not yet committed). The additions above have not run on hardware.
+ 
+@@ -1162,7 +1162,7 @@ Kacper reviewed #50 at `2410e7b` from the storage and distance-reader side (CHAN
+ - *Defect.* `store_open` was set once at open and never cleared. `oc_capture_finish` closes the store when the window ends and the hub keeps running, so the heartbeat said STORE_OK and the supervisor said `storage=ok` (also in SUPERVISOR_STOP) for the rest of the run, while the hub's own CAPRESULT showed the store closed. In addition, close, reopen and read-back failures in `oc_capture_finish` set only `CLOSE_FAILED` / `REOPEN_FAILED` / `READBACK`, never `STORE_FAILED`. Because the hub keyed the STORE_FAILED bit, its DEGRADED state and the STORE_FAIL event off `OC_CAPF_STORE_FAILED` alone, a failure at close (where a final fsync error surfaces) still read as healthy.
+ - *Fix (no wire-format change, no CLOSED state).*
+   - `oc_capture_storage_fault()` (`include/oc_capture.h`) returns 0 or a positive errno. It covers the latched `STORE_FAILED` plus, from `oc_capture_finish`, close failure (including the close after the verification read-back), reopen failure and a **storage-side** read-back integrity mismatch (read error, undecodable or foreign record, hole or duplicate in the store sequence, lost newest record, count or content-digest mismatch).
+-  - Read-back differences caused by sensors or readers are excluded: provenance after a reader restart (`INSTANCE_CHANGED` does raise `READBACK`; the test asserts it), sample-seq order and gaps, timestamps, and non-OK counts that include unstored samples. Ring rotation (`RING_WRAP`) and `OPEN_FAILED` are also excluded.
++  - Read-back differences caused by sensors or readers are excluded: provenance after a reader restart (`INSTANCE_CHANGED` does raise `READBACK`; the test asserts it), sample-seq order and gaps, timestamps, and non-OK counts that include unstored samples. Ring rotation (`RING_WRAP`) is also excluded. *(Superseded: this first pass also excluded `OPEN_FAILED`; the follow-up below makes an open failure FAILED.)*
+   - The result flags, `store_failed` and `store_errno` are unchanged.
+   - The hub uses ONE predicate (`hub_store_fault`) for the STORE_FAILED bit, the DEGRADED state and the STORE_FAIL event. It clears `store_open` when the capture finishes, and `finish_and_report` calls `note_store_failure`, so a failure found at close is reported both in the loop and when the capture finishes during shutdown, before the STOPPING heartbeat. After a clean finish neither bit is set and the supervisor reconciles storage to `unknown`. STORE_FAILED is sticky for the hub instance.
+   - The supervisor is unchanged except for its comment. Its existing rule (neither bit means unknown) already gives the reviewed behaviour.
+@@ -1311,7 +1311,7 @@ The reproduction program used (development machine, not committed) links the rea
+ 
+ **State.** S5.1 (`91886e5`) and S5.2 (`55d835c`) are on branch `YL626-S5-optical`, in PR #52 against `main` (review requested from Kacper; not merged). Issue #33 stays open for hardware calibration and controller validation. The branch was created from `main` at `16afc6b` and does not depend on PR #50 (S4 supervisor) or PR #32.
+ 
+-**Decisions agreed for S5 (Alan, with Claude Code) [REVIEW by Kacper in PR #52].**
++**Decisions agreed for S5 (Alan, with Claude Code); approved by Kacper in the PR #52 review (2026-12-07 UTC), provisional where marked.** Decision 9 is confirmed by his replay of the 2026-12-03 LIVE store (section 36.6), and his data shows median3 is needed, not optional.
+ 1. Only count-coded flash groups are supported, provisionally, until verified controller documentation exists. Other protocols cannot always be identified from intensity alone (section 12).
+ 2. Controller timing profiles are always supplied by the caller. No controller defaults exist in code.
+ 3. Complete cycles that disagree cause a final rejection (CONFLICT). There is no majority vote and no "latest wins".
+@@ -1320,7 +1320,7 @@ The reproduction program used (development machine, not committed) links the rea
+ 6. Edge timing keeps nominal and conservative bounds. Classification uses the conservative bounds, and an ambiguous value is rejected, never rounded.
+ 7. Sampling resolution is checked twice: in the configuration (`on_min`, `gap_min` >= `min_samples` x nominal period) and at runtime (sample counts per flash and per dark gap). Aliasing that leaves no sample is a documented, test-pinned limitation.
+ 8. Issue #51: a read-only quality view exposes existing values only (baseline, contrast, noise, saturation, continuity). No ambient-light algorithm is added. Flags are not interpreted as "too much ambient light" without measurements. The result's snapshot carries `quality_age_ns`.
+-9. Polarity: a larger ADC code means brighter light. This is taken from the breakout circuit and is [MEASURE].
++9. Polarity: a larger ADC code means brighter light. Taken from the breakout circuit; confirmed by Kacper's LIVE data (room light about 2,600 counts, covered about 740-860; one session, no LED, section 36.6).
+ 
+ **Verification on the final code** (raw output with checksums in `YL626/evidence/s5-1-pulse/` and `YL626/evidence/s5-2-flash/`).
+ - Fail-first runs against `-ENOSYS` stubs for both modules, and for the pre-attempt/quality-age regressions.
+@@ -1347,7 +1347,7 @@ The reproduction program used (development machine, not committed) links the rea
+ - #35: mapping a candidate pattern to a controller-specific code, from documentation only.
+ - #41: accuracy evaluation on real captures.
+ - #51: lighting/quality guidance in S6/S9.
+-- Kacper's review of PR #52. Its consumer-side assumptions about `oc_sample` include treating `IO_ERR` (status 7, itself still pending his approval) as a BREAK.
++- Kacper's review of PR #52. Its consumer-side assumptions about `oc_sample` include treating `IO_ERR` (status 7) as a BREAK. *Resolved:* Kacper approved #52 (2026-12-07 UTC), including IO_ERR as a shared status and decisions 1-8; decision 9 (polarity) is confirmed by LIVE data (section 36.6).
+ - Merging the optical tests into `make test`/`asan`/`memcheck` lands with PR #52.
+ - Raw Claude Code transcripts for this work are refreshed in `YL626/transcripts/` but not committed; they are committed at the next milestone.
+ 
+@@ -1815,7 +1815,7 @@ The scan runs before the loop and before `READY`; under the supervisor it will c
+ 
+ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S9 commits onto main in order (`local/s6-base` marks where S6 starts), confirm slice-only diffs, run the full integrated regression (below), then retarget the drafts. If #32 changes first, check the shared-API impact (`oc_position`, `oc_sample`), rebuild the base and replay.
+ 
+-**Outstanding team approvals (Kacper).** Shared interfaces (`oc_sample` status 7 IO_ERR, `oc_position` API and defaults, its use in the hub); the provisional result storage format (emitters 3/4, manual = SYSTEM / origin NONE, 192-byte payload v1); SHARK DOCUMENTED status; the optional fourth BACK button (DESIGN.md); the `oc_input_inject` addition and the DIAGRESULT/DIAGHIST log additions. Restart-policy values and the control-channel byte layouts remain [REVIEW] (CLAUDE.md).
++**Outstanding team approvals (Kacper).** *(Updated in Stage 2A: IO_ERR approved in #52; the revised `oc_position` API approved by Alan; its use in the hub through S6 fusion awaits Kacper's review in the consolidated PR.)* Shared interfaces (`oc_sample` status 7 IO_ERR, `oc_position` API and defaults, its use in the hub); the provisional result storage format (emitters 3/4, manual = SYSTEM / origin NONE, 192-byte payload v1); SHARK DOCUMENTED status; the optional fourth BACK button (DESIGN.md); the `oc_input_inject` addition and the DIAGRESULT/DIAGHIST log additions. Restart-policy values and the control-channel byte layouts remain [REVIEW] (CLAUDE.md).
+ 
+ **Verification so far** (raw evidence per slice under `YL626/evidence/`): every slice ran its targeted unit tests, ASan/UBSan and Valgrind; S9.2 also ran the multiprocess UI suite (plain/ASan/Valgrind, 7/7) and the hub regressions (`test-fusion-mp`/`asan-fusion-mp`, `test-m3a`, `test-multiproc`, `test-live`, `test-ctl-child`). **Not yet run on the merged code:** `make test` / `make asan` / `make memcheck` including the S4 supervisor suites and `test_supervisor`, the full multiprocess Valgrind run (`memcheck-supervisor`), and a fresh-context review of the integrated base.
+ 
+@@ -1927,7 +1927,7 @@ After #32, #50 and #52 are approved and merged: replay only the S6, S7, S8 and S
+ - Kacper's PR #32 (VL6180X reader, `oc_position`) was merged into `main` by Alan: merge commit `b01ebb57a0b4d0c14cb2062bc032bdc0902d10ce`, PR head `2eff020bcea2c4d659005e5800e5b23e6e379643`, previous main `16afc6b`.
+   - The head is four commits ahead of the old dependency `c9bf978`, on which `local/s6-base` (`1072a5c`) and the S6–S10 stack were built and verified. `c9bf978` is kept as the reproducibility reference for that stack.
+   - The four commits: FACTORY offset provenance and SET-to-FACTORY behaviour; the `oc_position` input domain, arithmetic and invalid-window handling; `m3_demo.sh` exit-status propagation, CAPRESULT checks and cleanup; PROMPTLOG.
+-  - The three software review findings are resolved, and the revised `oc_position` interface is approved and compatible with S6. It is still not wired into the hub.
++  - The three software review findings are resolved, and the revised `oc_position` interface is approved and compatible with S6. *(Wording corrected in Stage 2A: S6 fusion in the hub already uses it, on the SIMULATED fusion-test path; section 37.)*
+   - Physical VL6180X verification on the Pi remains mandatory before feature freeze.
+ - The S6–S10 stack is **not** replayed or rebased. That waits until #50 and #52 are approved and merged; then S6..S10 are replayed onto the new `main` in order, followed by a full integrated regression.
+ 
+@@ -2528,7 +2528,7 @@ Docs, evidence and transcript snapshots are committed separately.
+ - Section 34's evaluation limitations.
+ - The S10.5 limitations (BASELINE.md).
+ - The rehearsal limitations: 263 unaccounted samples, descriptor-count variation, undecided release optimisation flags, the preliminary 25 MB projection, unmeasured LIVE Pi write rates.
+-- Awaiting Kacper: IO_ERR, the provisional result storage format, SHARK DOCUMENTED status, the optional BACK button, and review of the control-message byte layouts and restart-policy values.
++- Awaiting Kacper: the provisional result storage format, SHARK DOCUMENTED status, the optional BACK button, and review of the control-message byte layouts and restart-policy values.
+ 
+ ## 36. Strategy B consolidation, Stage 1: `YL626-integration` (2026-12-06; host-only, SIMULATED)
+ 
+@@ -2630,3 +2630,114 @@ median3 removes the interference only while one range overlaps at most one 20 ms
+ - `make test`: exit 0 in 3 min 21 s on code identical to merge commit `3833674` (the only later change was one wording edit in this file before commit). Every suite reports all passed, including `test_multiproc` 8/8, `test_multiproc_live` 6/6, `test_fusion`, `test_diag*`, `test_app`, `test_hub_ui` and `test_supervisor`, which ran #50's `e_capture_end_clears_store_ok` / `e_capture_open_failure_reports_failed` and S10's `e_sui_*` scenarios. Raw log: `YL626/evidence/integration-stage1/`.
+ - `git diff --check`: clean outside raw evidence (#59's i2cdetect output has trailing spaces and stays unedited).
+ - **Not run (deferred to after Stage 2, by instruction):** `make asan`, `make memcheck`, `memcheck-supervisor`, the dedicated multiprocess suites (`test-fusion-mp`, `test-ui-mp`, …), mutation, benchmark and soak campaigns. Nothing in this stage ran on the Pi.
++
++## 37. Strategy B consolidation, Stage 2A: integrated corrections (2026-12-06; host-only, SIMULATED; UNCOMMITTED for review)
++
++**Scope.** Stage 2A of the Strategy B consolidation on `YL626-integration` (base `9f3ba69`): backlog items 1, 2, part of 4, 6, 7, 8 and 9 of 36.8, as corrections A1–A7. Left unstaged and uncommitted for partner review. Nothing pushed, no PR opened or closed, nothing merged into `main`. Kacper's storage engine (`oc_store`), `oc_position`, `oc_distance`, the optical filtering, the ranging cadence and the IR mitigation are unchanged. Provisional timing and calibration values are kept. Stage 2B (37.8) is not started. Raw evidence: `YL626/evidence/integration-stage2a/`.
++
++### 37.1 A1: fusion domain validation on every path into `oc_position_push`
++
++- *Defect (36.8 item 1).* `distance_checks` returned DISCONTINUITY before the range check, and the identity-change path skipped it. An out-of-range OK sample was therefore pushed after the window reset. Since #32 `dbb2185`, `oc_position_push` rejects it with `-EDOM` in a branch commented "unreachable". `out_of_domain` was not counted, and a capture in progress got the wrong terminal reason.
++- *Fix (`src/oc_fusion.c`, `include/oc_fusion.h`).*
++  - `distance_checks` is split into `continuity_check()` and `out_of_domain()`.
++  - The domain check runs on every sample that would reach the push: the ordinary path (no earlier rejection), and the restart paths (new instance or identity change, gap, timestamp backwards), in every state.
++  - On a restart the window is still reset, but the out-of-range value is never pushed.
++  - Each sample increments `out_of_domain` at most once.
++  - Precedence is unchanged. An earlier reason (identity change, discontinuity) remains the terminal reason; OUT_OF_DOMAIN is the reason only when nothing earlier applied.
++  - Checks 1–2 (timestamp, backlog) are not domain-checked, because they never push.
++  - A terminal result stays frozen.
++  - The push-failure branch is kept, now labelled "defensive only". `oc_position` keeps its own validation.
++- *Tests (`tests/test_fusion.c`).* `test_out_of_domain_restart_paths` covers IDLE, ARMING, CAPTURING, CLOSING and terminal states for identity change, gap and timestamp-backwards. It asserts:
++  - the counters (`identity_changes` or `discontinuities`, plus `out_of_domain`, exactly once);
++  - the reason precedence;
++  - the frozen result;
++  - `X.f.pos.rejected == 0`, meaning no rejected push. The existing `test_out_of_domain` cases now assert this too.
++
++### 37.2 A2: storage-health consistency (hub)
++
++- `store_open` is renamed `cap_store_open`. It belongs to the bounded capture only. The persistent store's health is `h->store` plus the new latched `store_errno`. One hub has at most one of the two stores (the parser keeps them mutually exclusive), and neither can overwrite the other's state. #50's `oc_capture_storage_fault` / `cap_store_fault` is unchanged.
++- `diag_store_fault()` returns the latched `store_errno` first, then a FAILED `oc_store` state.
++- `hub_store_ok()` (the STORE_OK bit) requires no fault AND an open owning store. `h->cap` is dereferenced only when it is non-null.
++- `note_diag_store_failure()`: once per hub instance it latches the first persistent-store failure and emits the CRIT `STORE_FAIL` line plus the STORE_FAIL ctl event with the real errno (EIO if it exceeds the wire range). Three sites call it:
++  - the run-time tick (`store_service`);
++  - a failed open (`store_errno = -rc`, e.g. 13);
++  - the close at shutdown.
++- The persistent store is now closed **before** the final STOPPING heartbeat. A close failure (`crc`) is latched and reported twice: as STORE_FAIL, and through the STORE_FAILED bit in that last heartbeat. A clean close leaves neither bit set, so it makes no claim and is not a failure.
++- Unsaved results keep their behaviour: they are shown, marked unsaved, and sensing continues. `diag_report`'s `serr` is now the real store errno, not a fixed `-EIO`. With no store requested it is 0, which is not a failure. The UI shows STORE_FAILED for a requested store that failed to open.
++- `emit_store_recover` wording now distinguishes the capture store ("capture cannot run") from the persistent store ("results are shown unsaved").
++
++**Storage state, final semantics (host-verified).**
++
++| Situation | Hub bits | Supervisor `storage` | DEGRADED | `STORAGE_FINAL status` |
++|---|---|---|---|---|
++| No store (`--capture-dir`/`--store-dir` absent) | none | n/a | no | n/a |
++| Capture or persistent open failure | STORE_FAILED (+ STORE_FAIL, real errno) | failed | yes (`store_fail`) | failed |
++| Store open and healthy | STORE_OK | ok | no | open (if the final heartbeat says so) |
++| Bounded capture finished cleanly | none | unknown (neutral RECONCILED) | no | closed |
++| Persistent store closed cleanly at shutdown | none in the final heartbeat | unknown (neutral, `phase=stopping`) | no | closed |
++| Run-time failure, or close failure at shutdown | STORE_FAILED (+ STORE_FAIL) | failed, never cleared | yes; while stopping `restart=none phase=stopping` | failed |
++| Final heartbeat missing, storage not failed | — | last value | — | unconfirmed (never "closed") |
++
++STORE_OK remains a health indication (approved #50 semantics), never a durability claim. Record durability is still only what the capture result (durable/uncertain) or the store's sync state reports.
++
++### 37.3 A3: shutdown-time storage failure (PR #50 review F1)
++
++- `reconcile_storage_stopping()` is new. While stopping, the current hub instance's authenticated heartbeats keep their identity checks (`on_ctl_msg`, unchanged) and are reconciled for **storage only**: no pipeline or sensor claim is revived, and nothing is restarted. A STOPPING-state heartbeat sets `hub_final_hb`. FAILED is never cleared, and a transition to unknown logs a neutral `RECONCILED … phase=stopping`. So a STORE_FAIL lost at shutdown is recovered from the STORE_FAILED bit in the final heartbeat.
++- `storage_failed()` is new. On a transition into FAILED (from the event or the bit, in any phase, including startup and stopping) it sets FAILED and marks degraded once.
++- `mark_degraded` while stopping still ignores expected exits, EOFs and closures. It accepts only `store_fail`, logging `restart=none phase=stopping`, so historical `degraded=` includes a genuine shutdown-time storage failure.
++- The running `reconcile_hub` had the same gap: a lost STORE_FAIL changed `storage` without degrading. A FAILED transition now goes through `storage_failed()`.
++- `STORAGE_FINAL storage=… status=n/a|failed|unconfirmed|open|closed final_heartbeat=0|1` is new. It is a separate critical line before SUPERVISOR_COUNTERS, because SUPERVISOR_STOP (about 437 bytes) has no room under `OC_FLOG_LINE_MAX` = 512. Missing final evidence is reported as `unconfirmed`, never as success.
++- Test seams (existing patterns only; no new framework):
++  - `OC_FAKE_DROP_EVENTS=6` drops STORE_FAIL in the proxy.
++  - The new `OC_FAKE_DROP_STOPPING_HB=1` drops the hub's STOPPING heartbeats in `tests/ctl_fake_child.c`.
++  - `--test-fsize-limit 1000000` with a pre-populated store of about 1.4 MiB produces a real EFBIG (27) on the close footer, because recovery keeps the newest segment active and it is larger than the limit.
++
++### 37.4 A4: `e_hub_storage_recovers`
++
++The checks are rewritten as ordered evidence for hub instance 3 and then instance 4. Instance 3 must show STORE_RECOVER, then `storage=ok`, then unknown (capture end). Then come its death, the spawn of instance 4, its STORE_RECOVER with `records_kept>0`, RECOVERED, `storage=ok`, then unknown. No `storage=ok` may appear between the death and instance 4's STORE_RECOVER, and there must be no STORE_FAIL. `--capture-ms` is 5000. A mutant that skips instance 4's STORE_OK passes the old test and fails the new one (37.7).
++
++### 37.5 A5: comparisons of padded structs
++
++`tests/same_fields.h` (test-only) adds field-by-field comparators for `oc_flash_result`, `oc_fusion_result`, `oc_diag_result`, `oc_flash_profile` and their members. Integer arrays are compared with `memcmp`.
++- *Value equality of independently produced objects* uses the comparators:
++  - `test_flash.c` `test_determinism`;
++  - `test_fusion.c` `test_determinism`;
++  - `test_diag.c`;
++  - `test_diag_fmt.c` (round-trip);
++  - `test_diag_store.c` (4 sites);
++  - `test_dsess.c` (profile).
++- *"Output left untouched" checks* keep `memcmp`, but against a byte snapshot taken with `memcpy` of the same object instead of a separately initialised struct: `test_pulse.c`, `test_flash.c`, `test_fusion.c` (3 sites), `test_diag.c`, `test_diag_fmt.c` and `test_dsess.c`.
++- Legitimate byte and wire comparisons are untouched.
++- A byte-flip analysis (`A5-01`) shows that every byte the comparators skip is padding.
++- *Limit:* the padding failure could not be reproduced on x86-64 GCC (the objects happened to compare equal), so there is no fail-first evidence for A5. The fix is by construction (the #58 lesson).
++
++### 37.6 A6: `test_multiproc` T3 and inherited descriptors
++
++`tests/mp_harness.h` calls `close_range(3, ~0U, 0)` in the child just before `execv`, on the exec path only. The in-process `fn` path keeps the harness's descriptors, and the descriptors meant to be passed (0–2) are kept. T3's exact fd-count assertions stay strict: hub 7, light and distance 5. So a real descriptor leak in a role still fails T3, while one inherited from the launching environment (VS Code's fd 103) no longer does.
++
++### 37.7 Fail-first evidence (raw files in `YL626/evidence/integration-stage2a/`)
++
++| Item | Against | Result before the fix | After |
++|---|---|---|---|
++| A1 | unmodified `oc_fusion.c` (`9f3ba69`) | `A1-01`: counter and precedence failures plus `pos.rejected` failures on every restart path | `A1-02`: test_fusion all passed (plain, ASan, Valgrind) |
++| A2/A3 new scenarios | unmodified hub and supervisor (`9f3ba69`), test-only changes | `A23-01`: 23 failed checks (open failure: no STORE_FAIL/errno 13, not degraded, no STORAGE_FINAL; close failure: no STORE_FAIL errno 27 after stop, no degraded `phase=stopping`; …) | all `e_store_*` pass |
++| A3 checks added to existing scenarios | supervisor at `9f3ba69` | `A23-02`: `e_reconcile_dropped_store_fail` 2 failed (no DEGRADED, `degraded=0`); `e_capture_open_failure_reports_failed` 2 failed | pass |
++| A4 | mutant (instance 4 never reports STORE_OK) | `A4-01`: old test passes the mutant; new test fails (lines 1235, 1249) | mutant reverted (`cmp`-verified) |
++| A6 | unmodified `mp_harness.h`, extra inherited fd 103 | `A6-01`: T3 fails (hub 8, light 6, distance 6) | `A6-02`: 8/8 with and without the extra fd |
++| A5 | — | not reproducible on x86-64 (37.5) | suites pass (`A5-02`) |
++
++### 37.8 Stage 2B dependencies (not implemented here)
++
++- **Distance hardware-health classifier (Kacper, `oc_distance`).** Interface needed: a per-sample or per-window verdict that separates hardware failure (NACK/timeout/IO_ERR, persistent RANGE_ERR) from measurement invalidity ("no target", out of range). It would drive the distance reader's SENSOR_FAIL / SENSOR_VALID events, so that one lift-off no longer counts as a sensor failure (R2), and the meaning of the hub's DISTANCE_VALID bit. The heartbeat layout is unchanged, so no new bit is assumed.
++- **Separating hardware health, measurement validity and diagnostic readiness** (36.8 item 4) in SYSTEM_STATE and the UI depends on that classifier. Storage parity is done here (A2).
++- **Soak readiness and recovery semantics** (36.8 item 5; #50 R2(e), F5). The definition of `complete` and the `tools/soak` verdict must allow for an idle device with no target and for a clean bounded capture (storage `unknown`). The new `STORAGE_FINAL` line is a candidate verdict input (`failed` fails; `unconfirmed` must not pass as clean), but no soak semantics are finalised here.
++- **VL6180X IR interference (36.7): obligation unchanged.** No mitigation was adopted.
++
++### 37.9 Limitations
++
++- Host-only, SIMULATED. Nothing ran on the Pi; storage and shutdown behaviour on the SD card is unverified.
++- There is no end-to-end test of a capture-mode store failure at shutdown. The capture store is closed by `finish_and_report` before shutdown, and its failures follow #50's tested path.
++- A storage failure at startup now marks the run degraded (historical). This is intentional (a failure is evidence), but it changes the `degraded=` of runs that previously reported 0 with `storage=failed`.
++- `STORAGE_FINAL` relies on the hub's final heartbeat reaching the supervisor. If it is lost, the status is `unconfirmed`: honest, but not diagnostic.
++- A5 has no fail-first evidence on x86-64 (37.5).
++- Verification here is targeted per subsystem (37.10), NOT the full acceptance campaign (36.8 item 10, gates B–C). The full `make asan`, `make memcheck`, full `memcheck-supervisor`, strict `-O2`, mutation and benchmark campaigns are deferred to after Stage 2B.
+15:| 14 | 1 | `status` | 1 OK, 2 SATURATED, 3 NACK, 4 TIMEOUT, 5 RANGE_ERR, 6 STALE, 7 IO_ERR (approved by Kacper as a shared status in the PR #52 review, 2026-12-07 UTC) |
+20:Every IPC message has a 4-byte envelope: version u8, type u8, payload length u16. Types: HELLO, HELLO_ACK, HELLO_REJECT, SAMPLE, BYE. A SAMPLE message is 28 bytes. **Status 7, IO_ERR (S2, issue #14; shared change, approved by Kacper in the PR #52 review; his VL6180X driver also uses it).** A read failed for a reason that is neither a NACK nor a timeout (EIO, EBUSY, arbitration loss, config readback mismatch). Values 1-6 are unchanged. `OC_PROTO_VERSION` stays 1 during this development phase, so a decoder built without IO_ERR support rejects status 7 as malformed (`-EBADMSG`) and is incompatible with this sender; all builds must be updated together. A version bump is a team decision to revisit before any release or soak. As with every non-OK status, `value` must be 0.
+180:**Errors.** A sensor failure is a non-OK sample (NACK / TIMEOUT / IO_ERR / RANGE_ERR, value 0), sent and counted like any other (`non_ok=` in STAT/SUMMARY). The VL6180X adapter re-runs its setup after any failed attempt (unplug/replug recovery). Only a failed clock ends the process (exit 4): a sample without a timestamp is not fabricated. A LIVE input that cannot be opened (missing device, not an I2C adapter) is exit 3 before connecting; there is no fallback to simulation at any point.
+1132:- **Driver.** Setup writes and reads back every ranging setting the driver relies on, including max convergence, 1x scaling and interleaved mode off; a mismatch is `-EPROTO`, which becomes IO_ERR.
+1181:  - hardware and communication health (NACK, TIMEOUT, IO_ERR, VL6180X system-error codes);
+1350:- Kacper's review of PR #52. Its consumer-side assumptions about `oc_sample` include treating `IO_ERR` (status 7) as a BREAK. *Resolved:* Kacper approved #52 (2026-12-07 UTC), including IO_ERR as a shared status and decisions 1-8; decision 9 (polarity) is confirmed by LIVE data (section 36.6).
+1573:- **Shared interfaces:** `oc_sample` status 7 IO_ERR; `oc_position` API and defaults; the hub's use of `oc_position`.
+1818:**Outstanding team approvals (Kacper).** *(Updated in Stage 2A: IO_ERR approved in #52; the revised `oc_position` API approved by Alan; its use in the hub through S6 fusion awaits Kacper's review in the consolidated PR.)* Shared interfaces (`oc_sample` status 7 IO_ERR, `oc_position` API and defaults, its use in the hub); the provisional result storage format (emitters 3/4, manual = SYSTEM / origin NONE, 192-byte payload v1); SHARK DOCUMENTED status; the optional fourth BACK button (DESIGN.md); the `oc_input_inject` addition and the DIAGRESULT/DIAGHIST log additions. Restart-policy values and the control-channel byte layouts remain [REVIEW] (CLAUDE.md).
+2588:- Approved shared-interface decisions are preserved: control layouts and status bits, STORE_OK = health, not durability; DISTANCE_VALID = fresh OK measurement; the `oc_position` revised interface (Alan, 2026-12-03); and IO_ERR, approved by Kacper in the #52 review (the stale "PENDING" wording is Stage 2 item 9).
+2620:   - IO_ERR is still marked PENDING in `oc_sample.h` and §13, but Kacper approved it in #52;

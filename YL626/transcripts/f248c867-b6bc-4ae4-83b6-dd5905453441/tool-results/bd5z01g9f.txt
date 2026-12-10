@@ -1,0 +1,961 @@
+diff --git a/include/oc_lathist.h b/include/oc_lathist.h
+new file mode 100644
+index 0000000..6e6a971
+--- /dev/null
++++ b/include/oc_lathist.h
+@@ -0,0 +1,80 @@
++#ifndef OC_LATHIST_H
++#define OC_LATHIST_H
++/* oc_lathist: bounded-memory latency histogram (S10.3, #39; evaluation
++ * instrumentation, not a graded mechanism by itself).
++ *
++ * ---- Resolution ----
++ * Values are microseconds (nanosecond inputs are truncated to whole us).
++ * Buckets 0..7 hold the values 0..7 exactly. Above that, every power-of-two
++ * range [2^e, 2^(e+1)) for e = 3 .. OC_LATHIST_MAX_EXP-1 is split into
++ * 2^OC_LATHIST_SUB_BITS = 8 equal sub-buckets, so a bucket is at most 1/8 =
++ * 12.5 % as wide as its lower bound (values up to 15 us are exact). With
++ * OC_LATHIST_MAX_EXP = 27 the binned range is 0 .. 2^27-1 us (about 134 s) in
++ * OC_LATHIST_BUCKETS = 200 buckets of 64-bit counts (1.6 KiB, fixed).
++ *
++ * ---- Out-of-range values ----
++ *  over  a value >= 2^OC_LATHIST_MAX_EXP us: counted, not binned; it ranks
++ *        above every binned value. max_us stays exact.
++ *  neg   a receive time earlier than the generation time (impossible on one
++ *        CLOCK_MONOTONIC unless a stamp is wrong): counted, not binned, and
++ *        excluded from percentiles and from min/max.
++ *
++ * ---- Percentiles ----
++ * Nearest rank over the n - neg ranked observations: the q-quantile is the
++ * smallest recorded value v with at least ceil(q * N) observations <= v. The
++ * histogram returns the UPPER bound of the bucket holding that rank, clamped
++ * to max_us. The result is never below the exact nearest-rank value and at
++ * most 12.5 % (or 1 us below 16 us) above it: a conservative bound against
++ * "p99 <= X" targets. If the rank falls among the overflow values the query
++ * reports -ERANGE (the quantile is at least 2^OC_LATHIST_MAX_EXP us).
++ *
++ * Histograms with the same layout merge exactly by adding counts; the sparse
++ * text form ("idx:count,...") exists for that (evaluation tools merge
++ * interval histograms of one experiment phase).
++ *
++ * Not thread-safe; owned by one caller. No allocation. */
++#include <stddef.h>
++#include <stdint.h>
++
++#define OC_LATHIST_SUB_BITS 3u
++#define OC_LATHIST_SUB (1u << OC_LATHIST_SUB_BITS)
++#define OC_LATHIST_MAX_EXP 27u
++#define OC_LATHIST_BUCKETS (OC_LATHIST_SUB + (OC_LATHIST_MAX_EXP - OC_LATHIST_SUB_BITS) * OC_LATHIST_SUB)
++#define OC_LATHIST_LIMIT_US (1ull << OC_LATHIST_MAX_EXP)   /* first overflow value */
++
++struct oc_lathist {
++    uint64_t count[OC_LATHIST_BUCKETS];
++    uint64_t n;          /* every observation, incl. over and neg */
++    uint64_t over;       /* >= OC_LATHIST_LIMIT_US, not binned */
++    uint64_t neg;        /* receive before generation, not binned */
++    uint64_t min_us;     /* over non-negative observations; valid if n > neg */
++    uint64_t max_us;
++    uint64_t sum_us;     /* saturating */
++};
++
++void oc_lathist_reset(struct oc_lathist *h);
++
++/* Bucket index of a value in us (OC_LATHIST_BUCKETS for an overflow value). */
++unsigned oc_lathist_bucket(uint64_t us);
++
++/* Inclusive bounds of bucket idx (< OC_LATHIST_BUCKETS). */
++uint64_t oc_lathist_bucket_lo(unsigned idx);
++uint64_t oc_lathist_bucket_hi(unsigned idx);
++
++void oc_lathist_add_us(struct oc_lathist *h, uint64_t us);
++/* One sample-to-receiver latency: rx_ns - gen_ns (both CLOCK_MONOTONIC). */
++void oc_lathist_add_ns(struct oc_lathist *h, uint64_t gen_ns, uint64_t rx_ns);
++
++/* The num/den quantile (0 < num <= den) as described above.
++ * Returns 0 and *out_us, -ENODATA if nothing is ranked, -ERANGE if the rank
++ * is an overflow value, -EINVAL for bad arguments (incl. den > 1000000). */
++int oc_lathist_quantile_us(const struct oc_lathist *h, uint64_t num, uint64_t den, uint64_t *out_us);
++
++/* Writes nonzero buckets from index *pos on as "idx:count" separated by ','
++ * into buf (always NUL-terminated if cap > 0), stopping before an entry that
++ * would not fit. Advances *pos past what was written (OC_LATHIST_BUCKETS when
++ * done). Returns the number of entries written, or -EINVAL (bad arguments, or
++ * cap too small for even one entry while entries remain). */
++int oc_lathist_format_sparse(const struct oc_lathist *h, unsigned *pos, char *buf, size_t cap);
++
++#endif
+diff --git a/src/oc_hub.c b/src/oc_hub.c
+index 0917dd7..d55cd7c 100644
+--- a/src/oc_hub.c
++++ b/src/oc_hub.c
+@@ -280,7 +280,9 @@ static int service_slot(struct oc_hub *h, unsigned i)
+         if (rc == -EAGAIN)
+             break;
+         if (rc == -EPIPE) {
+-            end_conn(h, i, OC_HUB_CLOSE_EOF);
++            /* S10.2 (DP-2): a reset no longer ends the connection at once; the
++             * queued data was read first, and the reason stays RESET. */
++            end_conn(h, i, slot->conn.reset ? OC_HUB_CLOSE_RESET : OC_HUB_CLOSE_EOF);
+             break;
+         }
+         if (rc == -ECONNRESET) {
+diff --git a/src/oc_hub_ui.c b/src/oc_hub_ui.c
+index 39e3fd9..e2ad670 100644
+--- a/src/oc_hub_ui.c
++++ b/src/oc_hub_ui.c
+@@ -63,6 +63,30 @@ static int screen_flush(void *ctx, const struct oc_disp *d, uint32_t rows)
+     return 0;
+ }
+ 
++/* S10.1: reads and discards pending input, at most `max` bytes. Returns true
++ * when the discard is over: the input read empty (EAGAIN), or EOF / a read
++ * error, which are not handled here but by the next normal read (a pipe or
++ * FIFO keeps reporting EOF and stays poll-ready; a failing descriptor keeps
++ * failing). Returns false when the bound was reached first. */
++static bool discard_pending(struct oc_hub_ui *u, size_t max)
++{
++    char buf[OC_HUB_UI_READ_MAX];
++    size_t done = 0;
++    while (done < max) {
++        const size_t want = max - done < sizeof buf ? max - done : sizeof buf;
++        const ssize_t n = read(u->cfg.in_fd, buf, want);
++        if (n > 0) {
++            done += (size_t)n;
++            u->st.stale_discarded += (uint64_t)n;
++            continue;
++        }
++        if (n < 0 && errno == EINTR)
++            continue;
++        return true;                   /* EAGAIN (empty), EOF or an error: stop discarding */
++    }
++    return false;                      /* bound reached: more may be pending */
++}
++
+ int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
+ {
+     if (u == nullptr || cfg == nullptr || cfg->screen_fd < 0 || cfg->in_fd < 0 || cfg->screen_fd == cfg->in_fd ||
+@@ -108,6 +132,10 @@ int oc_hub_ui_init(struct oc_hub_ui *u, const struct oc_hub_ui_cfg *cfg)
+     u->in_flags_orig = ifl;
+     u->active = true;
+     u->in_open = true;
++    /* Input typed before this UI existed (e.g. while a previous hub was down)
++     * was pressed against no screen of ours: discard it, bounded. */
++    u->discarding = !discard_pending(u, OC_HUB_UI_DISCARD_MAX);
++    u->st.discard_capped = u->discarding;
+     return 0;
+ }
+ 
+@@ -120,7 +148,7 @@ uint64_t oc_hub_ui_next_ns(const struct oc_hub_ui *u, uint64_t now_ns)
+ {
+     if (u == nullptr)
+         return UINT64_MAX;
+-    const bool work = !oc_app_headless(&u->app) || u->app.pending.kind != OC_APP_CMD_NONE ||
++    const bool work = !oc_app_headless(&u->app) || u->discarding || u->app.pending.kind != OC_APP_CMD_NONE ||
+                       u->app.inflight.kind != OC_APP_CMD_NONE;
+     return work ? now_ns + OC_HUB_UI_REFRESH_NS : UINT64_MAX;
+ }
+@@ -219,7 +247,9 @@ int oc_hub_ui_service(struct oc_hub_ui *u, uint64_t now_ns, const struct oc_app_
+     if (u == nullptr || v == nullptr)
+         return -EINVAL;
+     const uint64_t t0 = mono_ns();
+-    if (in_ready)
++    if (u->discarding && u->in_open)   /* without a readiness hint too: the end is EAGAIN */
++        u->discarding = !discard_pending(u, OC_HUB_UI_DISCARD_PASS);
++    else if (in_ready)
+         read_keys(u);
+     run_cmds(u, now_ns);
+     const int rc = oc_app_step(&u->app, now_ns, v);
+diff --git a/src/oc_ipc.c b/src/oc_ipc.c
+index 43ac4b7..92606f4 100644
+--- a/src/oc_ipc.c
++++ b/src/oc_ipc.c
+@@ -4,10 +4,12 @@
+ 
+ #include <errno.h>
+ #include <fcntl.h>
++#include <linux/sockios.h>   /* SIOCINQ */
+ #include <limits.h>
+ #include <poll.h>
+ #include <stddef.h>
+ #include <string.h>
++#include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
+ #include <sys/uio.h>
+@@ -21,7 +23,7 @@ static int mono_now(uint64_t *out)
+ {
+     struct timespec ts;
+     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+-        return -errno;
++        return errno != 0 ? -errno : -EIO;   /* never 0: *out is not set on failure */
+     *out = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+     return 0;
+ }
+@@ -150,6 +152,7 @@ static void adopt(struct oc_ipc_conn *c, int fd, bool connecting, const struct o
+     /* counters are kept: they belong to the object, not to one connection */
+     c->fd = fd;
+     c->open = true;
++    c->reset = false;                /* per connection (S10.2) */
+     c->connecting = connecting;
+     c->sndbuf = sndbuf;
+     c->peer = peer != nullptr ? *peer : (struct oc_ipc_peer){0};
+@@ -484,25 +487,43 @@ int oc_ipc_recv(struct oc_ipc_conn *c, struct oc_ipc_msg *out)
+     struct iovec iov = {.iov_base = buf, .iov_len = sizeof buf};
+     struct msghdr mh = {.msg_iov = &iov, .msg_iovlen = 1};
+     ssize_t n;
+-    do {
++    bool reset_retried = false;
++    for (;;) {
+         mh.msg_flags = 0;
+         /* MSG_TRUNC: the return value is the datagram's real length even when
+          * it is larger than the buffer; the excess is discarded. */
+         n = recvmsg(c->fd, &mh, MSG_DONTWAIT | MSG_TRUNC);
+-    } while (n < 0 && errno == EINTR);
+-    if (n < 0)
++        if (n >= 0)
++            break;
++        if (errno == EINTR)
++            continue;
++        if (errno == ECONNRESET && !reset_retried) {
++            /* DP-2: the peer exited with our data unread. Its own datagrams
++             * may still be queued; the error is cleared by this report, so
++             * record it and keep reading (once per call). */
++            c->reset = true;
++            c->st.rx_resets++;
++            reset_retried = true;
++            continue;
++        }
+         return (errno == EAGAIN || errno == EWOULDBLOCK) ? -EAGAIN : -errno;
++    }
+     if (n == 0) {
+         /* EOF, or a zero-length datagram from a misbehaving peer: on SEQPACKET
+-         * both read as 0. Only a hung-up socket is EOF. */
++         * both read as 0. DP-1: EOF only if the peer hung up AND nothing is
++         * queued (SIOCINQ counts every queued byte on SEQPACKET), else the
++         * zero-length datagram is consumed and the queued data stays readable. */
+         struct pollfd hp = {.fd = c->fd, .events = POLLIN};
+         int pr;
+         do {
+             pr = poll(&hp, 1, 0);
+         } while (pr < 0 && errno == EINTR);
+-        if (pr > 0 && (hp.revents & (POLLHUP | POLLERR)) != 0)
+-            return -EPIPE;
+-        c->st.rx_malformed++;      /* consumed; the connection is still up */
++        if (pr > 0 && (hp.revents & (POLLHUP | POLLERR)) != 0) {
++            int inq = 0;
++            if (ioctl(c->fd, SIOCINQ, &inq) != 0 || inq == 0)
++                return -EPIPE;     /* nothing left (or cannot tell: the peer is gone) */
++        }
++        c->st.rx_malformed++;      /* consumed; queued data (if any) is still readable */
+         return -EBADMSG;
+     }
+ 
+diff --git a/src/oc_lathist.c b/src/oc_lathist.c
+new file mode 100644
+index 0000000..85440a8
+--- /dev/null
++++ b/src/oc_lathist.c
+@@ -0,0 +1,118 @@
++/* oc_lathist: bounded latency histogram (see include/oc_lathist.h). */
++#include "oc_lathist.h"
++
++#include <errno.h>
++#include <stdio.h>
++#include <string.h>
++
++static_assert(OC_LATHIST_BUCKETS == 200u, "layout is part of the evaluation tools' contract");
++
++void oc_lathist_reset(struct oc_lathist *h)
++{
++    if (h != nullptr)
++        memset(h, 0, sizeof *h);
++}
++
++unsigned oc_lathist_bucket(uint64_t us)
++{
++    if (us < OC_LATHIST_SUB)
++        return (unsigned)us;
++    if (us >= OC_LATHIST_LIMIT_US)
++        return OC_LATHIST_BUCKETS;
++    const unsigned e = 63u - (unsigned)__builtin_clzll(us);          /* 3 .. MAX_EXP-1 */
++    const unsigned sub = (unsigned)(us >> (e - OC_LATHIST_SUB_BITS)) & (OC_LATHIST_SUB - 1u);
++    return OC_LATHIST_SUB + (e - OC_LATHIST_SUB_BITS) * OC_LATHIST_SUB + sub;
++}
++
++uint64_t oc_lathist_bucket_lo(unsigned idx)
++{
++    if (idx < OC_LATHIST_SUB)
++        return idx;
++    const unsigned k = idx - OC_LATHIST_SUB;
++    const unsigned shift = k / OC_LATHIST_SUB;                        /* e - SUB_BITS */
++    return (uint64_t)(OC_LATHIST_SUB + k % OC_LATHIST_SUB) << shift;
++}
++
++uint64_t oc_lathist_bucket_hi(unsigned idx)
++{
++    if (idx < OC_LATHIST_SUB)
++        return idx;
++    const unsigned shift = (idx - OC_LATHIST_SUB) / OC_LATHIST_SUB;
++    return oc_lathist_bucket_lo(idx) + (1ull << shift) - 1u;
++}
++
++void oc_lathist_add_us(struct oc_lathist *h, uint64_t us)
++{
++    if (h == nullptr)
++        return;
++    if (h->n == h->neg || us < h->min_us)
++        h->min_us = us;
++    if (us > h->max_us)
++        h->max_us = us;
++    h->n++;
++    h->sum_us = us > UINT64_MAX - h->sum_us ? UINT64_MAX : h->sum_us + us;
++    const unsigned b = oc_lathist_bucket(us);
++    if (b == OC_LATHIST_BUCKETS)
++        h->over++;
++    else
++        h->count[b]++;
++}
++
++void oc_lathist_add_ns(struct oc_lathist *h, uint64_t gen_ns, uint64_t rx_ns)
++{
++    if (h == nullptr)
++        return;
++    if (rx_ns < gen_ns) {
++        h->n++;
++        h->neg++;
++        return;
++    }
++    oc_lathist_add_us(h, (rx_ns - gen_ns) / 1000u);
++}
++
++int oc_lathist_quantile_us(const struct oc_lathist *h, uint64_t num, uint64_t den, uint64_t *out_us)
++{
++    if (h == nullptr || out_us == nullptr || num == 0 || den == 0 || num > den || den > 1000000u)
++        return -EINVAL;
++    const uint64_t ranked = h->n - h->neg;
++    if (ranked == 0)
++        return -ENODATA;
++    /* rank = ceil(num * ranked / den), split so nothing overflows (den <= 1e6) */
++    const uint64_t rank = ranked / den * num + ((ranked % den) * num + den - 1u) / den;
++    uint64_t cum = 0;
++    for (unsigned i = 0; i < OC_LATHIST_BUCKETS; i++) {
++        cum += h->count[i];
++        if (cum >= rank) {
++            const uint64_t hi = oc_lathist_bucket_hi(i);
++            *out_us = hi < h->max_us ? hi : h->max_us;
++            return 0;
++        }
++    }
++    return -ERANGE;                       /* the rank is among the overflow values */
++}
++
++int oc_lathist_format_sparse(const struct oc_lathist *h, unsigned *pos, char *buf, size_t cap)
++{
++    if (h == nullptr || pos == nullptr || buf == nullptr || cap == 0)
++        return -EINVAL;
++    buf[0] = '\0';
++    size_t used = 0;
++    int wrote = 0;
++    unsigned i = *pos;
++    for (; i < OC_LATHIST_BUCKETS; i++) {
++        if (h->count[i] == 0)
++            continue;
++        char e[48];
++        const int len = snprintf(e, sizeof e, "%s%u:%llu", wrote > 0 ? "," : "", i,
++                                 (unsigned long long)h->count[i]);
++        if (len < 0 || (size_t)len >= cap - used)
++            break;
++        memcpy(buf + used, e, (size_t)len + 1u);
++        used += (size_t)len;
++        wrote++;
++    }
++    *pos = i;
++    if (wrote == 0 && i < OC_LATHIST_BUCKETS)
++        return -EINVAL;                   /* not even one entry fits */
++    return wrote;
++}
+diff --git a/src/oc_role.c b/src/oc_role.c
+index e2cb441..94f4614 100644
+--- a/src/oc_role.c
++++ b/src/oc_role.c
+@@ -30,7 +30,7 @@ enum opt_id {
+     O_DIST_INST, O_PERIOD, O_STAT, O_LIFETIME, O_FAULT, O_HELLO_TO, O_HEADROOM,
+     O_CAP_DIR, O_CAP_MS, O_CAP_ARM, O_CAP_FRESH, O_CAP_SEG, O_CAP_TSEG, O_FSIZE,
+     O_SUPERVISED, O_HB_MS, O_SIM_FLASH, O_SIM_MOVE, O_FUS_BEGIN, O_FUS_ATTEMPTS, O_STORE_DIR,
+-    O_UI, O_COUNT
++    O_UI, O_UI_IN, O_UI_OUT, O_COUNT
+ };
+ 
+ struct optdef {
+@@ -72,6 +72,8 @@ static const struct optdef OPTS[] = {
+     {"--fusion-test-attempts", true, R_HUB, O_FUS_ATTEMPTS},
+     {"--store-dir", true, R_HUB, O_STORE_DIR},
+     {"--ui", true, R_HUB, O_UI},
++    {"--ui-in", true, R_HUB, O_UI_IN},
++    {"--ui-out", true, R_HUB, O_UI_OUT},
+ };
+ 
+ static int fail(char *err, size_t cap, const char *what, const char *detail)
+@@ -288,6 +290,15 @@ static int apply_opt(struct oc_role_opts *o, const struct optdef *d, const char
+         else
+             return fail(err, errcap, "--ui must be cli or cli3", val);
+         return 0;
++    case O_UI_IN:
++    case O_UI_OUT:
++        if (val == nullptr || val[0] != '/')
++            return fail(err, errcap, "--ui-in / --ui-out must be absolute paths", val);
++        if (d->id == O_UI_IN)
++            o->ui_in = val;
++        else
++            o->ui_out = val;
++        return 0;
+     case O_COUNT:
+         break;
+     }
+@@ -369,10 +380,10 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
+         /* Supervised: authorization arrives only as AUTHORIZE over fd 3. */
+         if (seen[O_FUS_BEGIN] || seen[O_FUS_ATTEMPTS])
+             return fail(err, errcap, "--fusion-test-begin-ms requires --unsupervised-test", nullptr);
+-        if (seen[O_UI])
++        if (seen[O_UI] && (!seen[O_UI_IN] || !seen[O_UI_OUT]))
+             return fail(err, errcap,
+-                        "--ui is not yet available under the supervisor (option forwarding: #42)",
+-                        nullptr);
++                        "--ui under --supervised requires --ui-in and --ui-out (dedicated "
++                        "endpoints; never the supervisor's inherited stdio)", nullptr);
+         if (seen[O_UNSUP] || seen[O_LIGHT_INST] || seen[O_DIST_INST])
+             return fail(err, errcap,
+                         "--supervised excludes --unsupervised-test, --light-instance and "
+@@ -405,6 +416,15 @@ int oc_role_parse(int argc, char **argv, struct oc_role_opts *o, char *err, size
+         if (seen[O_STORE_DIR] && oc_role_paths_overlap(o->store_dir, o->runtime_dir))
+             return fail(err, errcap, "--store-dir must be separate from --runtime-dir",
+                         o->store_dir);
++        if ((seen[O_UI_IN] || seen[O_UI_OUT]) && !seen[O_UI])
++            return fail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
++        if (seen[O_UI_IN] != seen[O_UI_OUT])
++            return fail(err, errcap, "--ui-in and --ui-out go together", nullptr);
++        if (seen[O_UI_IN] && oc_role_paths_overlap(o->ui_in, o->ui_out))
++            return fail(err, errcap, "--ui-in and --ui-out must be different endpoints", o->ui_in);
++        if (seen[O_UI_IN] && (oc_role_paths_overlap(o->ui_in, o->runtime_dir) ||
++                              oc_role_paths_overlap(o->ui_out, o->runtime_dir)))
++            return fail(err, errcap, "UI endpoints must be outside --runtime-dir", nullptr);
+         if (seen[O_UI] && (seen[O_FUS_BEGIN] || seen[O_CAP_DIR]))
+             return fail(err, errcap,
+                         "--ui excludes --fusion-test-begin-ms and --capture-dir (the UI owns the "
+@@ -509,8 +529,9 @@ void oc_role_usage(FILE *out)
+           "                 [--fusion-test-begin-ms N [--fusion-test-attempts N]]   (sim only:\n"
+           "                  position-gated captures with the SYNTHETIC test definition)\n"
+           "                 [--store-dir DIR]   (S7.2: keep diagnostic results; not with --capture-dir)\n"
+-          "                 [--ui cli|cli3]   (S9.2: text UI; keys u/d/b/e on stdin, SCREEN lines on\n"
+-          "                  stdout; cli3 = three buttons, no BACK key; not supervised yet: #42)\n"
++          "                 [--ui cli|cli3 [--ui-in FIFO --ui-out FIFO]]   (S9.2/S10.1: text UI; keys\n"
++          "                  u/d/b/e, SCREEN lines; on stdin/stderr, or on the dedicated FIFOs the hub\n"
++          "                  opens itself (required under --supervised); cli3 = no BACK key)\n"
+           "       openchair --role light|distance (--input sim|live | --simulate)\n"
+           "                 --runtime-dir DIR --session-id HEX --instance N\n"
+           "                 [--i2c-dev PATH]   (live only; default " OC_I2C_DEV_DEFAULT ")\n"
+diff --git a/src/oc_role_hub.c b/src/oc_role_hub.c
+index a45954a..b71f742 100644
+--- a/src/oc_role_hub.c
++++ b/src/oc_role_hub.c
+@@ -10,6 +10,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/resource.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ 
+ #include "oc_backoff.h"
+@@ -20,6 +21,7 @@
+ #include "oc_fusion.h"
+ #include "oc_hub.h"
+ #include "oc_hub_ui.h"
++#include "oc_lathist.h"
+ #include "oc_role_ctl.h"
+ #include "oc_runlog.h"
+ #include "oc_sim_source.h"
+@@ -57,12 +59,28 @@ struct src_acc {
+     uint64_t origin_bad;        /* origin != the session's input mode */
+ };
+ 
++/* S10.3 (#39): sample-to-hub latency (hub_rx_ns - sample t_mono_ns, both
++ * CLOCK_MONOTONIC) of every delivered sample, one interval histogram per
++ * source. An interval holds ONE (instance, generation); it is reported and
++ * reset at each periodic STAT tick, when the identity changes, and at orderly
++ * exit, as one SAMPLAT line plus SAMPLATB bucket lines (oc_lathist sparse
++ * form). iv counts reported intervals per source over the process lifetime,
++ * so a dropped routine line shows as an iv gap (and in log_dropped). Fixed
++ * memory; one bucket increment per sample; no per-sample output. */
++struct lat_acc {
++    struct oc_lathist h;
++    uint32_t inst, gen;
++    uint64_t iv;                /* intervals reported so far */
++    uint64_t first_rx_ns, last_rx_ns;
++};
++
+ struct hub_run {
+     uint8_t origin;             /* enum oc_origin every sample must carry (from --input) */
+     bool store_open;            /* S4.5D: this process opened and recovered the store (STORE_OK bit) */
+     const char *origin_name;
+     struct oc_runlog log;
+     struct src_acc acc[OC_SOURCE_DISTANCE + 1];
++    struct lat_acc lat[OC_SOURCE_DISTANCE + 1];   /* S10.3 */
+     uint64_t backoffs;          /* accept-error backoffs entered */
+     uint64_t iter;              /* main-loop iterations */
+     struct oc_capture *cap;     /* M3-A capture, or NULL */
+@@ -101,6 +119,7 @@ struct hub_run {
+     /* S9.2: user interface (--ui); fus_on then means "a session is bound" */
+     bool ui_on;
+     struct oc_hub_ui ui;
++    int ui_in_fd, ui_out_fd;    /* S10.1: dedicated endpoints this process opened and owns, -1 none */
+     const struct oc_role_opts *opts;
+     struct oc_diag_hist_entry hist[OC_APP_RING];   /* start-up readback, newest first */
+     size_t n_hist;
+@@ -157,6 +176,75 @@ static const char *close_name(enum oc_hub_close_reason r)
+     return (unsigned)r < sizeof N / sizeof N[0] ? N[r] : "?";
+ }
+ 
++static void pct_str(const struct oc_lathist *l, uint64_t num, uint64_t den, char *out, size_t cap)
++{
++    uint64_t v = 0;
++    const int rc = oc_lathist_quantile_us(l, num, den, &v);
++    if (rc == 0)
++        snprintf(out, cap, "%llu", (unsigned long long)v);
++    else
++        snprintf(out, cap, "%s", rc == -ERANGE ? "over" : "-");
++}
++
++/* Reports and resets one source's latency interval (no-op when empty).
++ * Routine lines: a full pipe drops them (counted in log_dropped); the parser
++ * detects that from iv and parts. */
++static void lat_flush(struct hub_run *h, unsigned src, const char *why)
++{
++    struct lat_acc *a = &h->lat[src];
++    if (a->h.n == 0)
++        return;
++    enum { PAYLOAD = 340 };
++    static_assert(PAYLOAD + 130 < OC_RUNLOG_MAX, "SAMPLATB line must fit the runlog bound");
++    char b[PAYLOAD];
++    unsigned parts = 0;
++    for (unsigned pos = 0; pos < OC_LATHIST_BUCKETS;) {
++        if (oc_lathist_format_sparse(&a->h, &pos, b, sizeof b) < 0)
++            break;
++        if (b[0] != '\0')
++            parts++;
++    }
++    a->iv++;
++    char p50[24], p95[24], p99[24];
++    pct_str(&a->h, 50, 100, p50, sizeof p50);
++    pct_str(&a->h, 95, 100, p95, sizeof p95);
++    pct_str(&a->h, 99, 100, p99, sizeof p99);
++    const bool ranked = a->h.n > a->h.neg;
++    (void)oc_runlog_line(&h->log,
++                         "SAMPLAT src=%s inst=%u gen=%u iv=%llu why=%s first_rx_us=%llu last_rx_us=%llu "
++                         "n=%llu neg=%llu over=%llu min_us=%llu p50_us=%s p95_us=%s p99_us=%s max_us=%llu "
++                         "sum_us=%llu parts=%u hub_inst=%u",
++                         src_name(src), a->inst, a->gen, (unsigned long long)a->iv, why,
++                         (unsigned long long)(a->first_rx_ns / 1000u), (unsigned long long)(a->last_rx_ns / 1000u),
++                         (unsigned long long)a->h.n, (unsigned long long)a->h.neg,
++                         (unsigned long long)a->h.over, (unsigned long long)(ranked ? a->h.min_us : 0), p50,
++                         p95, p99, (unsigned long long)a->h.max_us, (unsigned long long)a->h.sum_us, parts,
++                         h->opts->instance);
++    unsigned k = 0;
++    for (unsigned pos = 0; pos < OC_LATHIST_BUCKETS;) {
++        if (oc_lathist_format_sparse(&a->h, &pos, b, sizeof b) < 0 || b[0] == '\0')
++            break;
++        (void)oc_runlog_line(&h->log, "SAMPLATB src=%s inst=%u gen=%u iv=%llu hub_inst=%u part=%u/%u b=%s",
++                             src_name(src), a->inst, a->gen, (unsigned long long)a->iv, h->opts->instance, ++k,
++                             parts, b);
++    }
++    oc_lathist_reset(&a->h);
++}
++
++static void lat_record(struct hub_run *h, const struct oc_hub_sample_info *i)
++{
++    struct lat_acc *a = &h->lat[i->source];
++    if (a->h.n > 0 && (a->inst != i->instance || a->gen != i->generation))
++        lat_flush(h, i->source, "identity");
++    if (a->h.n == 0) {
++        a->inst = i->instance;
++        a->gen = i->generation;
++        a->first_rx_ns = i->hub_rx_ns;
++    }
++    a->last_rx_ns = i->hub_rx_ns;
++    oc_lathist_add_ns(&a->h, i->sample->t_mono_ns, i->hub_rx_ns);
++}
++
+ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
+ {
+     struct hub_run *h = ctx;
+@@ -166,6 +254,7 @@ static void on_sample(void *ctx, const struct oc_hub_sample_info *i)
+         return;
+     struct src_acc *a = &h->acc[i->source];
+     a->cb_samples++;
++    lat_record(h, i);
+     bool bad = false;
+     if (i->origin != h->origin || i->sample->origin != h->origin) {
+         a->origin_bad++;
+@@ -257,7 +346,7 @@ static int fmt_src(struct hub_run *h, const struct oc_hub *hub, unsigned src, bo
+         "SRC src=%s state=%s avail=%d authorized=%d inst=%u gen=%u accepted=%llu lost=%llu "
+         "unobs=%llu dup=%llu regr=%llu ts_back=%llu last_seq=%u st_ok=%llu st_other=%llu "
+         "ident_mismatch=%llu conns=%llu reconn=%llu resets=%llu cb_samples=%llu "
+-        "check_fail=%llu origin_bad=%llu";
++        "check_fail=%llu origin_bad=%llu hub_inst=%u";
+ #define SRC_ARGS                                                                              \
+     src_name(src), state_name(st.state), st.available, st.authorized, st.instance,           \
+         st.generation, (unsigned long long)st.seq.accepted, (unsigned long long)st.seq.lost, \
+@@ -267,7 +356,7 @@ static int fmt_src(struct hub_run *h, const struct oc_hub *hub, unsigned src, bo
+         (unsigned long long)st.identity_mismatches, (unsigned long long)st.connections,      \
+         (unsigned long long)st.reconnects, (unsigned long long)st.resets,                    \
+         (unsigned long long)a->cb_samples, (unsigned long long)a->check_fail,                \
+-        (unsigned long long)a->origin_bad
++        (unsigned long long)a->origin_bad, h->opts->instance
+     if (critical)
+         return oc_runlog_critical(&h->log, OC_HUB_ROLE_CRITICAL_MS, fmt, SRC_ARGS);
+     (void)oc_runlog_line(&h->log, fmt, SRC_ARGS);
+@@ -301,6 +390,8 @@ static void emit_periodic(struct hub_run *h, const struct oc_hub *hub)
+     fmt_hub_stat(h, hub, "STAT");
+     (void)fmt_src(h, hub, OC_SOURCE_LIGHT, false);
+     (void)fmt_src(h, hub, OC_SOURCE_DISTANCE, false);
++    lat_flush(h, OC_SOURCE_LIGHT, "period");
++    lat_flush(h, OC_SOURCE_DISTANCE, "period");
+     emit_capture_progress(h);
+     emit_fusion_status(h);
+     ui_stat(h, "STAT");
+@@ -911,6 +1002,40 @@ static void ui_view(struct hub_run *h, uint64_t now, struct oc_app_view *v)
+     }
+ }
+ 
++/* S10.1 (#42): opens one dedicated UI endpoint. The hub's own open file
++ * description (so O_NONBLOCK never leaks into the supervisor's inherited
++ * stdio), close-on-exec, never a controlling terminal. Only FIFOs are accepted
++ * for now: SCREEN lines are shorter than PIPE_BUF, so a nonblocking write is
++ * all or nothing and a consumer never sees a torn line. Terminals, the PiTFT
++ * and GPIO devices are later backends, chosen on the hardware. A screen FIFO
++ * without a reader fails with ENXIO. Returns the descriptor or -errno. */
++static int open_ui_endpoint(const char *path, int acc)
++{
++    const int fd = open(path, acc | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
++    if (fd < 0)
++        return -errno;
++    struct stat st;
++    if (fstat(fd, &st) != 0) {
++        const int e = -errno;
++        close(fd);
++        return e;
++    }
++    if (!S_ISFIFO(st.st_mode)) {
++        close(fd);
++        return -EINVAL;
++    }
++    return fd;
++}
++
++static void ui_close_endpoints(struct hub_run *h)
++{
++    if (h->ui_in_fd >= 0)
++        close(h->ui_in_fd);
++    if (h->ui_out_fd >= 0)
++        close(h->ui_out_fd);
++    h->ui_in_fd = h->ui_out_fd = -1;
++}
++
+ static void ui_stat(struct hub_run *h, const char *tag)
+ {
+     if (!h->ui_on)
+@@ -936,12 +1061,13 @@ static void ui_stat(struct hub_run *h, const char *tag)
+         &h->log,
+         "UIINPUT tag=%s keys=%llu keys_ignored=%llu input_dropped=%llu discarded_overflow=%llu "
+         "discarded_stale=%llu discarded_transition=%llu cmds=%llu acks_ignored=%llu timeouts=%llu "
+-        "not_current=%llu ring=%zu in_eof=%d in_err=%d out_err=%d",
++        "not_current=%llu ring=%zu in_eof=%d in_err=%d out_err=%d stale_input=%llu discarding=%d",
+         tag, (unsigned long long)s->keys, (unsigned long long)s->keys_ignored,
+         (unsigned long long)h->ui.in.st.dropped, (unsigned long long)a->discarded_overflow,
+         (unsigned long long)a->discarded_stale, (unsigned long long)a->discarded_transition,
+         (unsigned long long)s->cmds, (unsigned long long)a->acks_ignored, (unsigned long long)a->timeouts,
+-        (unsigned long long)a->results_not_current, h->ui.app.ring_n, s->in_eof, s->in_err, s->out_err);
++        (unsigned long long)a->results_not_current, h->ui.app.ring_n, s->in_eof, s->in_err, s->out_err,
++        (unsigned long long)s->stale_discarded, h->ui.discarding);
+ }
+ 
+ /* One UI pass from the loop: keys, commands, screen. Never blocks: input and
+@@ -1229,6 +1355,7 @@ int oc_role_hub_run(const struct oc_role_opts *o)
+ {
+     static struct hub_run h;            /* large with the UI; one per process */
+     memset(&h, 0, sizeof h);
++    h.ui_in_fd = h.ui_out_fd = -1;
+     h.opts = o;
+     h.origin = oc_role_input_origin(o->input);
+     h.origin_name = oc_role_origin_name(h.origin);
+@@ -1422,23 +1549,58 @@ int oc_role_hub_run(const struct oc_role_opts *o)
+     }
+ 
+     if (code == OC_ROLE_EXIT_OK && o->ui != OC_UI_OFF) {
+-        /* S9.2: the UI runs in this loop. If it cannot start, the hub runs headless. */
+-        size_t nd = 0;
+-        const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
+-        const struct oc_hub_ui_cfg uc = {
+-            .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
+-            .session_id = o->session_id, .in_fd = STDIN_FILENO, .screen_fd = STDERR_FILENO, .defs = reg,
+-            .n_defs = nd,
+-            .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
+-                    .attempt = ui_attempt, .report = ui_report},
+-            .hist = h.hist, .n_hist = h.n_hist};
+-        rc = oc_hub_ui_init(&h.ui, &uc);
+-        h.ui_on = rc == 0;
+-        if (h.ui_on)
+-            (void)oc_runlog_line(&h.log, "UI_START mode=%s keys=stdin screen=stderr cols=%u rows=%u cached=%zu",
+-                                 o->ui == OC_UI_CLI3 ? "cli3" : "cli", h.ui.d.cols, h.ui.d.rows, h.n_hist);
+-        else
+-            (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);
++        /* S9.2: the UI runs in this loop. If it cannot start, the hub runs headless.
++         * S10.1: with --ui-in/--ui-out (always under the supervisor) on endpoints this
++         * process opens and owns; otherwise on stdin/stderr. */
++        int in_fd = STDIN_FILENO, out_fd = STDERR_FILENO;
++        const char *why = nullptr;
++        rc = 0;
++        if (o->ui_in != nullptr) {
++            rc = open_ui_endpoint(o->ui_in, O_RDONLY);
++            if (rc >= 0) {
++                h.ui_in_fd = rc;
++                rc = open_ui_endpoint(o->ui_out, O_WRONLY);
++                if (rc >= 0)
++                    h.ui_out_fd = rc;
++                else
++                    why = "out";
++            } else {
++                why = "in";
++            }
++            if (rc < 0) {
++                (void)oc_runlog_line(&h.log, "UI_FAIL reason=open endpoint=%s errno=%d (running headless)", why,
++                                     -rc);
++                ui_close_endpoints(&h);
++            } else {
++                in_fd = h.ui_in_fd;
++                out_fd = h.ui_out_fd;
++                rc = 0;
++            }
++        }
++        if (rc == 0) {
++            size_t nd = 0;
++            const struct oc_ctrl_def *reg = oc_ctrl_registry(&nd);
++            const struct oc_hub_ui_cfg uc = {
++                .mode = o->ui == OC_UI_CLI3 ? OC_HUB_UI_CLI3 : OC_HUB_UI_CLI, .origin = h.origin,
++                .session_id = o->session_id, .in_fd = in_fd, .screen_fd = out_fd, .defs = reg,
++                .n_defs = nd,
++                .ops = {.ctx = &h, .bind = ui_bind, .begin = ui_begin, .cancel = ui_cancel,
++                        .attempt = ui_attempt, .report = ui_report},
++                .hist = h.hist, .n_hist = h.n_hist};
++            rc = oc_hub_ui_init(&h.ui, &uc);
++            h.ui_on = rc == 0;
++            if (h.ui_on)
++                (void)oc_runlog_line(&h.log,
++                                     "UI_START mode=%s keys=%.120s screen=%.120s cols=%u rows=%u cached=%zu stale=%llu "
++                                     "stale_capped=%d",
++                                     o->ui == OC_UI_CLI3 ? "cli3" : "cli", o->ui_in != nullptr ? o->ui_in : "stdin",
++                                     o->ui_out != nullptr ? o->ui_out : "stderr", h.ui.d.cols, h.ui.d.rows, h.n_hist,
++                                     (unsigned long long)h.ui.st.stale_discarded, h.ui.st.discard_capped);
++            else {
++                (void)oc_runlog_line(&h.log, "UI_FAIL reason=init rc=%d (running headless)", rc);
++                ui_close_endpoints(&h);
++            }
++        }
+     }
+ 
+     struct rlimit saved_nofile;
+@@ -1495,6 +1657,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
+         (void)setrlimit(RLIMIT_NOFILE, &saved_nofile);
+ 
+     /* Final snapshot BEFORE shutdown (shutdown marks every source down). */
++    lat_flush(&h, OC_SOURCE_LIGHT, "final");
++    lat_flush(&h, OC_SOURCE_DISTANCE, "final");
+     for (unsigned s = OC_SOURCE_LIGHT; s <= OC_SOURCE_DISTANCE; s++) {
+         rc = fmt_src(&h, &hub, s, true);
+         if (rc != 0) {
+@@ -1529,7 +1693,8 @@ int oc_role_hub_run(const struct oc_role_opts *o)
+                                  (unsigned long long)h.diag_saved, (unsigned long long)h.diag_unsaved);
+     }
+     ui_stat(&h, "FINAL");
+-    oc_hub_ui_close(&h.ui);               /* restores stdin's flags */
++    oc_hub_ui_close(&h.ui);               /* restores stdin's flags (no-op on owned endpoints) */
++    ui_close_endpoints(&h);
+     oc_role_ctl_close(&h.ctl);
+     close(sfd);
+     oc_capture_free(h.cap);
+diff --git a/src/oc_role_supervisor.c b/src/oc_role_supervisor.c
+index 29a3ea0..fb426fc 100644
+--- a/src/oc_role_supervisor.c
++++ b/src/oc_role_supervisor.c
+@@ -58,7 +58,8 @@ static bool u64_arg(const char *s, uint64_t lo, uint64_t hi, uint64_t *out)
+ 
+ enum sopt {
+     S_INPUT, S_SIMULATE, S_RUNTIME, S_LOG, S_CAP_DIR, S_CAP_MS, S_CAP_ARM, S_I2C, S_EXE, S_LIFETIME,
+-    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY, S_COUNT
++    S_STAT, S_HB, S_STARTUP, S_ACK, S_SPAWN, S_TEARDOWN, S_HBLOG, S_RB, S_RBCAP, S_RGRACE, S_RREADY,
++    S_STORE, S_UI, S_UI_IN, S_UI_OUT, S_CSTAT, S_COUNT
+ };
+ 
+ static const struct {
+@@ -88,6 +89,11 @@ static const struct {
+     {"--restart-backoff-cap-ms", true, S_RBCAP, 10, 600000},
+     {"--restart-grace-ms", true, S_RGRACE, 100, 600000},
+     {"--restart-ready-ms", true, S_RREADY, 100, 600000},
++    {"--store-dir", true, S_STORE, 0, 0},     /* S10.1 (#42): forwarded to every hub instance */
++    {"--ui", true, S_UI, 0, 0},
++    {"--ui-in", true, S_UI_IN, 0, 0},
++    {"--ui-out", true, S_UI_OUT, 0, 0},
++    {"--child-stat-ms", true, S_CSTAT, 0, 60000},   /* S10.3 (#39): evaluation reports */
+ };
+ 
+ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t errcap)
+@@ -139,14 +145,31 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
+                 return sfail(err, errcap, "--simulate conflicts with --input live", nullptr);
+             o->input = OC_INPUT_SIM;
+             break;
++        case S_UI:
++            if (strcmp(v, "cli") == 0)
++                o->ui = OC_UI_CLI;
++            else if (strcmp(v, "cli3") == 0)
++                o->ui = OC_UI_CLI3;
++            else
++                return sfail(err, errcap, "--ui must be cli or cli3", v);
++            break;
+         case S_RUNTIME:
+         case S_LOG:
+         case S_CAP_DIR:
+         case S_I2C:
+         case S_EXE:
++        case S_STORE:
++        case S_UI_IN:
++        case S_UI_OUT:
+             if (v[0] != '/')
+                 return sfail(err, errcap, "path must be absolute", argv[i - 1]);
+-            if (id == S_RUNTIME)
++            if (id == S_STORE)
++                o->store_dir = v;
++            else if (id == S_UI_IN)
++                o->ui_in = v;
++            else if (id == S_UI_OUT)
++                o->ui_out = v;
++            else if (id == S_RUNTIME)
+                 o->runtime_dir = v;
+             else if (id == S_LOG)
+                 o->log_dir = v;
+@@ -165,6 +188,7 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
+             case S_CAP_ARM: o->capture_arm_timeout_ms = (uint32_t)n; break;
+             case S_LIFETIME: o->lifetime_ms = n; break;
+             case S_STAT: o->stat_ms = (uint32_t)n; break;
++            case S_CSTAT: o->child_stat_ms = (uint32_t)n; break;
+             case S_HB: o->heartbeat_ms = (uint32_t)n; break;
+             case S_STARTUP: o->startup_timeout_ms = (uint32_t)n; break;
+             case S_ACK: o->ack_timeout_ms = (uint32_t)n; break;
+@@ -199,6 +223,30 @@ int oc_sup_parse(int argc, char **argv, struct oc_sup_opts *o, char *err, size_t
+         return sfail(err, errcap, "--log-dir must be separate from --runtime-dir", o->log_dir);
+     if (o->capture_dir != nullptr && oc_role_paths_overlap(o->capture_dir, o->runtime_dir))
+         return sfail(err, errcap, "--capture-dir must be separate from --runtime-dir", o->capture_dir);
++    /* S10.1 (#42): the same rules the hub applies, checked here so a bad
++     * configuration fails at once instead of as a hub restart loop. */
++    if (o->store_dir != nullptr) {
++        if (o->capture_dir != nullptr)
++            return sfail(err, errcap, "--store-dir and --capture-dir are mutually exclusive (one store per hub)",
++                         nullptr);
++        if (oc_role_paths_overlap(o->store_dir, o->runtime_dir) || oc_role_paths_overlap(o->store_dir, o->log_dir))
++            return sfail(err, errcap, "--store-dir must be separate from --runtime-dir and --log-dir",
++                         o->store_dir);
++    }
++    if ((o->ui_in != nullptr || o->ui_out != nullptr) && o->ui == OC_UI_OFF)
++        return sfail(err, errcap, "--ui-in / --ui-out require --ui", nullptr);
++    if (o->ui != OC_UI_OFF) {
++        if (o->ui_in == nullptr || o->ui_out == nullptr)
++            return sfail(err, errcap,
++                         "--ui requires --ui-in and --ui-out (dedicated endpoints the hub opens; the "
++                         "supervisor's stdio is never the UI)", nullptr);
++        if (oc_role_paths_overlap(o->ui_in, o->ui_out))
++            return sfail(err, errcap, "--ui-in and --ui-out must be different endpoints", o->ui_in);
++        if (oc_role_paths_overlap(o->ui_in, o->runtime_dir) || oc_role_paths_overlap(o->ui_out, o->runtime_dir))
++            return sfail(err, errcap, "UI endpoints must be outside --runtime-dir", nullptr);
++        if (o->capture_dir != nullptr)
++            return sfail(err, errcap, "--ui excludes --capture-dir (the UI owns the capture session)", nullptr);
++    }
+     return 0;
+ }
+ 
+@@ -212,8 +260,12 @@ static void sup_usage(FILE *out)
+           "                 [--teardown-ms N] [--hb-log-ms N] [--test-child-exe PATH]\n"
+           "                 [--restart-backoff-ms N] [--restart-backoff-cap-ms N]\n"
+           "                 [--restart-grace-ms N] [--restart-ready-ms N]\n"
+-          "Starts and supervises the hub and both readers; restarts a failed reader\n"
+-          "(S4 slice 5B; no hub restart yet).\n",
++          "                 [--store-dir DIR] [--ui cli|cli3 --ui-in FIFO --ui-out FIFO]\n"
++          "                 [--child-stat-ms N]\n"
++          "Starts and supervises the hub and both readers and restarts a failed child.\n"
++          "--store-dir and the UI options are passed unchanged to every hub instance (S10.1).\n"
++          "--child-stat-ms N (S10.3, evaluation): every child prints its periodic STAT/SRC/SAMPLAT\n"
++          "lines every N ms on the inherited stdout (default 0: none).\n",
+           out);
+ }
+ 
+@@ -431,17 +483,30 @@ static void mark_degraded(struct sup *s, const char *why, const struct schild *c
+ static int spawn_child(struct sup *s, enum cid id)
+ {
+     struct schild *c = &s->c[id];
+-    char sess[20], inst[12], hb[12];
++    char sess[20], inst[12], hb[12], cstat[12];
+     snprintf(sess, sizeof sess, "%llx", (unsigned long long)s->session);
++    snprintf(cstat, sizeof cstat, "%u", s->o->child_stat_ms);   /* S10.3: default 0 = no periodic lines */
+     snprintf(inst, sizeof inst, "%u", c->instance);
+     snprintf(hb, sizeof hb, "%u", s->o->heartbeat_ms);
+     const char *role = id == C_HUB ? "hub" : id == C_LIGHT ? "light" : "distance";
+     const char *av[32] = {"openchair", "--role", role, "--input",
+                           s->o->input == OC_INPUT_LIVE ? "live" : "sim", "--supervised",
+                           "--runtime-dir", s->o->runtime_dir, "--session-id", sess, "--instance", inst,
+-                          "--heartbeat-ms", hb, "--stat-ms", "0"};
++                          "--heartbeat-ms", hb, "--stat-ms", cstat};
+     int n = 16;
+     char cms[12], carm[12];
++    if (id == C_HUB && s->o->store_dir != nullptr) {
++        av[n++] = "--store-dir";
++        av[n++] = s->o->store_dir;
++    }
++    if (id == C_HUB && s->o->ui != OC_UI_OFF) {
++        av[n++] = "--ui";
++        av[n++] = s->o->ui == OC_UI_CLI3 ? "cli3" : "cli";
++        av[n++] = "--ui-in";
++        av[n++] = s->o->ui_in;
++        av[n++] = "--ui-out";
++        av[n++] = s->o->ui_out;
++    }
+     if (id == C_HUB && s->o->capture_dir != nullptr) {
+         av[n++] = "--capture-dir";
+         av[n++] = s->o->capture_dir;
+@@ -460,6 +525,8 @@ static int spawn_child(struct sup *s, enum cid id)
+         av[n++] = "--i2c-dev";
+         av[n++] = s->o->i2c_dev;
+     }
++    /* Hub: base 16 + store 2 + ui 6 (capture 6 excludes both); reader: base 16 + i2c 2. */
++    static_assert(16 + 2 + 6 + 1 <= 32, "child argv bound");
+     av[n] = nullptr;
+ 
+     struct oc_spawn_result res;
+@@ -1887,8 +1954,10 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
+             s->exe[n] = '\0';
+         }
+     }
+-    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false, "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u",
+-          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms);
++    logev(s, "SUPERVISOR_START", nullptr, s->origin_tok, false,
++          "input=%s exe=%s runtime_dir=%s heartbeat_ms=%u store=%d ui=%s",
++          o->input == OC_INPUT_LIVE ? "live" : "sim", s->exe, o->runtime_dir, o->heartbeat_ms, o->store_dir != nullptr,
++          o->ui == OC_UI_CLI3 ? "cli3" : o->ui == OC_UI_CLI ? "cli" : "off");
+ 
+     /* Reader identities first, then the hub's. */
+     s->next_instance = 1;
+@@ -1899,7 +1968,7 @@ int oc_supervisor_run(const struct oc_sup_opts *o)
+     logev(s, "INSTANCES", nullptr, nullptr, false, "light=%u distance=%u hub=%u", s->c[C_LIGHT].instance,
+           s->c[C_DIST].instance, s->c[C_HUB].instance);
+ 
+-    s->storage = o->capture_dir != nullptr ? STG_UNKNOWN : STG_NA;
++    s->storage = o->capture_dir != nullptr || o->store_dir != nullptr ? STG_UNKNOWN : STG_NA;
+     if (spawn_child(s, C_HUB) != 0) {
+         fail_startup(s, "spawn_hub_failed");
+     } else {

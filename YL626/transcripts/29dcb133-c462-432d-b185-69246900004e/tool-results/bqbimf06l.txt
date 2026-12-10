@@ -1,0 +1,332 @@
+# OpenChair
+
+OpenChair is a handheld Raspberry Pi-based diagnostic reader for powered wheelchairs. It uses non-contact optical sensing to capture the blink pattern of a wheelchair controller's existing diagnostic LED. A separate distance sensor validates that the reader is positioned correctly before a reading is accepted.
+
+The software will decode supported, verified controller-specific patterns and show an understandable explanation. Unknown or unreliable readings must not produce an invented diagnosis; the device will instead offer retry or manual code entry. The product is designed to operate fully offline.
+
+> **Status: early development.** No sensor support, diagnostic logic, supervisor or real application exists yet. The repository contains project documentation, a working native Linux/WSL2 C23 build and test system, host-tested IPC/hub/reader modules, a CLI whose `--role` testing processes run a SIMULATED three-process demonstration (see below), and the `oc_store` storage library (Mechanism D) with its host-side tests. Everything is tested with synthetic or SIMULATED input only; `oc_store` is not yet integrated into the hub. Nothing has been run on the Raspberry Pi or with live sensors.
+
+## Target hardware
+
+- Raspberry Pi 3 Model B+
+- Adafruit ALS-PT19 analog light sensor (optical sensing)
+- Adafruit ADS1115 16-bit I²C ADC, address `0x48`, receiving the ALS-PT19 output on channel A0
+- Adafruit VL6180X distance/proximity sensor, I²C address `0x29`
+- Adafruit PiTFT 2.2" 320x240 HAT Mini Kit (#2315), connected over SPI
+- Physical tactile switches for navigation
+- 32 GB microSD card
+- Regulated 5 V / 2.5 A supply for development and testing
+- Rechargeable battery system: planned, but not selected or implemented
+
+## Operating system and development environment
+
+- **Deployment target:** Raspberry Pi OS Lite 64-bit is the preferred deployment system, pending actual hardware verification. It has not been finalized or tested on hardware.
+- **Current development environment:** WSL2 Ubuntu with GCC 15.2.0 and GNU Make 4.4.1.
+- **Language and flags:** the systems core is written in C23 and compiled with `-std=c23 -Wall -Wextra -Werror -pedantic`.
+- **Simulation:** software-first development will use simulated sensor inputs until hardware is available. Simulation does not constitute live-hardware verification.
+
+## Milestone status
+
+| Milestone | Status |
+|-----------|--------|
+| M0 | Repository setup verification is complete, subject to closing the remaining documentation and collaboration items. |
+| M1 | Project/problem memo received professor approval (5/5). The local memo has since been updated to reflect the current design. |
+| M2 | Detailed design and live hardware verification remain to be completed or verified. |
+
+Mechanisms E (multiprocess fault isolation) and D (custom crash-consistent storage) are provisionally selected, pending Kacper's confirmation and final mapping in `DESIGN.md`.
+
+## Repository structure
+
+```
+.
+├── CLAUDE.md             # team and development rules
+├── PROBLEM.md            # problem memo
+├── DESIGN.md             # design document (currently empty)
+├── Makefile              # native Linux/WSL2 build and test targets (see below)
+├── README.md
+├── .gitignore
+├── src/                  # C23 systems implementation
+│   ├── main.c            # scaffold CLI (--version, --help); not the application
+│   ├── version.c         # scaffold version string
+│   ├── crc32.c           # CRC-32/IEEE
+│   ├── oc_store.c        # oc_store storage library (Mechanism D)
+│   └── oc_store_format.{c,h}  # oc_store on-disk byte layout (private)
+├── include/              # public/shared C headers
+│   ├── openchair_version.h
+│   ├── oc_crc32.h
+│   └── oc_store.h        # oc_store API [REVIEW]
+├── docs/
+│   ├── IMPLEMENTATION_NOTES.md
+│   ├── oc_store.md       # storage format, sync policy, recovery, open decisions
+│   └── oc_store_tests.md # storage test map
+├── tools/
+│   ├── distance_probe.c  # live VL6180X bring-up probe (make probe)
+│   └── light_probe.c     # live ADS1115/ALS-PT19 bring-up probe (make probe-light)
+├── tests/                # automated tests
+│   ├── test_smoke.c      # smoke test of the scaffold CLI
+│   ├── test_store.c      # oc_store functional tests
+│   ├── test_store_faults.c  # oc_store write/sync fault injection
+│   ├── test_store_kill.c    # oc_store fork + SIGKILL crash trials
+│   ├── test_util.h       # shared test helpers
+│   └── fixtures/         # simulated/replayed sensor data (empty)
+├── YL626/
+│   ├── PROMPTLOG.md
+│   └── REFLECTION.md
+└── kacperm37/
+    ├── PROMPTLOG.md
+    └── REFLECTION.md
+```
+
+## Build and test
+
+The build is native to Linux/WSL2 (GCC, GNU Make). There is no cross-compilation or Raspberry Pi deployment yet. The only program is a scaffold CLI (`openchair --version` / `--help`) whose purpose is to give the toolchain something real to build and test. It reads no sensors and produces no diagnoses.
+
+| Target | Behavior |
+|--------|----------|
+| `make` / `make all` | Builds `build/plain/openchair`. |
+| `make test` | Builds and runs the `oc_store` storage tests and the smoke test (`build/plain/`). The smoke test runs the real `openchair` binary and checks its output and exit status. A failing check makes `make test` exit nonzero. |
+| `make asan` | Rebuilds in a separate tree (`build/asan/`) with AddressSanitizer + UBSan (UBSan findings are fatal) and runs the same storage and smoke tests. |
+| `make memcheck` | Runs the plain (non-sanitized) storage tests, the smoke test and its `openchair` children under Valgrind, failing on any error or definite/possible leak. Logs go to `build/valgrind-*.log`. Requires `valgrind` to be installed. |
+| `make test-store` | Builds and runs only the `oc_store` storage tests (`tests/test_store*.c`) with synthetic input; see `docs/oc_store_tests.md`. Set `TMPDIR` to put the test stores on a disk-backed filesystem (by default `/tmp`, often tmpfs, where `fdatasync` is a no-op). |
+| `make asan-store` | The same storage tests under ASan/UBSan. |
+| `make memcheck-store` | The same storage tests under Valgrind. It reports Valgrind errors separately from test failures. |
+| `make test-multiproc` / `asan-multiproc` / `memcheck-multiproc` | S3C **core** multiprocess suite alone (real hub + two reader processes, SIMULATED samples): plain, under ASan/UBSan, and under Valgrind with every exec'd child traced (`build/valgrind-mp-*.log`). The core suite is also part of `make test` and `make asan`. |
+| `make test-stress` / `make asan-stress` | S3C **stress/negative** scenarios, kept out of `make test`: real descriptor exhaustion in the hub (T8) and same-instance respawn with a reset sequence (T7). |
+| `make test-capture` / `asan-capture` / `memcheck-capture` | M3-A capture units: payload codec, `oc_capture` over a **real** `oc_store` (exact read-back, arming, tick schedule, reused directory), and injected storage failures. Part of `make test` / `make asan`. |
+| `make test-m3a` / `asan-m3a` / `memcheck-m3a` | M3-A **multiprocess** suite (dedicated, not in `make test`): real hub with capture + two reader processes, real `EFBIG`, hub `SIGKILL` recovery. `memcheck-m3a` traces every child (`build/valgrind-m3a-*.log`). |
+| `make test-roles` / `asan-roles` | Unit tests of the pure S3C modules (backoff, simulated source, option parsing). |
+| `make test-distance` / `asan-distance` / `memcheck-distance` | Runs only the VL6180X driver and distance-adapter tests (`tests/test_distance.c`) against a **simulated** sensor. Also part of `make test` and `make asan`; see `docs/vl6180x.md`. |
+| `make probe` | Builds `build/plain/distance_probe`, a live bring-up tool that reads the VL6180X over `/dev/i2c-N` and prints timestamped LIVE samples. It only reads a real sensor on the Pi; the procedure is in `docs/vl6180x.md` §4. |
+| `make probe-light` | Builds `build/plain/light_probe`, a live bring-up tool that reads the ADS1115 (ALS-PT19 on A0) over `/dev/i2c-N` and prints timestamped raw ADC readings. Only reads a real sensor on the Pi; see `docs/light_probe.md`. |
+| `make test-live` / `asan-live` / `memcheck-live` | M3-B input-mode scenarios (real processes; **no hardware is read**): origin enforcement between hub and readers, refusal to run on a missing I2C device, and the reader loop over a *fake* bus (reconnect, non-OK samples, LIVE-labelled capture). Part of `make test` / `make asan`. The backend unit tests (`tests/test_reader_backend.c`) run under `make test-roles`. |
+| `make clean` | Removes `build/`. |
+| `make run`, `make soakcheck` | **Not available.** Print a message and exit nonzero; no application or soak test exists. |
+| `make deploy` | Does not exist. |
+
+### Role processes (SIMULATED by default; LIVE since M3-B, host-tested only)
+
+`openchair --version` and `--help` are unchanged. The same executable can also run as one of three cooperating processes. The input mode is explicit: `--input sim` (or the alias `--simulate`) gives synthetic readings labelled **SIMULATED**; `--input live` reads the real ADS1115 and VL6180X over I2C and labels them **LIVE**. The LIVE path is covered by host tests against fakes only; **no LIVE reading has been taken on the Pi**, and passing host tests is not hardware evidence. There is still no supervisor.
+
+```
+openchair --role hub --input sim|live --unsupervised-test --runtime-dir DIR --session-id HEX
+          [--light-instance N] [--distance-instance N] [--stat-ms N] [--lifetime-ms N]
+openchair --role light|distance --input sim|live --runtime-dir DIR --session-id HEX --instance N
+          [--i2c-dev PATH]   # live only, default /dev/i2c-1
+          [--period-ms N] [--stat-ms N] [--lifetime-ms N]
+openchair --role help        # full option list, including the testing controls
+```
+
+- `DIR` is a caller-created directory (mode 0700, owned by you); the hub listens on `DIR/hub.sock`.
+- **The hub's session id and authorized instances are explicit command-line test configuration** (`--unsupervised-test`). This is not supervisor authorization; no authorization message crosses a process boundary in S3C. The supervisor (S4) will draw the session id and allocate a fresh instance per spawned reader.
+- **The hub and its readers must use the same mode.** The hub authorizes exactly one origin for both sources, so a SIMULATED reader is rejected by a LIVE hub (and the reverse) with `BAD_ORIGIN`, exit 3. Conflicting mode options (`--simulate` with `--input live`) and `--i2c-dev` without `--input live` are usage errors.
+- LIVE readers: the I2C device is opened once and kept across hub reconnects. If it cannot be opened the reader exits 3 and sends nothing. A hardware error becomes a non-OK sample (`NACK`/`TIMEOUT`/`IO_ERR`, value 0, counted in `non_ok=`); a LIVE reader never falls back to simulation. Default periods: light 20 ms, distance 150 ms in LIVE mode (50 ms simulated); both unmeasured starting values, set with `--period-ms`. `--lifetime-ms` and `--unsupervised-test` stay available for controlled LIVE demonstrations until the supervisor exists.
+- Fault injection is simulated-only: `--fault-every`, `--drop-conn-on-sigusr1`, `--test-fd-headroom` and `--test-fsize-limit` are rejected with `--input live`.
+- Testing controls, available only with `--input sim` / `--unsupervised-test`: `--fault-every N` (every Nth attempt is a TIMEOUT), `--drop-conn-on-sigusr1` (SIGUSR1 makes a reader drop its socket and reconnect in the same process, keeping instance and sequence), `--hello-timeout-ms`, `--test-fd-headroom N` (hub lowers `RLIMIT_NOFILE` after start-up so only N more descriptors can be opened).
+- Each process prints `key=value` lines on stdout: `READY`, `STAT`/`SRC`, `EVENT`, `SUMMARY`. `READY` and `SUMMARY` are delivered with a bounded retry and a failure to deliver them makes the process exit 4; routine lines are dropped (and counted) rather than queued if the reader of the pipe is slow. A process killed with SIGKILL writes no `SUMMARY`.
+- Exit codes: 0 clean, 2 usage, 3 configuration or permanent HELLO rejection, 4 runtime failure.
+
+### M3-A capture mode (SIMULATED, software-only)
+
+`openchair --role hub ... --capture-dir DIR [--capture-ms N]` persists the samples the hub accepts from both readers (a source that is silent for longer than `--capture-fresh-ms` inside the window fails the capture) into `oc_store`'s trace stream during a bounded window (default 60 s, hard maximum 600 s), then syncs, reads them back, closes, reopens and reads back again, and prints `CAPRESULT`/`CAPSRC`/`CAPRB`/`CAPSTORE`/`CAPLAT` lines (`PASS` or `FAIL` with named flags). `STORE_RECOVER` reports what recovery found when the store was opened.
+
+- `DIR` holds **persistent evidence** and must be an existing directory *separate from* `--runtime-dir` (the socket directory, which test cleanup deletes). The hub refuses overlapping paths, including via symlinks.
+- Everything here is **SIMULATED**. It exercises the same hub-to-`oc_store` path a LIVE capture will use, but it is **not M3 evidence**: M3 requires both real sensors on the Raspberry Pi. The VL6180X reader is not yet merged and the ADS1115 path is unverified on hardware.
+- A storage failure does not stop sensing; every accepted-but-unstored sample is counted and the capture FAILS. The supervisor's fallback log does not exist yet; failures are reported on the structured stdout lines and stderr.
+- Testing controls (hub, only with `--unsupervised-test`): `--capture-segment-bytes`, `--capture-trace-segments`, `--test-fsize-limit` (real `RLIMIT_FSIZE`).
+
+Plain and sanitizer builds use separate object trees and are never mixed; Valgrind runs only on the plain build because it is incompatible with ASan.
+
+Verified on WSL2 Ubuntu (GCC 15.2.0, Make 4.4.1, Valgrind 3.26.0): `make test`, `make asan`, and `make memcheck` pass. With the storage tests added, `make test`, `make asan` and `make memcheck` also pass on Fedora (GCC 16.2.1). This is software-only verification. Nothing here has been verified on a Raspberry Pi or with live hardware.
+=====
+# OpenChair Implementation Notes
+
+Supplement to `DESIGN.md`. `DESIGN.md` is authoritative; if the two disagree, `DESIGN.md` wins and this file is corrected. These notes hold low-level detail removed from the design document. Everything here is **[REVIEW]**: the architecture is team-agreed, but byte-level and API-level details await technical review by the owning and consuming partner. **Implementation status.** Host-tested on Linux with SIMULATED inputs: the sample codec (S1), the ADS1115 light reader (S2, against a fake I2C bus), the IPC control codec and transport (S3A), and the hub receiver and per-source state machine (S3B), and a three-process SIMULATED run of hub plus two reader roles over real sockets (S3C, section 9a), and the SIMULATED hub-to-`oc_store` capture (M3-A, section 9b). The VL6180X reader and its adapter (host-tested against a fake sensor), and the LIVE input backends for both readers (M3-B, section 9c; host-tested against fakes only). Not implemented: the supervisor and control channel, storage integration beyond the M3-A capture, the optical analysis, the UI, and the assembled application. Nothing here has been measured or verified on the Raspberry Pi hardware; passing host tests shows logic only. **[MEASURE]** marks values that need hardware data.
+
+## 1. oc_sample wire format
+
+Raw counts only; derived values are never sent. A sample is 24 bytes, little-endian, produced and parsed by explicit encode/decode functions (never a struct `memcpy`) with a compile-time size assertion:
+
+| Offset | Size | Field | Notes |
+|---|---|---|---|
+| 0 | 8 | `t_mono_ns` | `CLOCK_MONOTONIC` when the I2C read returns. The ADS1115 conversion finished earlier; the offset is bounded by the data rate **[MEASURE]** |
+| 8 | 4 | `seq` | Per source and instance, from 0, +1 per sample attempt |
+| 12 | 1 | `source` | 1 LIGHT, 2 DISTANCE |
+| 13 | 1 | `origin` | 1 LIVE, 2 SIMULATED, 3 REPLAYED |
+| 14 | 1 | `status` | 1 OK, 2 SATURATED, 3 NACK, 4 TIMEOUT, 5 RANGE_ERR, 6 STALE, 7 IO_ERR (**pending: awaiting Kacper's approval**) |
+| 15 | 1 | reserved | Must be 0 |
+| 16 | 4 | `value` | i32: signed ADC counts, or millimetres. 0 when `status` is not OK |
+| 20 | 4 | `aux` | u32: ADS1115 config word, or raw VL6180X status code **[MEASURE]** |
+
+Every IPC message has a 4-byte envelope: version u8, type u8, payload length u16. Types: HELLO, HELLO_ACK, HELLO_REJECT, SAMPLE, BYE. A SAMPLE message is 28 bytes. **Status 7, IO_ERR (S2, issue #14; shared change awaiting Kacper's approval).** A read failed for a reason that is neither a NACK nor a timeout (EIO, EBUSY, arbitration loss, config readback mismatch). Values 1-6 are unchanged. `OC_PROTO_VERSION` stays 1 during this development phase, so a decoder built without IO_ERR support rejects status 7 as malformed (`-EBADMSG`) and is incompatible with this sender; all builds must be updated together. A version bump is a team decision to revisit before any release or soak. As with every non-OK status, `value` must be 0.
+
+The receiver rejects and counts unknown enum values, a nonzero reserved byte, a wrong length, and an unsupported version (closing the connection on the last).
+
+**Control messages (S3A, `include/oc_ipc_msg.h`).** Same envelope (version 1, type, payload length u16 LE) and the same explicit little-endian encoding. Each type has exactly one legal payload length and a datagram must be exactly `4 + payload_len` bytes. Every reserved byte must be 0. The largest defined datagram is 28 B (SAMPLE).
+
+| Type | Payload | Layout (offset: field) |
+|---|---|---|
+| HELLO (1) | 20 B | 0: `source` u8 (1 LIGHT, 2 DISTANCE); 1: `origin` u8 (1 LIVE, 2 SIMULATED, 3 REPLAYED); 2-3: reserved; 4: `session_id` u64 (nonzero); 12: `instance` u32; 16: `pid` u32 (declared) |
+| HELLO_ACK (2) | 16 B | 0: `session_id` u64 (echo); 8: `instance` u32 (echo); 12: `source` u8 (echo); 13-15: reserved |
+| HELLO_REJECT (3) | 8 B | 0: `reason` u16; 2-3: reserved; 4: `detail` u32 (0 for now) |
+| BYE (5) | 4 B | 0: `reason` u16 (1 NORMAL, 2 SHUTDOWN, 3 ERROR); 2-3: reserved |
+
+REJECT reasons: 1 MALFORMED, 2 BAD_SOURCE, 3 BAD_ORIGIN, 4 SESSION_MISMATCH, 5 PEER_CRED, 6 DUPLICATE_SOURCE, 7 STALE_INSTANCE, 8 NOT_READY. Values 6 and 7 are defined on the wire but need hub state, so they are first produced by the S3B hub, not by the stateless check. The existing `oc_msg_header_decode` still accepts any length for these types; the exact lengths are enforced by `oc_ipc_msg_decode`, which is what the transport uses.
+
+**Receive errors.** A datagram of the wrong length (`-EMSGSIZE`), unknown type, wrong payload length for its type, nonzero reserved byte or illegal enum (`-EBADMSG`) is consumed whole and counted; the connection stays synchronized and usable. An unsupported version (`-EPROTONOSUPPORT`, checked first and for any size) is connection-fatal: the receiver closes without a reply.
+
+## 2. Session and instance handling
+
+- The supervisor draws a random 64-bit `session_id` with `getrandom` at startup and gives each spawned child an `instance` number from a per-session counter, passed on the command line.
+- The child sends both in HELLO, with its source, input mode (`origin`: LIVE, SIMULATED or REPLAYED) and its own pid; the protocol version is in the envelope. The hub rejects any sample whose `origin` differs from the declared mode (checked per connection in S3B).
+- The stateless HELLO check (`oc_ipc_hello_check`) compares, in this order: peer uid and, when enabled, the declared pid against `SO_PEERCRED` (PEER_CRED); `session_id` (SESSION_MISMATCH); the source is known and permitted (BAD_SOURCE); the origin equals the one expected for that source (BAD_ORIGIN). The expected origin is configured **per source**, so a development session may mix origins (for example LIVE light with SIMULATED distance). A mixed-origin session cannot count as M3's two-LIVE-sensor evidence. `SO_PEERCRED` shows which local process connected; it does not show that the data is a genuine sensor measurement.
+- `session_id` 0 is reserved and rejected. `instance` 0 is a legal value (the per-session counter may start at 0). Whether an instance is stale, a duplicate or a restart is decided by the hub from its per-source state (S3B).
+- A sample is identified by `(session_id, source, instance, seq)`.
+- A new `instance` for a source means the reader restarted. The hub resets that source's filter and baseline state, abandons any in-progress capture, and records the discontinuity.
+- A `seq` gap within one instance means loss, including samples dropped while the hub was away. The hub counts the gap and rejects a capture that spans it.
+
+## 3. IPC connection lifecycle
+
+1. The hub's runtime directory (mode 0700, created by the caller) must be owned by the effective uid with no group/other write bit. `oc_ipc_server_open` creates a `SOCK_SEQPACKET|SOCK_CLOEXEC|SOCK_NONBLOCK` listening socket there (chmod 0600) and records the socket file's device and inode. An existing path is only replaced if it is a socket owned by us with no listener (a connect probe returns `ECONNREFUSED`); a live server gives `-EADDRINUSE`; any other file type, including a symlink, is refused and never unlinked. On close the path is unlinked only if it is still that same socket file. The supervisor runs one hub at a time.
+2. A reader connects (nonblocking; a full backlog gives `-EAGAIN`, an in-progress connect is completed with `poll` and `getsockopt(SO_ERROR)`, and the peer's uid must be ours) and sends HELLO. The hub checks the version, framing, `SO_PEERCRED`, session, source, origin and instance, then replies HELLO_ACK or HELLO_REJECT with a reason code. The reader's `oc_ipc_client_handshake` applies one `CLOCK_MONOTONIC` deadline to completing the connect, sending HELLO and receiving the reply, succeeds only for a HELLO_ACK that echoes its `session_id`, `instance` and `source`, reports a REJECT with its reason, and closes the connection on any failure.
+3. The reader sends SAMPLE messages with `MSG_DONTWAIT|MSG_NOSIGNAL`. If the socket is full or disconnected, it drops the sample, increments `tx_dropped` exactly once, and keeps its I2C loop on schedule. There is no userspace queue. The bound on unread data is the sender's `SO_SNDBUF` (requested 16 KiB, so 32 KiB effective [MEASURE]): the kernel refuses a send once it is full, so at most `SO_SNDBUF / 28 + 1` samples are ever queued (the real count is far lower because of per-datagram kernel overhead); the library does not rely on `net.unix.max_dgram_qlen` for the bound, though a smaller sysctl could lower the capacity further. Control messages are never dropped silently: a full buffer returns `-EAGAIN` to the caller. On the development kernel (Linux 6.18, WSL2) 43 samples were accepted before `-EAGAIN`.
+4. On EOF or `ECONNRESET` the reader reconnects with backoff (100 ms doubling to 2 s) and sends a new HELLO with the same instance. `seq` keeps counting, so the gap is visible to the hub.
+5. When a reader exits or its connection closes, the hub marks that source disconnected and the system degraded. The supervisor restarts the reader with a new instance; the new connection resets the source (section 2).
+6. When the hub restarts, readers see EOF and follow step 4.
+
+### Hub rules (S3B, `include/oc_hub.h`, `include/oc_hub_seq.h`)
+
+**Source states.** UNAUTHORIZED -> (authorize) -> AWAITING -> (valid HELLO, ACK sent) -> ACTIVE -> (EOF, reset, BYE, abuse, version error) -> DISCONNECTED -> (HELLO, same instance, ACK sent) -> ACTIVE. Authorizing a higher instance moves ACTIVE or DISCONNECTED to AWAITING and closes an active connection (SUPERSEDED). A source is **available** only in ACTIVE; the hub is **degraded** while any authorized source is not ACTIVE (a startup grace period is policy for S4/UI). A source becomes ACTIVE only after its HELLO_ACK was sent successfully; if that nonblocking send fails the connection is closed and the source, tracker and generation stay as they were.
+
+**Authorization.** The supervisor runs in another process, so it will send the hub an authorization *command* over the control channel (not defined yet); the hub process then calls `oc_hub_authorize(source, instance)` locally. A HELLO is accepted only if its instance equals the authorized one (otherwise STALE_INSTANCE, whether lower or higher); an unauthorized source answers NOT_READY. Authorizing the same instance again is a no-op, a lower one than any authorized before is `-ESTALE`, instance 0 is valid. The tracker is reset only when the first HELLO of a new instance is ACKed (`generation` + 1); until then the old history stays readable.
+
+**HELLO check order.** `oc_ipc_hello_check` (peer, session, source, origin), NOT_READY, STALE_INSTANCE, DUPLICATE_SOURCE, then ACK. Duplicate resolution is bounded: the incumbent connection is serviced only within its own remaining per-step budget; if it is then conclusively closed the newcomer is admitted, otherwise it is rejected with DUPLICATE_SOURCE and retries later. REJECT `detail` stays 0.
+
+**Sequence accounting (per source and instance).** Sequence numbers count every sample *attempt*, so a failed acquisition arrives as a sample with a non-OK status and consumes its number; a sample the reader could not transmit leaves a gap. Comparisons use modular u32 distance `d = seq - (last + 1)`: `d = 0` in order; `0 < d < 2^31` GAP (accepted, `d` numbers added to `lost`); `seq == last` DUPLICATE; anything else behind REGRESSION. Rejected samples are counted and change nothing else. A first sample with a nonzero seq makes that many numbers `unobserved_prefix`, which is not confirmed loss (a restarted hub meets a running reader). A u64 `logical_last` extends the position across wraps so that `accepted + lost + unobserved_prefix == logical_last + 1` always holds.
+
+**Timestamps.** For accepted samples only, a `t_mono_ns` smaller than the previous accepted sample's is flagged (`ts_backwards` in the callback, counted per instance); the sample is not altered or rejected and is not a strike. Equal values are not backward. The state resets with a new instance and survives a same-instance reconnect (`CLOCK_MONOTONIC` is system-wide). Analysis must reject any capture during which `lost`, `ts_backwards` or the generation changed.
+
+**Abuse score.** Per connection: +1 for a malformed or oversized datagram, a sample whose source or origin differs from the HELLO, a duplicate or regressed seq, or a message type not allowed in the state; -1 (floor 0) per 64 valid datagrams; at 8 the hub sends BYE(ERROR) and closes. A gap, a non-OK status or a backward timestamp is never a strike. An unsupported version closes the connection at once with no reply.
+
+**Scheduling.** Single-threaded `poll`. Each step reads at most `batch` datagrams per connection, starting at a rotating slot, so a noisy reader delays another by at most one batch; POLLHUP does not lift the budget, and for EOF/reset every queued datagram is read and delivered before SOURCE_DOWN (not for SUPERSEDED, SHUTDOWN, ABUSE, or data queued behind a BYE, which are discarded unread). ACTIVE means a valid connection, not that usable data is flowing: a reader restarted without a new instance has its samples rejected as regressions and is cut off after 8 strikes; `seq.regressions` and ABUSE closes are the evidence. A hub with no source authorized is not reported degraded. At most 4 connections wait for HELLO (each for `hello_timeout_ms`) and 2 are active; further connections are accepted and closed at once (shed). Callbacks run inside the hub's calls, may not call back into it (`-EDEADLK`), and are the only way samples leave: the hub keeps no queue and issues no diagnostic result.
+
+## 4. Descriptor handling across fork and exec
+
+- The supervisor opens every descriptor with `CLOEXEC`/`O_CLOEXEC`.
+- For each child it creates a control `socketpair(AF_UNIX, SOCK_SEQPACKET|SOCK_CLOEXEC)`. After `fork`, the child `dup2`s its end onto fd 3 (which clears `CLOEXEC` on fd 3), closes all other descriptors above 3 (`close_range` where available, otherwise a `/proc/self/fd` sweep), then calls `exec`.
+- A child therefore starts with exactly fds 0, 1, 2 and 3, and opens its own sensor, socket and file descriptors afterwards. The supervisor closes its end of the pair when it reaps the child.
+- The control channel carries the 1 Hz heartbeat (RSS, counters, state) and events from child to supervisor.
+- Test: after `exec`, a child lists `/proc/self/fd` and the set must equal {0,1,2,3}; across 100 restarts the supervisor's own descriptor count must not grow.
+
+## 5. Storage layout
+
+Initial layout, owned by Kacper and changeable under the `DESIGN.md` interface.
+
+- **Streams:** evidence (4 MiB segments, at most 16 = 64 MiB cap) and trace (2 MiB segments, at most 16 = 32 MiB ring). Names `NNNNNNNN.seg` in a directory per stream.
+- **Segment:** header (magic, format version, segment id, first record seq); records; footer once sealed (record count, last record seq).
+- **Record:** magic, type, version, payload length, record seq (contiguous across segments), payload, CRC32 over header and payload. All little-endian. Types: EVENT, HEARTBEAT, RESULT, SAMPLES (a batch from one source and instance).
+- **Provenance block** at the start of each payload: `kind` (SENSOR, DERIVED, SYSTEM), `origin` (LIVE, SIMULATED, REPLAYED, MIXED, NONE), `session_id`, `instance`, emitter.
+- **New segment protocol:** write header, `fdatasync`, `fsync` the directory, then append. **Sealing:** write footer, sync, then open the next segment. Deleting a segment is followed by a directory sync.
+
+## 6. oc_store API
+
+Single-writer, not thread-safe, used by the hub only. Data states: *buffered* (process memory), *written* (`write()` returned), *durable* (sync succeeded), *uncertain* (sync failed).
+
+| Call | Behavior |
+|---|---|
+| `open(cfg, &report)` | Opens or creates streams and runs recovery (section 7). Report: records kept, torn bytes dropped, damaged segments, last durable seq. |
+| `append(stream, type, prov, payload, len, flags, &seq)` | Copies the payload, assigns the record seq; the record is buffered. `FORCE_SYNC` writes and syncs before returning. Returns an error once FAILED. |
+| `tick(now)` | Called by the hub at least every 100 ms; writes and `fdatasync`s when 32 records or 500 ms have accumulated, advancing records to written, then durable. |
+| `sync(&durable_seq)` | Writes and syncs everything pending; on success every record ≤ `durable_seq` is durable. |
+| `status(&st)` | State (OK or FAILED), counts of buffered, written, durable and uncertain records, last errno. |
+| `read(stream, from_seq, visit)` | Calls `visit` for each record in order; the record is valid only during the call. |
+| `close()` | Syncs, seals the active segment, records the final state. |
+
+*Hub responsibilities:* check every return; treat `append` success as buffered only; pass `FORCE_SYNC` for results, faults, heartbeats and startup records; call `tick` regularly; on FAILED, report via the fallback log, tell the UI results are unsaved, and keep sensing. *`oc_store` responsibilities:* never report durable early; own its copies and bound its memory; block no longer than one sync; report errno and state precisely.
+
+## 7. Recovery procedure
+
+1. List segments per stream in id order; validate each header.
+2. For each segment, read records in order, checking magic, length, CRC32 and contiguous record seq.
+3. **Newest segment:** truncate at the first invalid record; if its header is not intact, delete it (it was never durably created).
+4. **Older sealed segment:** if a record or the footer fails validation, it was damaged, not torn. Keep it unmodified, mark it damaged, and continue with the next segment.
+5. Report records kept, bytes dropped, damaged segments, and sequence gaps. Recovery never fabricates records.
+6. **After a failed sync:** mark every record not confirmed durable as uncertain, enter FAILED, acknowledge nothing further as durable, and do not retry that descriptor and treat the retry as success. The hub retries `open` with backoff; recovery decides which uncertain records are valid. Nothing is resubmitted silently.
+
+## 8. Batching and fallback log
+
+- **Batching:** `fdatasync` after 32 records or 500 ms, whichever first **[MEASURE]**; `FORCE_SYNC` records sync immediately.
+- **Fallback log:** supervisor-owned plain text, independent of `oc_store` code. One line per event, appended with `O_APPEND`, `fdatasync`ed per line, rate-limited to 10 lines/s with a suppressed-count line, rotated at 4 MiB across at most 4 files. If writing fails the line goes to stderr. Lines carry the same provenance fields as store records, in text.
+
+## 9. M3 live-capture procedure
+
+1. Start with both readers in LIVE mode; start live-capture mode for 60 s (target; maximum 10 min).
+2. The hub persists every received sample from both readers, including non-OK statuses, into the trace stream via `oc_store`, then flushes and syncs.
+3. Read back through `read`. For each source check: stored count equals received count; all `seq` gaps are accounted for by drop counters; timestamps are non-decreasing; origin is LIVE.
+4. `kill -9` the hub, restart it, confirm `STORE_RECOVER` is reported and repeat the read-back check.
+5. Copy the raw files off with a checksum; never edit them. SIMULATED or REPLAYED runs may exercise the path but are labeled as such and cannot satisfy M3.
+
+## 9a. S3C: multiprocess SIMULATED integration
+
+**Scope.** Three real Linux processes (`openchair --role hub|light|distance`) over the S3A transport into the S3B hub. All samples are SIMULATED (deterministic synthetic values from `oc_sim_source`; origin SIMULATED). Not covered, by design: supervisor, fd-3 control channel and authorization messages, automatic restart, heartbeats, hardware, storage, fusion, analysis. The hub's session id and authorized instances are command-line *test configuration* (`--unsupervised-test`), never supervisor authorization.
+
+**Reader counters** (process lifetime; a reconnect never resets them or the sequence): `attempted` equals `sent + unsent_disc + bp_drop + send_fail`, every attempt having exactly one outcome (`unsent_disc`: no open connection, so not handed to the IPC layer; `bp_drop`: `-EAGAIN`; `send_fail`: any other error). `overruns` are ticks that were due but not attempted because the loop was late; they consume no seq and are never counted as samples or drops.
+
+**Reconnect.** 100 ms doubling to 2 s, reset only after a connection stayed up for 1 s (so a hub that ACKs and then cuts a reader off cannot pin it at 100 ms). Permanent HELLO rejects (MALFORMED, BAD_SOURCE, BAD_ORIGIN, SESSION_MISMATCH, PEER_CRED) end the reader with exit 3; NOT_READY, STALE_INSTANCE and DUPLICATE_SOURCE are retried.
+
+**Interruptibility.** One `poll()` waits on a signalfd (signals blocked before it is created), the connection, and the nearest deadline. Shutdown works in every state, including reconnect backoff. **Exception:** `oc_ipc_client_handshake` cannot be interrupted, so a shutdown request arriving during a handshake waits up to `OC_READER_HANDSHAKE_MS` (250 ms); sampling is likewise paused for at most that long, after which late ticks are counted as `overruns`.
+
+**Hub accept errors.** `oc_hub_dispatch` accepts only when the listener's `revents` is set, and a failing accept (EMFILE) leaves the connection in the kernel backlog, so poll would report the listener forever. The runner therefore sets the listener's pollfd to -1 for 50 ms doubling to 1 s after `stats.accept_errors` grows, while established connections and the signalfd are still served; the delay resets after a successful accept. No change to `oc_hub`. Wider recovery stays with S4.
+
+**Evidence channel.** `READY`, `SUMMARY` and the final `SRC` lines use a bounded retry and failure makes the process exit 4; routine `STAT`/`SRC`/`EVENT` lines are one nonblocking write each and are dropped and counted (`log_dropped`) if the pipe is full. No queue exists on either side beyond the pipe itself.
+
+**Limitations (documented, not hidden).**
+- *Same-instance respawn.* S3B accepts a HELLO for the authorized instance even from a new process whose sequence restarted at 0. The samples then count as regressions and the connection is cut off after 8 strikes, but nothing keeps the process out permanently: once its own seq passes the hub's `last_seq`, the next sample is an ordinary GAP and is accepted (observed in T7). **S4 must allocate a fresh instance for every spawn.**
+- Samples queued behind a BYE, and at SUPERSEDED/SHUTDOWN/ABUSE closes, are discarded unread (S3B behaviour, unchanged).
+- Samples that a reader fails to send *after* its last delivered sample leave no gap at the hub.
+- A reader's stdout pipe being closed by the collector turns critical reports into failures (exit 4) by design.
+
+**Tests.** `tests/test_multiproc.c` (core, in `make test` / `make asan`): T1 no-hub backoff; T2 handshakes, distinct pids; T3 two separately counted streams; T4 backpressure with `SIGSTOP` on the hub; T5 same-process reconnect (`SIGUSR1`); T6 `SIGKILL` of one reader; T9 shutdown with exact accounting (hub accepted == reader sent); T11 shutdown during backoff. `tests/test_multiproc_stress.c` (separate): T7 same-instance respawn; T8 descriptor exhaustion. No assertion depends on a kernel queue capacity; waits are predicates under monotonic deadlines scaled by `OC_TEST_TIME_SCALE`; CPU and exact descriptor-count checks are skipped under Valgrind (`OC_TEST_UNDER_VALGRIND`).
+
+**Observed on the development machine (WSL2, Linux 6.18, GCC 15; SIMULATED; single runs unless noted; not hardware).** Wall time: core suite about 7 s, stress about 13 s, `make asan` about 27 s, `make memcheck-multiproc` about 11 s. T1: 5 connect attempts in 1.6 s with no hub (ladder 100/200/400/800 ms), reader CPU 0-1 ticks. T4: 57-60 `bp_drop` before the hub resumed (the queue depth is a kernel detail and is not asserted). T8: 28-29 hub loop iterations and 3 accept errors in a 1 s window while exhausted; with the listener mask deliberately removed (mutation check) the same window showed 542,990 iterations and 100 CPU ticks, which is what the test is designed to catch. T9: hub `accepted` equalled the reader's `sent` exactly after an orderly stop. Mutation checks confirmed that restarting seq on reconnect, dropping an outcome counter, removing the listener mask, and ignoring signals during backoff each make the suites fail.
+
+**Placeholders / unmeasured.** Handshake timeout (250 ms), stable-connection threshold (1 s), accept backoff constants and the default periods are chosen values, not tuned. Nothing here was measured on the Raspberry Pi.
+
+## 9b. M3-A: hub-to-`oc_store` capture (SIMULATED, software-only)
+
+**Scope.** The hub's accepted samples are stored through the real `oc_store` (Kacper's code, unchanged) in `OC_STREAM_TRACE`, then verified by read-back. SIMULATED input only: this exercises the integration that LIVE M3 will use and is **not M3 evidence**. Not covered: LIVE sensors, the VL6180X reader, the supervisor and its fallback log, ext4/SD-card behaviour, power cuts.
+
+**Record layout** (`include/oc_capture_fmt.h`). One `OC_REC_SAMPLES` record per sample. Payload: `u8 fmt=1, u8 source, u16 count` (little-endian, explicit shifts), then `count` x the 24-byte `oc_sample_encode` output; M3-A writes `count == 1`, the decoder accepts 1..32. Provenance: `kind SENSOR`, `origin` = the samples' origin, `emitter` 1 (light reader) or 2 (distance reader), `flags 0`, `instance` and `session_id` of the reader. The decoder cross-checks header source, sample source/origin, kind, emitter and flags against each other. `oc_store` assigns a **u64 record seq** per stream; each sample carries its reader's **u32 sample seq** (wraps). They are different numbers and are never mixed; every comparison of sample seqs is wrap-safe (`d = cur - prev` in u32, valid if `0 < d < 2^31`).
+
+**Window.** `ARMED` until both sources have had `SOURCE_UP` (and no later `DOWN`) *and* sent a sample within `fresh_ms` (default 1000 ms, configurable; a policy value, not a measured rate). The window then opens at that sample and lasts `duration_ms` (default 60 000, maximum 600 000). Arming times out after `arm_timeout_ms` (default 30 000). Samples outside the window are counted as `pre_window`/`post_window` and never stored.
+
+**Accounting.** Inside the window `accepted_window = append_ok + append_fail + accepted_not_stored`. `oc_store_tick` and `oc_store_sync` failures are counted separately (`tick_fail`, `sync_fail`), not as append failures. After a failure the consumer stops calling the store, keeps receiving, and counts every further sample as `accepted_not_stored`; nothing is retried and uncertain records are never reported durable.
+
+**PASS requires:** no failed or skipped storage attempt; both sources up, fresh, **never silent for longer than `fresh_ms` inside the window** (measured from the window start, between samples, and to the window end; `SOURCE_STALLED` otherwise, so a connected but stalled sensor cannot pass on one sample), steady (one session/instance, no `SOURCE_DOWN` in the window) and with non-decreasing timestamps; final `status`: durable == stored, nothing uncertain, `durable_seq` at the last stored record; and two read-backs (same handle after sync, then after close + reopen) that each find exactly `append_ok` samples per source, contiguous record seqs, only this capture's records (reads start at this capture's first record seq, so earlier records in a reused directory are excluded), identical provenance, increasing wrap-safe sample seqs whose skipped numbers equal the hub's reported gaps, and the same FNV-1a content digest. The digest is a cross-check, not a proof of equality; the tests compare decoded fields and encoded bytes directly.
+
+**Event loop.** The consumer is synchronous and unqueued. `oc_store_append` is a bounded copy into `oc_store`'s 256 KiB buffer, but an append can write when that buffer fills or roll a segment over, and `oc_store_tick` can `fdatasync` every 32 records or 500 ms (`DESIGN.md` §4); the hub loop runs `oc_capture_tick` at least every 50 ms, also with no data. While the hub is blocked in the filesystem the readers keep sending without blocking and may drop samples: visible as hub `lost`/gaps and reader `bp_drop`, and **no claim is made that every transmitted sample is received during a stall**. Callback, append, tick and the finish step are timed (`CAPLAT`: max, total and counts over 1/10/100 ms). A rollover is part of the append that triggers it and cannot be isolated from outside `oc_store`; the append maximum includes it. If measured Pi stalls exceed reader headroom, a separate store process becomes the next step; it needs the team's agreement and is not implemented.
+
+**Limitations.** (1) `oc_store_open` mutates files during recovery, so the verification reopen, and any restart, is itself a recovery event; two reports need not match. (2) Storage stops at the window end; the hub keeps running and receiving afterwards, and later samples are only counted as `post_window`. (2b) Freshness at arming must come from a sample of the *current* connection: `SOURCE_UP`/`SOURCE_DOWN` discard earlier credit. (3) The hub does not reopen the store after a failure; that, and the fallback log, are S4. (4) The temp-file test directories are deleted only if the harness created them and a marker file is still present; the capture directory is kept when a run fails.
+
+**Tests.** `test_capture_fmt` (codec), `test_capture` (in-process, real `oc_store`, synthetic hub callbacks with a fake clock: exact read-back by fields and bytes, wrap through `UINT32_MAX`, gaps, non-OK samples, arming and timeout, source loss, instance change, backwards time, foreign records injected into the trace, tick schedule, reused directory, open failure), `test_capture_faults` (link-time wrappers: tick, append and final-sync failures, no retry, no durable claim), and the dedicated multiprocess suite `test_multiproc_capture` (M1 normal capture; M2 reader killed mid-capture; M3 arming timeout; M4 real `EFBIG`; M5 hub `SIGKILL`: records up to the last durable watermark the harness observed are verified from the recovered store, then the hub is restarted on the same directory). The independent verifier opens the store itself and checks every record against the readers' deterministic generator.
+
+**Observed on the development machine (WSL2, tmpfs `/tmp`, Linux 6.18; SIMULATED; single runs; not hardware).** M1: 5 s window, 1500 records stored (light 1000, distance 500 of which 50 non-OK), durable 1500, both read-backs 1500, PASS. M5: the harness saw durable watermark 315 with 329 records appended; after `SIGKILL` recovery kept exactly records 0..315 (torn bytes 0) and the restarted capture started at seq 316 and passed. M4: with a real 100 000-byte file limit the store failed with `EFBIG` on a tick; later samples were counted as not stored, the hub kept receiving, and recovery kept 1562 records of which 1552 had been durable. Latencies on tmpfs (callback max roughly 50-130 us across runs, append about 40 us, tick about 80 us) say nothing about an SD card; **[MEASURE]** on the Pi.
+
+## 9c. M3-B: LIVE input backends in the reader processes (host-tested; not run on the Pi)
+
+**Scope.** `openchair --role light|distance --input live` reads the real ADS1115 (`oc_light`) or VL6180X (`oc_distance`) through `oc_i2c_linux`, replacing `oc_sim_source` as the sample source; everything downstream (IPC, hub, `oc_capture`, `oc_store`) is unchanged. `--input sim` and the `--simulate` alias behave as before. **No LIVE reading has been taken on the Pi.** M3 evidence still needs the procedure in section 9 on the assembled hardware.
+
+**Backend** (`include/oc_reader_backend.h`). One per reader process, opened before the first connection, kept across reconnects, closed on every exit. It owns the sample sequence: the adapters already assign `seq` (one per attempt, success or failure) and the SIM backend keeps its own counter, so the reader loop has none and cannot overwrite an adapter's `seq`. Origin and timestamp also come from the backend (`bus.origin`, copied at init; timestamp after the attempt). The I2C descriptor is opened once per reader lifetime (`O_CLOEXEC`) and is released by `finish()` on every path after the open; a zeroed or closed backend never closes fd 0.
+
+**Errors.** A sensor failure is a non-OK sample (NACK / TIMEOUT / IO_ERR / RANGE_ERR, value 0), sent and counted like any other (`non_ok=` in STAT/SUMMARY). The VL6180X adapter re-runs its setup after any failed attempt (unplug/replug recovery). Only a failed clock ends the process (exit 4): a sample without a timestamp is not fabricated. A LIVE input that cannot be opened (missing device, not an I2C adapter) is exit 3 before connecting; there is no fallback to simulation at any point.
+
+**Origin.** The mode is mandatory on every role. The hub sets the expected origin for both sources, the capture's `expected_origin` and its per-sample check from `--input`; readers put the backend's origin in HELLO. A mismatch is a permanent `BAD_ORIGIN` rejection (reader exit 3). READY/STAT/EVENT/SUMMARY and the hub's SRC/CAPTURE/CAPRESULT/STORE_FAIL lines carry `origin=LIVE` or `origin=SIMULATED` accordingly; LIVE readers also print `i2c_dev=` in READY. Fault injection (`--fault-every`, `--drop-conn-on-sigusr1`, `--test-fd-headroom`, `--test-fsize-limit`) is rejected with `--input live`.
+
+**Periods.** Defaults: light 20 ms (a single-shot 128 SPS conversion takes about 8 ms, [MEASURE]), distance 150 ms in LIVE mode (a measurement takes up to about 55 ms and the deadline is 100 ms, [MEASURE]); simulated defaults are unchanged (20 / 50 ms). A blocking sensor call can delay signal handling and the loop; late ticks are counted as `overruns`, never faked.
+
+**Tools.** `tools/light_probe.c` (`make probe-light`, `docs/light_probe.md`) is the ADS1115 counterpart of `distance_probe`: raw CSV, no IPC.
+
+**Tests.** `test_role_args` (modes, conflicts, restrictions), `test_reader_backend` (selection, seq ownership across failures and recovery, origin from the bus, clock failure, no descriptor left after a failed open; fakes only), and `test_multiproc_live`: L1 LIVE hub rejects a SIMULATED reader; L2/L3 LIVE reader refuses a missing or non-I2C device; L4 labels; L5/L6 run the real reader loop (`oc_role_reader_run_backend`) over a **fake** bus whose origin is set to LIVE **only to exercise enforcement mechanics**: accepted by a LIVE hub, reconnect keeps the adapter and sequence, a scripted NACK stream stays honest, and a LIVE-labelled capture passes. Nothing in these tests is hardware evidence.
+
+## 10. Open low-level review items
+
+`oc_sample` byte layout, enum values and envelope; `SOCK_SEQPACKET` and single-executable launch; reconnect backoff values; restart bounds and the supervisor's own restarter; fallback-log rotation; API signatures and `tick` cadence; batching parameters; on-disk layout and segment sizes; evidence and trace caps; build integration (test registration, POSIX feature macros).
