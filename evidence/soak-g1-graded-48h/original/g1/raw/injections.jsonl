@@ -1,0 +1,8 @@
+{"comp": "light", "due_mono_ns": 31751497083241, "id": "f1", "kind": "crash", "mono_ns": 31753896307132, "type": "ATTEMPT"}
+{"type": "injection", "id": "f1", "kind": "crash", "comp": "light", "origin": "LIVE", "root_pid": 938, "via": "pidfd", "root_starttime": 295099, "pid": 946, "starttime": 295128, "inst": 1, "signal": "SIGKILL", "mono_ns": 31753946256125, "ok": true, "after_mono_ns": 31753946347844}
+{"comp": "distance", "due_mono_ns": 74951497083241, "id": "f2", "kind": "crash", "mono_ns": 74951884492221, "type": "ATTEMPT"}
+{"type": "injection", "id": "f2", "kind": "crash", "comp": "distance", "origin": "LIVE", "root_pid": 938, "via": "pidfd", "root_starttime": 295099, "pid": 947, "starttime": 295130, "inst": 2, "signal": "SIGKILL", "mono_ns": 74951932638429, "ok": true, "after_mono_ns": 74951932727282}
+{"comp": "light", "due_mono_ns": 118151497083241, "id": "f3", "kind": "hang", "mono_ns": 118151542693266, "type": "ATTEMPT"}
+{"type": "injection", "id": "f3", "kind": "hang", "comp": "light", "origin": "LIVE", "root_pid": 938, "via": "pidfd", "root_starttime": 295099, "pid": 1475, "starttime": 3175498, "inst": 4, "signal": "SIGSTOP", "mono_ns": 118151588642346, "ok": true, "after_mono_ns": 118151588724221}
+{"comp": "hub", "due_mono_ns": 146951497083241, "id": "f4", "kind": "crash", "mono_ns": 146952501227388, "type": "ATTEMPT"}
+{"type": "injection", "id": "f4", "kind": "crash", "comp": "hub", "origin": "LIVE", "root_pid": 938, "via": "pidfd", "root_starttime": 295099, "pid": 941, "starttime": 295102, "inst": 3, "signal": "SIGKILL", "mono_ns": 146952548670313, "ok": true, "after_mono_ns": 146952548747500}

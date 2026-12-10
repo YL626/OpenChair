@@ -1,0 +1,12 @@
+format=openchair-buildinfo-1
+commit=dbec8f546b90c47b5dce30cc88bc59e1a8d39d79
+dirty=0
+describe=dbec8f5
+compiler=gcc (Debian 14.2.0-19) 14.2.0
+cflags=-std=c23 -Wall -Wextra -Werror -pedantic -Iinclude -MMD -MP -O0 -g
+machine=aarch64
+kernel=6.18.50+rpt-rpi-v8
+built_utc=2026-12-08T00:20:46Z
+binary=/home/openchair/oc-rel/build/release/plain/openchair
+binary_sha256=542f02cc350b96f3dedb9d8d5216714a548c24ee97b77526d7388cbf06a7b25f
+binary_bytes=845496
